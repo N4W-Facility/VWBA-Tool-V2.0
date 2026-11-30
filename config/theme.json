@@ -18,7 +18,10 @@
     "tab_active_text":  "#FFFFFF",
     "tab_idle_text":    "#6B6B6B",
     "unit_badge_bg":    "#EDF4F5",
-    "unit_badge_text":  "#0B5E6E"
+    "unit_badge_text":  "#0B5E6E",
+    "status_ok":        "#15803D",
+    "status_busy":      "#B45309",
+    "status_error":     "#B91C1C"
   },
   "fonts": {
     "family":        "Segoe UI",

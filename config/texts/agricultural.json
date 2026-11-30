@@ -1,58 +1,136 @@
 {
   "view_title": "Agricultural Practices",
-  "view_description": "Agricultural practices refer to actions carried out on agricultural land including soil management, nutrient management, and irrigation improvements that reduce runoff, increase infiltration, and contribute to volumetric water benefits.",
+  "view_description": "Actions on agricultural land (soil, nutrient and irrigation management) that reduce runoff, increase infiltration and generate volumetric water benefits.",
+  "portfolio": "agricultural",
   "subactivities": {
-    "ap1_curve_number": {
-      "label": "AP1 – Curve Number Method",
+    "ap1": {
+      "label": "AP1 – Reduced runoff",
       "inputs": [
-        {"key": "cn_historical",       "label": "CN baseline (without practices)",  "unit": "Ad",   "default": 75},
-        {"key": "cn_future",           "label": "CN with practices",                "unit": "Ad",   "default": 65},
-        {"key": "mean_annual_precip_mm","label": "Mean annual precipitation",       "unit": "mm/yr","default": 800},
-        {"key": "basin_area_ha",       "label": "Basin area",                       "unit": "ha",   "default": 100}
+        {
+          "key": "cn_without",
+          "label": "Curve Number without activities",
+          "unit": "Ad",
+          "min": 0,
+          "max": 100,
+          "source": "cn_without"
+        },
+        {
+          "key": "cn_with",
+          "label": "Curve Number with activities",
+          "unit": "Ad",
+          "min": 0,
+          "max": 100,
+          "source": "cn_agricultural"
+        },
+        {
+          "key": "precipitation",
+          "label": "Daily precipitation series",
+          "unit": "csv",
+          "type": "series",
+          "source": "series_p"
+        }
       ],
       "method": {
         "title": "Appendix A-1: Curve Number Method",
-        "body": "Reduced tillage, cover crops, and other BMPs lower the runoff Curve Number (CN), increasing infiltration. The volumetric benefit is the difference in annual runoff between the baseline CN and the with-practice CN, applied over the basin area.\n\nFormula: ΔQ = [Q(CN_hist) - Q(CN_future)] / 1000 × Area_m²",
-        "links": [
-          {"label": "Appendix A-1 Reference", "url": ""},
-          {"label": "USDA TR-55 Curve Number Tables", "url": ""}
-        ]
-      }
+        "body": "Runoff is computed day by day with the Curve Number of each scenario. The benefit is the difference of the mean annual runoff volume over the basin.\n\nS = 25400 / CN − 254\nQ = (P − 0.2·S)² / (P + 0.8·S),  Q = 0 if P ≤ 0.2·S"
+      },
+      "indicators": {
+        "ap1": "Reduced runoff"
+      },
+      "unit": "m³/yr"
     },
-    "ap2_soc": {
-      "label": "AP2 – SOC Water Holding Capacity",
+    "ap2": {
+      "label": "AP2 – Volume captured (soil carbon)",
       "inputs": [
-        {"key": "area_ha",                 "label": "Area",                         "unit": "ha",       "default": 100},
-        {"key": "co2e_with_project_mg_ha", "label": "CO₂e with practices",         "unit": "Mg/ha",    "default": 0},
-        {"key": "co2e_baseline_mg_ha",     "label": "CO₂e baseline",               "unit": "Mg/ha",    "default": 0},
-        {"key": "paw_coefficient",         "label": "Plant available water coeff.", "unit": "(m/m)/(kg/kg)", "default": 0},
-        {"key": "root_depth_m",            "label": "Root zone depth",              "unit": "m",        "default": 0.3},
-        {"key": "ntr_recharges_yr",        "label": "Times recharged per year",     "unit": "d⁻¹",      "default": 1}
+        {
+          "key": "co2e_baseline",
+          "label": "CO₂e without activities",
+          "unit": "t",
+          "min": 0,
+          "source": "co2e_baseline"
+        },
+        {
+          "key": "co2e_with",
+          "label": "CO₂e with activities",
+          "unit": "t",
+          "min": 0,
+          "source": "co2e_practices"
+        },
+        {
+          "key": "paw_coefficient",
+          "label": "Plant available water coefficient",
+          "unit": "(m/m)/(kg/kg)",
+          "min": 0,
+          "source": "paw_default"
+        },
+        {
+          "key": "root_depth_m",
+          "label": "Root zone depth",
+          "unit": "m",
+          "min": 0,
+          "source": "root_depth_default"
+        },
+        {
+          "key": "recharges_per_year",
+          "label": "Number of times recharged",
+          "unit": "per year",
+          "min": 0
+        }
       ],
       "method": {
-        "title": "Appendix A-14: Carbon Storage → Water Holding Capacity",
-        "body": "Increased soil organic carbon (SOC) from agricultural practices improves the plant available water holding capacity of the soil, effectively storing more water per recharge cycle.\n\nF_CO2e = 1/3.67 → ΔC_SOC → ΔWHC → ΔSSC (m³) → VC = NTR × ΔSSC",
-        "links": [
-          {"label": "Appendix A-14 Reference", "url": ""}
-        ]
-      }
+        "title": "Appendix A-14: Water Holding Capacity",
+        "body": "More soil organic carbon increases the water the root zone can hold. The area is the one of the agricultural portfolio and the bulk density is the mean of BD.tif.\n\nΔC = ΔCO₂e / 3.67 → ΔWHC = ΔC / root zone dry weight × coefficient → VC = recharges × ΔWHC × depth × area"
+      },
+      "indicators": {
+        "ap2": "Volume captured"
+      },
+      "unit": "m³/yr"
     },
-    "ap3_nonpoint": {
-      "label": "AP3 – Nonpoint Source Pollutant Reduction",
+    "ap3": {
+      "label": "AP3 – Volume improved",
       "inputs": [
-        {"key": "post_project_runoff_m3", "label": "Post-project runoff / recharge", "unit": "m³",  "default": 0},
-        {"key": "iia_pct",               "label": "Incremental improvement by activity", "unit": "%","default": 0},
-        {"key": "tin_pct",               "label": "Total improvement needed",          "unit": "%", "default": 100},
-        {"key": "na_challenges",         "label": "WQ challenges addressed",           "unit": "Ad","default": 1},
-        {"key": "nl_challenges",         "label": "WQ challenges from land use",       "unit": "Ad","default": 1}
+        {
+          "key": "post_project_runoff_m3",
+          "label": "Post-project runoff",
+          "unit": "m³",
+          "min": 0,
+          "source": "runoff_volume"
+        },
+        {
+          "key": "iia",
+          "label": "Incremental improvement by activity (IIA)",
+          "unit": "Ad",
+          "min": 0
+        },
+        {
+          "key": "tin",
+          "label": "Total improvement needed (TIN)",
+          "unit": "Ad",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "key": "na",
+          "label": "WQ challenges addressed by the activity",
+          "unit": "Ad",
+          "min": 0
+        },
+        {
+          "key": "nl",
+          "label": "WQ challenges caused by land use",
+          "unit": "Ad",
+          "default": 1,
+          "min": 1
+        }
       ],
       "method": {
-        "title": "Appendix A-13: Nonpoint Source Pollutant Reduction Method",
-        "body": "This method estimates the volume of water improved by reducing nonpoint source pollution loads. The volume benefit is proportional to the fraction of improvement achieved by the activity relative to total needed, and the fraction of water quality challenges addressed.\n\nVI = Q × (IIA/TIN) × (NA/NL)",
-        "links": [
-          {"label": "Appendix A-13 Reference", "url": ""}
-        ]
-      }
+        "title": "Appendix A-13: Nonpoint Source Pollutant Reduction",
+        "body": "Volume of water improved by reducing nonpoint source pollution.\n\nVI = Q × (IIA / TIN) × (NA / NL)"
+      },
+      "indicators": {
+        "ap3": "Volume improved"
+      },
+      "unit": "m³/yr"
     }
   }
 }

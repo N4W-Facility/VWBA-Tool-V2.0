@@ -1,127 +1,136 @@
-"""Clase base para todas las vistas de sección.
+"""Base class of the activity views.
 
-Carga su JSON de config, renderiza el selector de sub-actividad y
-delega el contenido a InputPanel + MethodPanel.
+Reads its JSON from config/texts, shows the activity selector and delegates to
+InputPanel and MethodPanel. Typed values are kept per activity.
 """
 import customtkinter as ctk
 
-from app.core.models import InputField, MethodInfo, SubActivity
-from app.core.paths import THEME, CONFIG_DIR, load_json
-from app.ui.components.input_panel  import InputPanel
+from app.core.indicators import INDICATORS
+from app.core.models import Activity, InputField, MethodInfo
+from app.core.paths import CONFIG_DIR, load_json
+from app.core.report import indicator_info
+from app.ui import style
+from app.ui.components.input_panel import InputPanel
 from app.ui.components.method_panel import MethodPanel
-
-C = THEME["colors"]
-F = THEME["fonts"]
-L = THEME["layout"]
+from app.ui.components.portfolio_bar import PortfolioBar
+from app.ui.style import C, L
 
 
-def _load_subactivities(config_key: str) -> dict[str, SubActivity]:
+def load_view(config_key: str) -> tuple[dict, dict[str, Activity]]:
+    """(view data, {key: Activity}) of config/texts/<config_key>.json."""
     data = load_json(CONFIG_DIR / f"{config_key}.json")
-    result = {}
-    for key, sa in data["subactivities"].items():
-        inputs = [InputField(**f) for f in sa["inputs"]]
-        method = MethodInfo(**sa["method"])
-        result[key] = SubActivity(key=key, label=sa["label"], inputs=inputs, method=method)
-    return result
+    activities = {
+        key: Activity(
+            key=key, label=item["label"],
+            inputs=[InputField(**f) for f in item["inputs"]],
+            method=MethodInfo(**item["method"]),
+            indicators=item["indicators"], unit=item["unit"])
+        for key, item in data["subactivities"].items()
+    }
+    return data, activities
+
+
+def reference_links(activity: Activity) -> list[tuple[str, str]]:
+    """Appendix documents of the indicators, from the report table."""
+    info = indicator_info()
+    links = {}
+    for key in activity.indicators:
+        row = info[INDICATORS.index(key)]
+        links[row["Link"]] = f"Appendix {row['Anexo']}"
+    return [(text, url) for url, text in links.items() if url]
 
 
 class BaseView(ctk.CTkFrame):
-    """Vista base. Las subclases solo necesitan definir `config_key`.
+    """Subclasses only define `config_key`.
 
     Params:
-        master     -- Widget padre.
-        config_key -- Stem del JSON en config/texts/ (ej. 'agricultural').
+        master -- Parent widget.
+        app    -- AppWindow: provides project, database_value(), create_portfolio()
+                  and show_results().
     """
 
     config_key: str = ""
 
-    def __init__(self, master, **kwargs):
+    def __init__(self, master, app, **kwargs):
         super().__init__(master, fg_color=C["bg_main"], corner_radius=0, **kwargs)
-        self._subactivities = _load_subactivities(self.config_key)
-        self._active_sa_key: str | None = None
-        self._build()
+        self.app = app
+        data, self.activities = load_view(self.config_key)
+        self.active = next(iter(self.activities))
+        self._raw: dict[str, dict[str, str]] = {}
+        self.portfolio_bar = None
+        self._build(data)
+        self._show_activity(self.active)
 
-    def _build(self):
-        self.grid_rowconfigure(3, weight=1)
+    def _build(self, data: dict):
+        self.grid_rowconfigure(2, weight=1)
         self.grid_columnconfigure(0, weight=1)
+        style.label(self, data["view_description"], wraplength=1100).grid(
+            row=0, column=0, padx=L["padding"], pady=(L["padding_sm"], 8), sticky="ew")
 
-        # — Descripción de la vista
-        config_data = load_json(CONFIG_DIR / f"{self.config_key}.json")
-        ctk.CTkLabel(
-            self,
-            text=config_data["view_description"],
-            font=(F["family"], F["size_body"]),
-            text_color=C["text_secondary"],
-            anchor="w",
-            wraplength=1000,
-            justify="left",
-        ).grid(row=0, column=0, padx=L["padding"], pady=(L["padding"], L["padding_sm"]), sticky="ew")
-
-        # — Label del selector
-        ctk.CTkLabel(
-            self,
-            text="Select sub-activity",
-            font=(F["family"], F["size_label"], "bold"),
-            text_color=C["text_secondary"],
-            anchor="w",
-        ).grid(row=1, column=0, padx=L["padding"], pady=(0, 4), sticky="w")
-
-        # — ComboBox de sub-actividades
-        sa_labels = [sa.label for sa in self._subactivities.values()]
-        self._dropdown_var = ctk.StringVar(value=sa_labels[0] if sa_labels else "")
+        controls = ctk.CTkFrame(self, fg_color="transparent")
+        controls.grid(row=1, column=0, padx=L["padding"], pady=(0, L["padding_sm"]), sticky="w")
+        labels = [a.label for a in self.activities.values()]
+        self._selected = ctk.StringVar(value=labels[0])
         ctk.CTkComboBox(
-            self,
-            variable=self._dropdown_var,
-            values=sa_labels,
-            width=440,
-            height=L["input_height"],
-            font=(F["family"], F["size_body"]),
-            fg_color=C["bg_card"],
-            border_color=C["border"],
-            border_width=1,
-            button_color=C["accent"],
-            button_hover_color=C["accent_hover"],
-            text_color=C["text_primary"],
-            dropdown_fg_color=C["bg_card"],
-            dropdown_text_color=C["text_primary"],
-            dropdown_hover_color=C["bg_nav_active"],
-            corner_radius=L["corner_radius_sm"],
-            state="readonly",
-            command=self._on_subactivity_change,
-        ).grid(row=2, column=0, padx=L["padding"], pady=(0, L["padding_sm"]), sticky="w")
+            controls, variable=self._selected, values=labels, width=400, height=L["input_height"],
+            font=style.font(), fg_color=C["bg_card"], border_color=C["border"], border_width=1,
+            button_color=C["accent"], button_hover_color=C["accent_hover"],
+            text_color=C["text_primary"], dropdown_fg_color=C["bg_card"],
+            dropdown_text_color=C["text_primary"], dropdown_hover_color=C["bg_nav_active"],
+            corner_radius=L["corner_radius_sm"], state="readonly", command=self._on_select,
+        ).pack(side="left", padx=(0, L["padding"]))
+        if "portfolio" in data:
+            kind = data["portfolio"]
+            self.portfolio_bar = PortfolioBar(
+                controls, kind, on_create=lambda: self.app.create_portfolio(self))
+            self.portfolio_bar.pack(side="left")
 
-        # — Paneles de contenido (inputs | metodología)
         content = ctk.CTkFrame(self, fg_color="transparent")
-        content.grid(row=3, column=0, padx=L["padding"], pady=(0, L["padding"]), sticky="nsew")
-        content.grid_columnconfigure(0, weight=1)
-        content.grid_columnconfigure(1, weight=1)
+        content.grid(row=2, column=0, padx=L["padding"], pady=(0, L["padding_sm"]), sticky="nsew")
+        content.grid_columnconfigure((0, 1), weight=1, uniform="panels")
         content.grid_rowconfigure(0, weight=1)
+        self.input_panel = InputPanel(
+            content, on_database=lambda field: self.app.database_value(self, field))
+        self.input_panel.grid(row=0, column=0, padx=(0, L["panel_gap"]), sticky="nsew")
+        self.method_panel = MethodPanel(content)
+        self.method_panel.grid(row=0, column=1, padx=(L["panel_gap"], 0), sticky="nsew")
 
-        self._input_panel = InputPanel(content)
-        self._input_panel.grid(row=0, column=0, padx=(0, L["panel_gap"]), sticky="nsew")
+    def _on_select(self, label: str):
+        key = next(k for k, a in self.activities.items() if a.label == label)
+        self._raw[self.active] = self.input_panel.get_raw()
+        self._show_activity(key)
+        self.app.show_results()
 
-        self._method_panel = MethodPanel(content)
-        self._method_panel.grid(row=0, column=1, padx=(L["panel_gap"], 0), sticky="nsew")
+    def _show_activity(self, key: str):
+        self.active = key
+        activity = self.activities[key]
+        self.input_panel.render(activity.inputs, self._raw.get(key, {}))
+        self.method_panel.render(activity.method, reference_links(activity))
 
-        # Cargar primera sub-actividad
-        if self._subactivities:
-            self._load_subactivity(next(iter(self._subactivities)))
+    # -- used by the window --------------------------------------------------
 
-    def _on_subactivity_change(self, label: str):
-        for sa in self._subactivities.values():
-            if sa.label == label:
-                self._load_subactivity(sa.key)
-                break
+    @property
+    def activity(self) -> Activity:
+        return self.activities[self.active]
 
-    def _load_subactivity(self, key: str):
-        self._active_sa_key = key
-        sa = self._subactivities[key]
-        self._input_panel.render(sa.inputs)
-        self._method_panel.render(sa.method)
+    def raw_values(self) -> dict[str, str]:
+        return self.input_panel.get_raw()
 
-    def get_inputs(self) -> dict[str, float]:
-        """Retorna los valores actuales de los campos numéricos."""
-        return self._input_panel.get_values()
+    def set_value(self, activity: str, key: str, text: str):
+        """Fill a field, even if its activity is no longer on screen."""
+        if activity == self.active:
+            self.input_panel.set_value(key, text)
+        else:
+            self._raw.setdefault(activity, {})[key] = text
 
-    def get_active_subactivity(self) -> str | None:
-        return self._active_sa_key
+    def load_project(self, project):
+        """Replace the typed values with those saved in the project."""
+        self._raw = {k: dict(v) for k, v in project.data["inputs"].items() if k in self.activities}
+        self._show_activity(self.active)
+        if self.portfolio_bar:
+            self.portfolio_bar.load(project.portfolio)
+
+    def set_busy(self, busy: bool):
+        self.input_panel.set_busy(busy)
+        if self.portfolio_bar:
+            self.portfolio_bar.set_busy(busy)

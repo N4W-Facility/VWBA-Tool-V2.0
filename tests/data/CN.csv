@@ -1,0 +1,10 @@
+LULC,lucode,A,B,C,D,SOC,CS
+Ice,0,100,100,100,100,0,0
+Water,1,100,100,100,100,0,0
+Forest,2,30,55,70,77,125,18
+Grassland,3,57,68,75,78,88,14
+Agriculture,4,67,78,85,89,97,16
+Urban,5,87,87,87,87,34,0
+Bare Areas,6,77,86,91,94,16,4
+Shrublands,7,55,56,70,77,101,15
+Sparse Vegetation,8,56,62,73,78,113,11

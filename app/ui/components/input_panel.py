@@ -1,109 +1,78 @@
-"""Panel de campos numéricos autogenerado desde una lista de InputField."""
-import customtkinter as ctk
-from app.core.models import InputField
-from app.core.paths import THEME
+"""Input fields generated from a list of InputField."""
+from tkinter import filedialog
 
-C = THEME["colors"]
-F = THEME["fonts"]
-L = THEME["layout"]
+import customtkinter as ctk
+
+from app.core.models import InputField
+from app.ui import style
+from app.ui.style import C, L
 
 
 class InputPanel(ctk.CTkScrollableFrame):
-    """Renderiza campos numéricos etiquetados con badge de unidad.
+    """Labelled fields with unit and, when it applies, "Database" and "Browse" buttons.
 
     Params:
-        master -- Widget padre.
+        master      -- Parent widget.
+        on_database -- Callback(field) of the "Database" button.
     """
 
-    def __init__(self, master, **kwargs):
-        super().__init__(
-            master,
-            fg_color=C["bg_card"],
-            corner_radius=L["corner_radius"],
-            **kwargs,
-        )
-        self._vars:   dict[str, ctk.StringVar] = {}
-        self._fields: list[InputField] = []
+    def __init__(self, master, on_database, **kwargs):
+        super().__init__(master, fg_color=C["bg_card"], corner_radius=L["corner_radius"], **kwargs)
+        self._on_database = on_database
+        self._vars: dict[str, ctk.StringVar] = {}
+        self._buttons: list = []
+        self._busy = False
         self.grid_columnconfigure(0, weight=1)
-        self._build_header()
+        style.label(self, "Input parameters", "size_heading", True, "accent").grid(
+            row=0, column=0, columnspan=4, padx=L["padding_sm"], pady=(L["padding_sm"], 8), sticky="ew")
+        ctk.CTkFrame(self, height=1, fg_color=C["divider"], corner_radius=0).grid(
+            row=1, column=0, columnspan=4, padx=L["padding_sm"], sticky="ew")
 
-    def _build_header(self):
-        ctk.CTkLabel(
-            self,
-            text="\u2699\u2060  Input Parameters",
-            font=(F["family"], F["size_heading"], "bold"),
-            text_color=C["accent"],
-            anchor="w",
-        ).grid(row=0, column=0, columnspan=2, padx=L["padding_sm"], pady=(L["padding_sm"], 8), sticky="ew")
-
-        # Separador
-        ctk.CTkFrame(
-            self, height=1, fg_color=C["divider"], corner_radius=0
-        ).grid(row=1, column=0, columnspan=2, padx=L["padding_sm"], pady=(0, 8), sticky="ew")
-
-    def render(self, fields: list[InputField]):
-        """Reemplaza los campos actuales con una nueva lista."""
-        # Destruir solo los widgets de campos (mantener header: rows 0-1)
+    def render(self, fields: list[InputField], values: dict[str, str]):
+        """Show new fields filled with `values` (text per key)."""
         for widget in self.winfo_children():
             info = widget.grid_info()
             if info and int(info.get("row", 0)) >= 2:
                 widget.destroy()
-
         self._vars.clear()
-        self._fields = fields
-        self.grid_columnconfigure(1, weight=0)  # columna del badge
+        self._buttons.clear()
 
         for i, field in enumerate(fields):
-            base_row = 2 + i * 3   # label, entry+badge, spacer
-
-            var = ctk.StringVar(value=str(field.default))
+            row = 2 + i * 2
+            var = ctk.StringVar(value=values.get(field.key, style.format_value(field.default)))
             self._vars[field.key] = var
-
-            # Label del campo
-            ctk.CTkLabel(
-                self,
-                text=field.label,
-                font=(F["family"], F["size_label"]),
-                text_color=C["text_secondary"],
-                anchor="w",
-            ).grid(row=base_row, column=0, columnspan=2,
-                   padx=L["padding_sm"], pady=(12, 3), sticky="ew")
-
-            # Entry
-            ctk.CTkEntry(
-                self,
-                textvariable=var,
-                height=L["input_height"],
-                fg_color=C["bg_input"],
-                border_color=C["border"],
-                border_width=1,
-                text_color=C["text_primary"],
-                font=(F["family"], F["size_body"]),
-                corner_radius=L["corner_radius_sm"],
-            ).grid(row=base_row + 1, column=0,
-                   padx=(L["padding_sm"], 4), pady=0, sticky="ew")
-
-            # Badge de unidad (a la derecha del entry)
+            style.label(self, field.label, "size_label").grid(
+                row=row, column=0, columnspan=4, padx=L["padding_sm"], pady=(10, 2), sticky="ew")
+            style.entry(self, var).grid(row=row + 1, column=0, padx=(L["padding_sm"], 4), sticky="ew")
             if field.unit:
-                badge = ctk.CTkLabel(
-                    self,
-                    text=field.unit,
-                    font=(F["family"], F["size_small"]),
-                    text_color=C["unit_badge_text"],
-                    fg_color=C["unit_badge_bg"],
-                    corner_radius=4,
-                    padx=6,
-                    pady=2,
-                )
-                badge.grid(row=base_row + 1, column=1,
-                           padx=(0, L["padding_sm"]), pady=0, sticky="w")
+                style.label(self, field.unit, "size_small", color="unit_badge_text",
+                            fg_color=C["unit_badge_bg"], corner_radius=4, padx=6, anchor="center").grid(
+                    row=row + 1, column=1, padx=(0, 4), sticky="w")
+            if field.type == "series":
+                self._add_button(row + 1, 2, "Browse…", lambda v=var: self._browse(v), 80)
+            if field.source:
+                self._add_button(row + 1, 3, "Database", lambda f=field: self._on_database(f), 80)
+        self.set_busy(self._busy)
 
-    def get_values(self) -> dict[str, float]:
-        """Retorna {key: float}. Entradas inválidas retornan 0.0."""
-        result = {}
-        for key, var in self._vars.items():
-            try:
-                result[key] = float(var.get())
-            except ValueError:
-                result[key] = 0.0
-        return result
+    def _add_button(self, row, column, text, command, width):
+        button = style.secondary_button(self, text, command, width=width)
+        button.grid(row=row, column=column, padx=(0, L["padding_sm"] if column == 3 else 4), sticky="e")
+        self._buttons.append(button)
+
+    @staticmethod
+    def _browse(var):
+        path = filedialog.askopenfilename(title="Select the series", filetypes=[("CSV", "*.csv")])
+        if path:
+            var.set(path)
+
+    def get_raw(self) -> dict[str, str]:
+        return {key: var.get() for key, var in self._vars.items()}
+
+    def set_value(self, key: str, text: str):
+        if key in self._vars:
+            self._vars[key].set(text)
+
+    def set_busy(self, busy: bool):
+        self._busy = busy
+        for button in self._buttons:
+            button.configure(state="disabled" if busy else "normal")

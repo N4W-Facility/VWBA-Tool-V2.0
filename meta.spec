@@ -6,12 +6,14 @@ a = Analysis(
     pathex=["."],
     binaries=[],
     datas=[
-        ("config", "config"),          # theme.json + texts/*.json
+        ("config", "config"),          # theme.json, texts/ y report/
     ],
     hiddenimports=[
         "customtkinter",
         "PIL",
         "numpy",
+        "scipy.io",
+        "matplotlib.backends.backend_agg",
     ],
     hookspath=[],
     noarchive=False,

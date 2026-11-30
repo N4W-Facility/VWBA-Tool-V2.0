@@ -4,46 +4,54 @@ Actualizado: 2026-11-30
 
 ## Hecho
 
-- Estructura del proyecto Python y UI con tabs para las 4 vistas.
-- JSON de configuración de las 4 vistas.
-- 16 sub-actividades con handler en `calculator.py` (no todas equivalen a MATLAB, ver abajo).
-- Rutas compatibles con desarrollo y PyInstaller; lectura en UTF-8.
-- Entorno `meta` creado en este PC (Python 3.11.18, numpy 2.4.6, customtkinter 6.0.0, PyInstaller 6.22.3).
-- Prueba en Windows: la app abre, las 16 sub-actividades se cargan y calculan sin excepciones (con valores por defecto; no valida las fórmulas). Capturas revisadas de Agricultural y Demand.
-- `MetaVWBA.exe` se genera con `meta.spec`.
-- Repositorio git local.
+- Cálculos de MATLAB programados en módulos (`app/core/`, ver [codigo.md](codigo.md)).
+- Interfaz conectada a los módulos: abrir proyecto, botones *Database*, portafolios, las 19 actividades (20 indicadores) y reporte. `calculator.py` se retiró.
+- Proyectos en `project.json`, convertidos desde `Project.mat` ([proyecto.md](proyecto.md)).
+- Verificado con un proyecto real (copia de `Project_Dummy`): portafolios idénticos píxel por píxel y AP1, AP2, CR (3 indicadores) con diferencias de 0.001 % o menos frente a MATLAB.
+- Recorrido completo de la interfaz en Windows, con capturas.
+- Entorno `meta` (Python 3.11, numpy, scipy, matplotlib, customtkinter, PyInstaller) y repositorio git local.
 
 ## Problemas de la aplicación
 
 | Problema | Detalle |
 |---|---|
 | El `.exe` no abre en este PC | Windows respondió *Acceso denegado*. Causa probable: política de seguridad (sin confirmar). Consultar con TI. |
-| Tamaño del `.exe` (216 MB) | El entorno incluye las librerías MKL. Opción a probar: añadir `libblas=*=*openblas` en `environment.yml` y recompilar. |
-| Encabezado mal alineado | El campo *Project* y el título quedan pegados al borde superior. |
-| Enlaces sin destino | Los botones de referencia de *Methodology* tienen la URL vacía en los JSON y no hacen nada. |
+| `.exe` sin verificar | No se ha compilado desde que se añadieron `scipy` y `matplotlib`. Antes pesaba 216 MB. |
+| Encabezado y pestañas | Las pestañas no tienen separación uniforme. |
 
-## Diferencias y errores de cálculo conocidos
+## Posibles errores en MATLAB (reproducidos tal cual, pendientes de decisión)
 
-Detectados en una revisión parcial; no se compararon todos los métodos.
+Los módulos nuevos calculan **igual que MATLAB**. Cada punto debe confirmarse antes de corregirlo.
 
-| Método | Observación |
-|---|---|
-| AP1 y CR1 | MATLAB aplica Curve Number a la serie de precipitación y promedia las sumas anuales. Python lo aplica al total anual, que no es equivalente. |
-| AP2 | Python fija la densidad aparente en 1300 (MATLAB la promedia del raster `BD.tif`) y multiplica el CO2e por el área, cosa que MATLAB no hace. |
-| GGI7 | Resta la evaporación (mm/1000 = m) a un volumen en m³. El error viene de MATLAB; probablemente falta multiplicar por el área. |
-| TNC acres | Se pide en la interfaz, pero no interviene en el cálculo. |
+| # | Dónde | Observación | Efecto |
+|---|---|---|---|
+| 1 | `Index_SPI.m` | La suma mensual usa `y(i)` (año del registro *i*) en lugar del año *i*. Con datos diarios, el SPI se calcula con el primer año repetido más un ruido aleatorio. | **Alto.** Afecta recarga y agua en el suelo. En la serie sintética de prueba, corregirlo cambió la recarga en −41 %, el agua en el suelo en −29 % y el signo del SPI en 64 de 144 meses. |
+| 2 | `Plot_TS_SWY.m` | Recarga y agua en el suelo se dividen por 10 sin mirar los años de la serie. Las series de la base cubren 10 años (2013–2022). | Solo con series de otra duración. |
+| 3 | `Porfolio_CR.m` | La tercera etapa reutiliza el número de píxeles de la anterior (`Porfolio_CR_V2.m` sí lo recalcula). | Puede asignar más área de la pedida. |
+| 4 | `Porfolio_CR.m` | Si el área supera la de la cuenca, `TotalArea = floor(BasinArea*1E4)` mezcla unidades. | Área mostrada incorrecta. |
+| 5 | Botón GGI5 | Calcula "sin proyecto − con proyecto": un aumento de inundación da negativo. | Signo. |
+| 6 | Botón GGI7 | Resta la evaporación (mm/1000) a un volumen, sin multiplicar por área. | Pérdida casi nula. |
+| 7 | Botones GGI2 y WASH | Se acepta un único valor vacío en la tabla y el resultado queda `NaN`. | Menor. |
+| 8 | `ClipInfo.m` (`georefpostings`) | Los rasters del proyecto quedan con el píxel estirado (en `Project_Dummy`, 0.002857° en vez de 0.002778°). | Infla cerca de 5.8 % en esa cuenca capacidad de campo, punto de marchitez, `Smax` y el área por píxel de los portafolios. Depende del tamaño de la cuenca. |
+| 9 | `ClipInfo.m` (pendiente) | `Slope.tif` promedia 88° en `Project_Dummy`; parece calculada con el píxel en grados y la elevación en metros. | Ningún cálculo la usa. |
+
+Dos detalles de formato del reporte sí se corrigieron porque no cambian resultados: las filas HTML se cierran con `</tr>`, y `Report.csv` ya no corre las columnas cuando no se incluye el carbono (quedan ceros).
+
+## Cambios de la interfaz frente a MATLAB (no cambian resultados)
+
+- Los valores escritos y los resultados se guardan en el proyecto.
+- Las tablas de fracciones (GGI2 y WASH) se escriben en un campo separado por `;`.
+- Los campos sin valor o fuera de los límites de MATLAB muestran un mensaje.
+- Se quitó el campo *TNC acres*, que no intervenía en ningún cálculo.
 
 ## Pendiente
 
-- Corregir los errores de cálculo de la tabla anterior (empezar por AP1 y CR1).
-- Crear una suite de tests de los cálculos con valores de referencia obtenidos en MATLAB.
+- Decidir los posibles errores de MATLAB de la tabla anterior (empezar por el SPI).
+- Crear cuencas y recortar la base de datos en Python (`App_3_CreateBasins`, `ClipInfo.m`): remuestreo, recorte, UTM, rasterización y lectura de `P.mat`/`ETP.mat`.
+- Pantalla para crear y editar la información del proyecto (`App_2_InfoProject`).
+- Compilar y probar el `.exe`.
 - Crear una copia remota del repositorio (GitHub u otra).
-- Portar `Method_A15` (recarga y disponibilidad estacional): necesita series de P, ET, almacenamiento en dosel, CN, Smax, FC, PWP y Ks, balance diario (Van Genuchten-Mualem) y UI para cargar CSV.
-- Botones "Calculate from Global Database": parámetros desde rasters y SHP del proyecto.
-- Portafolios espaciales `Porfolio_AgriPrac` y `Porfolio_CR` (requieren TopoToolbox).
-- Homologar `App_2_InfoProject`, `App_3_CreateBasins` y `App_4_Report`.
-- Exportar reporte HTML (equivalente a `CreateReport.m`).
-- Logos TNC / Nature for Water en el header.
+- Logos TNC / Nature for Water en el encabezado.
 - Eliminar `app/ui/components/sidebar.py` (obsoleto, sin imports).
 
 ## Notas

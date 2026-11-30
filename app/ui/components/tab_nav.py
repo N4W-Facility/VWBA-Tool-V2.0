@@ -12,6 +12,8 @@ NAV_ITEMS = [
     {"key": "demand",         "label": "Demand Management"},
     {"key": "infrastructure", "label": "Green & Grey Infrastructure"},
     {"key": "conservation",   "label": "Land Conservation & Restoration"},
+    {"key": "wash",           "label": "WASH"},
+    {"key": "report",         "label": "Report"},
 ]
 
 

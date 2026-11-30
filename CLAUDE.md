@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Homologación a Python (`customtkinter` + `numpy`) de una app MATLAB AppDesigner: *Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation* (The Nature Conservancy / Nature for Water Facility; autor MATLAB: Jonathan Nogales Pimentel).
+Homologación a Python (`customtkinter`, `numpy`, `scipy`, `matplotlib`) de una app MATLAB AppDesigner: *Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation* (The Nature Conservancy / Nature for Water Facility; autor MATLAB: Jonathan Nogales Pimentel).
 
 **Objetivo:** traducir a Python la herramienta ya existente en `../01-Matlab/`.
 
@@ -15,7 +15,7 @@ Esta carpeta (`02-Python/`) es la aplicación y la raíz del repositorio git: to
 
 - `../01-Matlab/`: original, solo referencia. `FUNCTIONS/TopoToolbox/` es código de terceros: no leerlo.
 - `../Screenshots/`: capturas de la app MATLAB.
-- `../datos/`: base de datos de la herramienta MATLAB.
+- `../datos/DATABASE/`: base de datos de la herramienta MATLAB (~30 GB), descrita en `docs/datos.md`. No modificarla.
 
 ## Documentación
 
@@ -24,6 +24,9 @@ Escrita en español, clara y entendible. Al cambiar algo, actualizar en el mismo
 - `README.md`: instalación, uso, compilación y problemas frecuentes.
 - `docs/metodos.md`: fórmulas y parámetros de cada sub-actividad.
 - `docs/estado.md`: avance, pendientes y errores conocidos.
+- `docs/datos.md`: base de datos, formatos y cómo la usa MATLAB.
+- `docs/codigo.md`: módulos, equivalencia con MATLAB y alcance de las pruebas.
+- `docs/proyecto.md`: carpeta de proyecto y `project.json`.
 
 ## Entorno
 
@@ -47,40 +50,41 @@ Compilar (PyInstaller viene en `environment.yml`, no en `requirements.txt`):
 
 ## Pruebas y lint
 
-No hay suite de tests ni configuración de lint en el repo.
-
 ```bash
-# Casos de ejemplo del calculador (WCN1, AP3, GGI7)
-"$PY" -X utf8 -m app.core.calculator
+"$PY" -B -X utf8 -m unittest discover -s tests -t .                      # todas
+"$PY" -B -X utf8 -m unittest tests.test_project.SampleProject            # un grupo
 
-# Un solo método
-"$PY" -X utf8 -c "from app.core import calculator as c; print(c.calculate('wcn1_withdrawal', {'flow_rate_ls': 10, 'duration_days': 365}, 0).volume_m3)"
+# Regenerar las referencias ejecutando las funciones originales de MATLAB
+M="/mnt/c/Program Files/MATLAB/R2024b/bin/matlab.exe"
+"$M" -batch "run('tests/matlab/generate_reference.m')"            # datos sintéticos
+"$M" -batch "run('tests/matlab/generate_project_reference.m')"    # copia de ../Project_Dummy
 
-ruff check app main.py                    # ruff de WSL
+ruff check app tests main.py    # ruff de WSL
 ```
 
-- Ejecutar siempre como módulo: `python app/core/calculator.py` falla por el import relativo.
-- El calculador solo necesita `numpy`, así que para una prueba rápida sirve `python3 -B -m app.core.calculator` en WSL. La validación final es en Windows.
+- `app/__init__.py` añade `Library\bin` del entorno al `PATH`: sin eso, `python.exe` sin activar se cierra (código 127) al hacer álgebra lineal. Todo script debe importar `app` antes que `numpy`.
+- Las pruebas de proyecto trabajan sobre una copia temporal; no abrir `../Project_Dummy` desde pruebas (la app escribe en el proyecto).
 
 ## Arquitectura
 
-Flujo de un cálculo: `ResultBar` (botón) → `AppWindow._on_calculate` → vista activa (`get_active_subactivity`, `get_inputs`) → `calculator.calculate(clave, inputs, tnc_acres)` → `ResultBar.set_result`.
+Flujo: widgets (`app/ui/`) → `AppWindow` (hilo de trabajo) → `app/core/actions.py` → módulos de cálculo y `project.py`.
 
-- **UI dirigida por datos.** Cada vista en `app/ui/views/` solo declara `config_key`; `BaseView` lee `config/texts/<config_key>.json` y arma selector, `InputPanel` y `MethodPanel`. Un cambio de layout en `base_view.py` afecta las cuatro vistas.
-- Las vistas se crean todas al inicio, apiladas en la misma celda; cambiar de tab es `tkraise()`.
-- `app/core/` no depende de la UI. Resultado siempre en **m³/yr**, como en MATLAB.
+- **UI dirigida por datos.** Cada vista de actividades solo declara `config_key`; `BaseView` lee `config/texts/<config_key>.json`. La vista de reporte (`views/report.py`) es propia.
+- `app/core/` no depende de la UI. Resultados en m³, como en MATLAB.
+- `methods/`, `indicators/`, `parameters/`, `portfolio.py`, `spi.py` y `report/` reproducen MATLAB (`docs/codigo.md`). Los posibles errores de MATLAB se reproducen y se listan en `docs/estado.md`; no corregirlos sin confirmación.
+- Las capas del proyecto se leen con Pillow; el tamaño de píxel se toma del archivo, como hace MATLAB.
 - `config/theme.json` es la única fuente de colores, fuentes y medidas.
 
 ### Contratos entre archivos
 
-- **Nueva sub-actividad:** entrada en `subactivities` del JSON + función en `calculator.py` + registro en el diccionario `handlers` de `calculate()`.
-- Las claves de `inputs[]` y `method` del JSON deben coincidir con los campos de `InputField` y `MethodInfo` (`app/core/models.py`), porque se cargan con `**dict`. Cada handler lee los inputs por su `key`.
-- **Los errores son silenciosos:** una sub-actividad sin handler, un input con clave mal escrita o un texto no numérico terminan en `0` sin aviso. Verificar claves al añadir o renombrar.
-- **Nueva vista:** JSON + subclase de `BaseView` + `NAV_ITEMS` en `components/tab_nav.py` + `view_classes` en `app_window.py`.
+- **Nueva actividad:** entrada en el JSON de su vista + registro en `_ACTIVITIES` de `actions.py`. La `key` de cada campo es el nombre del parámetro de la función; `indicators` debe usar claves de `indicators.INDICATORS`. `tests/test_project.py` verifica estas correspondencias.
+- **Nuevo botón *Database*:** `source` en el JSON + función en `_SOURCES` de `actions.py`.
+- **Nueva vista:** JSON + subclase de `BaseView` + `NAV_ITEMS` en `components/tab_nav.py` + `VIEWS` en `app_window.py`.
+- Errores para el usuario: lanzar `actions.ActionError` con un mensaje claro.
 
 ### Rutas y empaquetado
 
-Toda ruta y lectura de JSON pasa por `app/core/paths.py` (`THEME`, `CONFIG_DIR`, `load_json`): resuelve `sys._MEIPASS` en el binario y fuerza UTF-8, necesario en Windows. No usar `Path(__file__).parents[N]` en la UI. Una carpeta nueva de recursos debe añadirse a `datas` en `meta.spec`.
+Los recursos de la app se resuelven con `app/core/paths.py` (`BASE`, `CONFIG_DIR`, `load_json`), que contempla `sys._MEIPASS` y fuerza UTF-8. Una carpeta nueva de recursos debe añadirse a `datas` en `meta.spec`.
 
 ## Referencia MATLAB
 

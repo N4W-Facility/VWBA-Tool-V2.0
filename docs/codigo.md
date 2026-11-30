@@ -1,0 +1,101 @@
+# Código de cálculo
+
+Los cálculos están en `app/core/`, sin dependencias de la interfaz. Reciben números, series y matrices `numpy`. La app lee [proyectos](proyecto.md) ya recortados; **crear cuencas desde la base de datos global todavía no está programado**.
+
+La "A" de los métodos significa **Anexo** de la guía VWBA.
+
+## Módulos y equivalencia con MATLAB
+
+| Python (`app/core/`) | MATLAB | Qué hace |
+|---|---|---|
+| `methods/a01_curve_number.py` | `Method_A1.m` | Escorrentía por número de curva |
+| `methods/a02_withdrawal.py` | `Method_A2.m` | Extracción y consumo (la app no la llama) |
+| `methods/a13_nonpoint_source.py` | `Method_A13.m` | Contaminación difusa |
+| `methods/a14_soil_carbon.py` | `Method_A14.m` | Carbono del suelo y retención de agua |
+| `methods/a15_recharge.py` | `Method_A15.m` | Balance diario: recarga y agua en el suelo |
+| `methods/zhang_et.py` | `ETP_Zhang.m` | Evapotranspiración anual |
+| `spi.py` | `Index_SPI.m` | Índice de precipitación estandarizado (12 distribuciones) |
+| `indicators/agricultural.py` | botones AP1–AP3 | Prácticas agrícolas |
+| `indicators/demand.py` | botones WCN1–WCN5 | Gestión de la demanda |
+| `indicators/infrastructure.py` | botones GGI1–GGI7 | Infraestructura verde y gris |
+| `indicators/conservation.py` | botones CR, `Plot_TS_SWY.m` | Escorrentía evitada, recarga, agua en el suelo, `TS_SWY.csv` |
+| `indicators/wash.py` | botones WASH | Los 2 indicadores WASH |
+| `indicators/common.py` | — | Cálculos compartidos y factores de conversión |
+| `parameters/` | `CN_*`, `BD_*`, `CO2e_*`, `CC_Avg`, `PWP_Avg`, `Smax_Avg`, `Ks_Avg` | Parámetros promedio de la cuenca ("Global Database") |
+| `layers.py` | `ClipInfo.m` | Capas de CN, carbono y almacenamiento en dosel |
+| `portfolio.py` | `Porfolio_AgriPrac`, `Porfolio_CR`, `Porfolio_CR_V2` | Portafolios espaciales |
+| `basin_metrics.py` | `ClipInfo.m`, `filterLinesByPolygonCoverage.m` | Área, bosque, humedales, biodiversidad, población, ríos |
+| `timeseries.py` | `Read_TS`, `Processing_TS_*` | Lectura y escritura de series, promedio sobre la cuenca |
+| `plots.py` | `Plot_TS_SWY.m` | Figura `SPI.png` |
+| `report/` | `CreateReport.m`, `App_4_Report` | Métricas TNC, reporte HTML y `Report.csv` |
+| `numeric.py` | — | Redondeo, promedios y áreas como en MATLAB |
+| `actions.py` | callbacks de `App_1_VWBA_Tools` | Lo que hace cada botón: *Database*, calcular, portafolio y reporte |
+| `project.py`, `raster.py` | — | Carpeta del proyecto, `project.json` y GeoTIFF (con Pillow) |
+| `settings.py` | — | Carpeta de la base de datos y último proyecto |
+
+La plantilla del reporte está en `config/report/`.
+
+## Interfaz
+
+`app/ui/` solo muestra datos y llama a `actions.py`. Las actividades, sus campos, límites y botones *Database* se definen en `config/texts/*.json`:
+
+| Clave de un campo | Significado |
+|---|---|
+| `key` | Nombre del parámetro de la función de cálculo |
+| `type` | `number` (por defecto), `series` (CSV) o `fractions` |
+| `min`, `max` | Límites, tomados de MATLAB |
+| `source` | Valor del botón *Database*, definido en `actions.py` |
+
+Las lecturas y cálculos corren en un hilo aparte (`AppWindow._run`); el recolector de basura se apaga mientras tanto porque Tkinter no puede liberarse desde otro hilo.
+
+## Convenciones
+
+- Una capa es una matriz 2D con `NaN` fuera de la cuenca, en `float32` (MATLAB trabaja en precisión simple).
+- Las fechas son `numpy.datetime64[D]`.
+- Áreas de cuenca en m²; áreas de intervención en ha; series en mm.
+
+## Ejemplo
+
+```python
+from app.core.timeseries import read_time_series
+from app.core.indicators import conservation
+from app.core import plots
+
+p, et, cs = (read_time_series(f) for f in ("P.csv", "ETP.csv", "CS.csv"))
+result = conservation.cr_seasonal_analysis(
+    cs.dates, p.values, et.values, cs.values,
+    cn_without=78.3, cn_with=66.1,
+    max_storage=150, field_capacity=100, wilting_point=50, conductivity=20,
+    basin_area_m2=8.5e7)
+
+print(result.recharge_m3, result.soil_water_m3)
+conservation.write_seasonal_csv("TS_SWY.csv", result)
+plots.save_seasonal_figure("SPI.png", result)
+```
+
+## Pruebas contra MATLAB
+
+`tests/matlab/generate_reference.m` ejecuta las funciones **originales** de `01-Matlab` con datos sintéticos y guarda los resultados en `tests/data/matlab_reference.json`. Las pruebas de Python comparan contra ese archivo. Comandos en el [README](../README.md#pruebas).
+
+| Comparado ejecutando MATLAB | Coincidencia |
+|---|---|
+| Anexos 1, 2, 13, 14, 15 y Zhang | Tolerancia relativa 1e-9 |
+| SPI | Diferencia menor que 2·10⁻⁶ con \|SPI\| < 4; en la cola extrema hasta 5 %, con el mismo signo y clase |
+| Proyecto real: portafolios | Píxel por píxel |
+| Proyecto real: AP1, AP2 y CR | Diferencias de 0.001 % o menos |
+| Indicadores de recarga y agua en el suelo | Tolerancia relativa 1e-8 |
+| Portafolios (agrícola, conservación y V2) | Píxel por píxel |
+| Parámetros promedio de la cuenca | Tolerancia relativa 2e-5 (MATLAB promedia en precisión simple) |
+| Serie promedio de la cuenca, filtro de ríos | Igual |
+| Reporte | Celdas del HTML y `Report.csv` idénticos |
+
+Los indicadores que en MATLAB están escritos dentro de los botones (AP, WCN, GGI, WASH, CR) **no se pueden ejecutar fuera de la app**: se tradujeron leyendo su código y se prueban con valores calculados a mano (`tests/test_indicators.py`).
+
+La referencia del proyecto real la genera `tests/matlab/generate_project_reference.m` sobre una copia temporal de `../Project_Dummy`; sin esa carpeta, esas pruebas se omiten.
+
+## Lo que no está programado
+
+- Lectura y recorte de la base de datos: remuestreo, recorte, pendiente, reproyección a UTM y rasterización de polígonos (`ClipInfo.m`).
+- Delimitación de cuencas (`App_3_CreateBasins`) y datos del proyecto (`App_2_InfoProject`).
+- `Method_A5.m`: en MATLAB usa variables que no define y nadie la llama.
+- `Smax.m`, `CalBulkDensity.m`, `HydraulicConductibity.m`, `PWA_Avg.m`, `Object_BF.m`: la herramienta MATLAB no las llama.

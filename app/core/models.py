@@ -1,62 +1,52 @@
-"""Data models for the Water Benefit Accounting application."""
+"""Definitions read from config/texts/*.json."""
 from dataclasses import dataclass, field
 
 
 @dataclass
 class InputField:
-    """Definition of a single numeric input field.
+    """One input of an activity.
 
     Params:
-        key     -- Unique identifier used to retrieve the value.
-        label   -- Display label shown in the UI.
-        unit    -- Physical unit string (e.g. 'acres', '%', 'ac-ft').
-        default -- Default numeric value.
+        key     -- Name of the value for core/actions.py.
+        label   -- Text shown in the UI.
+        unit    -- Unit shown next to the field.
+        type    -- 'number', 'series' (CSV file) or 'fractions' (list).
+        default -- Initial text. Empty means the user must fill it.
+        min/max -- Limits of a number, as in the MATLAB app.
+        source  -- Name of the "Global Database" value, if the field has one.
     """
     key:     str
     label:   str
-    unit:    str
-    default: float = 0.0
+    unit:    str = ""
+    type:    str = "number"
+    default: float | str = ""
+    min:     float | None = None
+    max:     float | None = None
+    source:  str = ""
 
 
 @dataclass
 class MethodInfo:
-    """Methodology description shown in the right panel.
-
-    Params:
-        title -- Short title of the method.
-        body  -- Full explanatory text.
-        links -- List of dicts with keys 'label' and 'url'.
-    """
+    """Methodology description shown in the right panel."""
     title: str
     body:  str
-    links: list = field(default_factory=list)
 
 
 @dataclass
-class SubActivity:
-    """A calculable sub-activity within a view.
+class Activity:
+    """One calculation of a view.
 
     Params:
-        key    -- Unique string identifier.
-        label  -- Display name in the dropdown.
-        inputs -- List of InputField definitions.
-        method -- Associated MethodInfo.
+        key        -- Activity of core/actions.py.
+        label      -- Name shown in the selector.
+        inputs     -- Fields.
+        method     -- Description.
+        indicators -- Result keys with the text shown next to each value.
+        unit       -- Unit of the results.
     """
-    key:    str
-    label:  str
-    inputs: list[InputField]
-    method: MethodInfo
-
-
-@dataclass
-class CalcResult:
-    """Result of a volume calculation.
-
-    Params:
-        volume_m3   -- Computed volume in m³/yr.
-        tnc_acres   -- TNC acres entered by the user.
-        subactivity -- Key of the sub-activity computed.
-    """
-    volume_m3:   float
-    tnc_acres:   float
-    subactivity: str
+    key:        str
+    label:      str
+    inputs:     list[InputField]
+    method:     MethodInfo
+    indicators: dict = field(default_factory=dict)
+    unit:       str = "m³/yr"

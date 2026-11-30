@@ -1,187 +1,102 @@
 # Métodos de cálculo
 
-Describe lo que **hace hoy** el código Python (`app/core/calculator.py`). Las diferencias con MATLAB y los errores conocidos están en [estado.md](estado.md) y se marcan aquí con ⚠️.
+Fórmulas de cada actividad de la aplicación. **Son las de la herramienta MATLAB**; las observaciones marcadas con ⚠️ están explicadas en [estado.md](estado.md). El código se describe en [codigo.md](codigo.md).
 
-Todos los resultados son en **m³/año**. `Ad` significa adimensional.
+Conversiones: `1 ha = 10 000 m²`, `1 día = 86 400 s`, `1 m³ = 1 000 L`, `1 m = 1 000 mm`.
 
-Conversiones usadas: `1 ha = 10 000 m²`, `1 día = 86 400 s`, `1 m³ = 1 000 L`, `1 m = 1 000 mm`.
+«Base de datos» indica los campos que el botón *Database* calcula a partir del proyecto.
 
----
-
-## Prácticas agrícolas
-
-### AP1: Número de curva (Apéndice A-1) ⚠️
-
-Reducción de escorrentía al cambiar el número de curva (método SCS-CN).
-
-| Parámetro | Clave | Unidad |
-|---|---|---|
-| CN sin prácticas | `cn_historical` | Ad |
-| CN con prácticas | `cn_future` | Ad |
-| Precipitación media anual | `mean_annual_precip_mm` | mm/año |
-| Área de la cuenca | `basin_area_ha` | ha |
+## Curve Number (Anexo A-1)
 
 ```
 S = 25400 / CN − 254
 Q = (P − 0.2·S)² / (P + 0.8·S)        (Q = 0 si P ≤ 0.2·S)
-Resultado = (Q_sin − Q_con) / 1000 × área_m²
 ```
 
-Devuelve 0 si algún CN o la precipitación es menor o igual a cero.
+`P` es la serie **diaria**. El volumen anual es el promedio de las sumas de cada año de `Q / 1000 × área de la cuenca`.
 
-⚠️ `P` es el total anual. MATLAB usa la serie de tiempo.
+## Prácticas agrícolas
 
-### AP2: Capacidad de retención por carbono del suelo (A-14) ⚠️
+Requieren el **portafolio agrícola** (área en ha, botón *Create portfolio*): elige píxeles que son agrícolas en ambos escenarios, priorizando más precipitación, menos evapotranspiración y mayor CN.
 
-| Parámetro | Clave | Unidad |
-|---|---|---|
-| Área | `area_ha` | ha |
-| CO₂e con prácticas | `co2e_with_project_mg_ha` | Mg/ha |
-| CO₂e sin prácticas | `co2e_baseline_mg_ha` | Mg/ha |
-| Coeficiente de agua disponible | `paw_coefficient` | (m/m)/(kg/kg) |
-| Profundidad de raíces | `root_depth_m` | m |
-| Recargas por año | `ntr_recharges_yr` | veces/año (la app muestra d⁻¹) |
+### AP1: Escorrentía reducida (A-1)
 
-```
-ΔCO2e = (CO2e_con − CO2e_sin) × 1000 × área_ha          [kg]
-ΔC    = ΔCO2e / 3.67                                    [kg de carbono]
-Peso_seco = área_m² × profundidad × 1300                [kg]
-ΔWHC  = (ΔC / Peso_seco) × coeficiente
-Resultado = recargas × ΔWHC × profundidad × área_m²
-```
+`Resultado = volumen anual con CN sin actividades − volumen anual con CN con actividades`
 
-⚠️ La densidad aparente (1300 kg/m³) está fija y el CO₂e se multiplica por el área.
+Base de datos: CN sin actividades (promedio de `CN.tif`), CN con actividades (escorrentía de los píxeles del portafolio reducida 24.5 % para el percentil 95 de los días con lluvia) y serie `P.csv`.
 
-### AP3: Reducción de contaminación difusa (A-13)
-
-| Parámetro | Clave | Unidad |
-|---|---|---|
-| Escorrentía o recarga con proyecto | `post_project_runoff_m3` | m³ |
-| Mejora lograda por la actividad (IIA) | `iia_pct` | % |
-| Mejora total necesaria (TIN) | `tin_pct` | % |
-| Problemas de calidad atendidos (NA) | `na_challenges` | Ad |
-| Problemas causados por el uso del suelo (NL) | `nl_challenges` | Ad |
+### AP2: Volumen capturado por carbono del suelo (A-14)
 
 ```
-Resultado = Q × (IIA / TIN) × (NA / NL)       (0 si TIN = 0 o NL = 0)
+ΔC        = (CO2e_con − CO2e_sin) × 1000 / 3.67
+Peso seco = área × profundidad × densidad aparente
+Resultado = recargas × (ΔC / peso seco) × coeficiente × profundidad × área
 ```
 
----
+El área es la del portafolio agrícola y la densidad es el promedio de `BD.tif` (valores ≥ 1000). Base de datos: CO2e sin y con actividades (`SOC.tif`; +2.7 % en el portafolio), coeficiente 3 y profundidad 0.15 m.
+
+### AP3: Volumen mejorado (A-13)
+
+`Resultado = Q × (IIA / TIN) × (NA / NL)`
+
+Base de datos: `Q` es el volumen anual de escorrentía con el CN sin actividades.
 
 ## Gestión de la demanda
 
-### WCN1: Reducción de extracción
+| Actividad | Resultado |
+|---|---|
+| WCN1 Transacciones legales | `caudal / 1000 × días × 86400` |
+| WCN2 Eficiencia de uso | `(sin − con) / 1000 × días × 86400` |
+| WCN3 Agua no facturada | Igual que WCN2 |
+| WCN4 Eficiencia de riego | `WCN2 × (1 − fracción de retorno)` |
+| WCN5 Restauración de cobertura | `(ET_sin − ET_con) / 1000 × área × 10000 [× cobertura invasora]` |
 
-Parámetros: caudal reducido `flow_rate_ls` (L/s), duración `duration_days` (días).
-
-```
-Resultado = caudal / 1000 × días × 86400
-```
-
-### WCN2: Reducción de uso
-
-Parámetros: `q_without_ls`, `q_with_ls` (L/s), `duration_days` (días).
-
-```
-Resultado = (Q_sin − Q_con) / 1000 × días × 86400
-```
-
-### WCN3: Agua no facturada
-
-Mismos parámetros y fórmula que WCN2, aplicados al caudal de agua no facturada.
-
-### WCN4: Reducción de volumen consumido
-
-Parámetros de WCN2 más la fracción de retorno `return_flow_fraction` (Ad, de 0 a 1).
-
-```
-Resultado = WCN2 × (1 − fracción de retorno)
-```
-
-### WCN5: Riego según evapotranspiración
-
-Parámetros: `et_without_mm`, `et_with_mm` (mm), `area_ha` (ha), `scale_factor` (Ad).
-
-```
-Resultado = (ET_sin − ET_con) / 1000 × área_m²  [× factor]
-```
-
-Un factor igual a 0 se ignora.
-
----
+En WCN5 la cobertura invasora es una fracción de 0 a 1 (0 = no se usa). Base de datos: ET con la curva de Zhang, con la fracción de bosque de la cuenca antes y después de quitar el área afectada (limitada al área de bosque).
 
 ## Infraestructura verde y gris
 
-### GGI1: Volumen capturado
+| Actividad | Resultado |
+|---|---|
+| GGI1 Volumen capturado | `lluvia / 1000 × área × 10000 × coef. escorrentía × factor de reducción` |
+| GGI2 Volumen tratado | `volumen anual × promedio de fracciones mejoradas` |
+| GGI3 Volumen provisto (suministro) | `beneficiarios × dotación × días / 1000` |
+| GGI4 Volumen provisto (hábitat) | `(caudal con − caudal sin) × días × 86400 / 1000` |
+| GGI5 Inundación ⚠️ | `área × 10000 × (profundidad sin − profundidad con) × inundaciones` |
+| GGI6 Volumen mejorado | Igual que AP3 (A-13) |
+| GGI7 Recarga ⚠️ | `min(oferta, potencial) − evaporación / 1000 − extracción` |
 
-Parámetros: `annual_precip_mm` (mm), `area_ha` (ha), `runoff_coefficient` (Ad), `capture_factor` (Ad).
+En GGI7, `oferta = lluvia / 1000 × área × 10000 × coeficiente` y `potencial = capacidad de diseño × número de llenados`.
 
-```
-Resultado = precipitación / 1000 × área_m² × coef. escorrentía × factor de captura
-```
-
-### GGI2: Contaminación difusa por tabla de fracciones
-
-Parámetros: `post_project_volume_m3` (m³), `mean_fraction_improved` (Ad).
-
-```
-Resultado = volumen × fracción media mejorada
-```
-
-La fracción media se escribe a mano; la app no carga la tabla.
-
-### GGI3: Población atendida
-
-Parámetros: `population` (personas), `consumption_lpd` (L/persona/día), `duration_days` (días).
-
-```
-Resultado = población × consumo / 1000 × días
-```
-
-### GGI4: Reducción de caudal
-
-Parámetros: `q_before_ls`, `q_after_ls` (L/s), `duration_days` (días).
-
-```
-Resultado = (Q_antes − Q_después) / 1000 × días × 86400
-```
-
-### GGI5: Reducción de evapotranspiración
-
-Parámetros: `area_ha` (ha), `et_before_m`, `et_after_m` (**metros**).
-
-```
-Resultado = área_m² × (ET_antes − ET_después)
-```
-
-### GGI6: Contaminación difusa (A-13)
-
-Misma fórmula que AP3. El volumen usa la clave `post_project_volume_m3`.
-
-### GGI7: Infiltración y recarga ⚠️
-
-| Parámetro | Clave | Unidad |
-|---|---|---|
-| Precipitación anual | `annual_precip_mm` | mm |
-| Área de infiltración | `area_ha` | ha |
-| Coeficiente de captura | `runoff_coefficient` | Ad |
-| Pérdidas por evaporación | `evap_losses_mm` | mm |
-| Otras pérdidas | `other_losses_m3` | m³ |
-| Almacenamiento máximo | `max_storage_m3` | m³ |
-| Porosidad efectiva | `porosity` | Ad |
-
-```
-Oferta       = precipitación / 1000 × área_m² × coeficiente
-Potencial    = almacenamiento máximo × porosidad
-Resultado    = min(Oferta, Potencial) − evaporación / 1000 − otras pérdidas
-```
-
-⚠️ La evaporación queda en metros y se resta a un volumen (igual que en MATLAB).
-
----
+Base de datos: lluvia media anual (`P.csv`), área de la cuenca y `Q` para GGI6.
 
 ## Conservación y restauración
 
-### CR1: Número de curva ⚠️
+Requieren el **portafolio de conservación** ⚠️, que asigna coberturas por etapas hasta cubrir el área.
 
-Mismos parámetros y fórmula que AP1, aplicados a conservación o restauración.
+### CR: Escorrentía evitada (A-1)
+
+`Resultado = (promedio anual de Q sin − promedio anual de Q con) / 1000 × área de la cuenca`
+
+Base de datos: CN con actividades a partir de las coberturas del portafolio sobre `LULC_BaU` y `SG`, usando `CN.csv`.
+
+### CR: Recarga y almacenamiento estacional (A-15) ⚠️
+
+1. Escorrentía diaria de ambos escenarios (A-1).
+2. Balance diario de agua en el suelo (A-15) con precipitación, evapotranspiración, almacenamiento en dosel y los parámetros del suelo.
+3. SPI mensual de la precipitación (el mejor de 12 distribuciones).
+4. Se suman, en los meses con SPI < 0, las ganancias positivas de recarga y de agua disponible, y se **divide por 10**.
+
+Genera `02-Biophysic/TS_SWY.csv` y `SPI.png`. Base de datos: series `P.csv`, `ETP.csv` y `CS.csv`, y promedios de `Smax`, `CC`, `PMP`, `Soil_Depth` y `Ks`.
+
+## WASH
+
+Volumen provisto (igual que GGI3) y volumen tratado (igual que GGI2).
+
+## Reporte
+
+| Dato | Cálculo |
+|---|---|
+| Ríos y humedales beneficiados | `total de la cuenca × (área intervenida / área de la cuenca)` |
+| Volumen total | AP2 + almacenamiento estacional de CR, o un valor propio |
+| Beneficiarios | `entero inferior de volumen / (dotación / 1000 × 365)` |
+| Carbono | Área de cada intervención × factor ponderado por país (`FactorCO2Eq.csv`) |

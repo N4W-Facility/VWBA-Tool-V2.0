@@ -4,18 +4,20 @@ Aplicación de escritorio para Windows que calcula **beneficios volumétricos de
 
 ## Qué hace
 
-Se elige una pestaña y una sub-actividad, se escriben los parámetros y se pulsa **Calculate**.
+Se abre el proyecto de una cuenca, se elige una pestaña y una actividad, se llenan los parámetros (a mano o desde los datos del proyecto) y se pulsa **Calculate**.
 
-| Pestaña | Sub-actividades |
+| Pestaña | Actividades |
 |---|---|
-| Agricultural Practices | AP1 a AP3 |
+| Agricultural Practices | AP1 a AP3, con portafolio agrícola |
 | Demand Management | WCN1 a WCN5 |
 | Green & Grey Infrastructure | GGI1 a GGI7 |
-| Land Conservation & Restoration | CR1 |
+| Land Conservation & Restoration | Escorrentía evitada; recarga y almacenamiento estacional, con portafolio de conservación |
+| WASH | Volumen provisto y tratado |
+| Report | Reporte HTML y `Report.csv` con métricas de agua dulce, biodiversidad y carbono |
 
-Las fórmulas y parámetros de cada una están en [docs/metodos.md](docs/metodos.md).
+Las fórmulas están en [docs/metodos.md](docs/metodos.md). Las cuencas **todavía se crean con la herramienta MATLAB**.
 
-> **Antes de usar resultados reales:** algunos métodos no coinciden con el original en MATLAB o tienen errores conocidos. Revisar [docs/estado.md](docs/estado.md).
+> **Antes de usar resultados reales:** la app calcula igual que MATLAB, incluidos posibles errores aún sin corregir (el más importante, en el SPI). Revisar [docs/estado.md](docs/estado.md).
 
 ## Carpetas
 
@@ -33,7 +35,7 @@ Material del proyecto, junto a la aplicación y **sin versionar**:
 |---|---|
 | `../01-Matlab/` | Herramienta original, referencia para la traducción |
 | `../Screenshots/` | Capturas de la aplicación MATLAB |
-| `../datos/` | Base de datos de la herramienta MATLAB |
+| `../datos/` | Base de datos de la herramienta MATLAB ([descripción](docs/datos.md)) |
 
 ## Preparar un PC nuevo
 
@@ -56,18 +58,34 @@ cd /mnt/c/WSL/Meta_VWBA/02-Python
 PY=/mnt/c/Users/jonathan.nogales/micromamba/envs/meta/python.exe
 
 "$PY" -X utf8 main.py                    # abrir la aplicación
-"$PY" -X utf8 -m app.core.calculator     # probar los cálculos
 ```
 
-La prueba de cálculos debe mostrar:
+En la aplicación:
 
-```
-WCN1 withdrawal:  315,360 m³/yr
-AP3 nonpoint:     7,500 m³/yr
-GGI7 infiltration: 2,800 m³/yr
+1. **Open project…**: elegir la carpeta de un proyecto creado con la herramienta MATLAB ([detalle](docs/proyecto.md)).
+2. En *Agricultural Practices* y *Land Conservation*, escribir el área y pulsar **Create portfolio**.
+3. En cada actividad, llenar los campos a mano o con el botón **Database**, y pulsar **Calculate**. El resultado queda guardado en el proyecto.
+4. En **Report**, elegir qué incluir y pulsar **Create report**.
+
+Las actividades de demanda, infraestructura y WASH se pueden calcular sin proyecto escribiendo los valores; así no se guardan.
+
+> Para probar sin modificar un proyecto, trabajar sobre una copia de su carpeta.
+
+## Pruebas
+
+Comparan los cálculos con los resultados de las funciones originales de MATLAB ([alcance](docs/codigo.md)).
+
+```bash
+"$PY" -B -X utf8 -m unittest discover -s tests -t .
 ```
 
-Estos tres casos comprueban que el cálculo se ejecuta y da lo mismo que antes. No demuestran que las fórmulas sean científicamente correctas.
+Los resultados de referencia ya están en `tests/data/`. Para regenerarlos (requiere MATLAB):
+
+```bash
+M="/mnt/c/Program Files/MATLAB/R2024b/bin/matlab.exe"
+"$M" -batch "run('tests/matlab/generate_reference.m')"
+"$M" -batch "run('tests/matlab/generate_project_reference.m')"
+```
 
 ### PyCharm
 
@@ -90,19 +108,13 @@ El resultado queda en `dist/MetaVWBA.exe` (unos 216 MB).
 
 | Quiero cambiar… | Archivo |
 |---|---|
-| Textos, nombres de parámetros, valores por defecto | `config/texts/*.json` |
+| Textos, campos, límites, botones *Database* | `config/texts/*.json` |
 | Colores, fuentes, tamaños | `config/theme.json` |
-| Una fórmula | `app/core/calculator.py` |
+| Una fórmula | `app/core/` ([mapa](docs/codigo.md)) |
+| Qué hace un botón | `app/core/actions.py` |
 | La disposición de la pantalla | `app/ui/` |
 
-Para **añadir una sub-actividad**:
-
-1. Añadirla en el JSON de su pestaña.
-2. Escribir su función en `calculator.py`.
-3. Registrarla en el diccionario `handlers` de `calculate()`, con la misma clave del JSON.
-4. Documentarla en `docs/metodos.md`.
-
-Si el resultado sale `0` sin motivo, revisar que las claves del JSON y de `calculator.py` sean idénticas: la aplicación no muestra errores en ese caso.
+Para añadir una actividad: añadirla en el JSON de su pestaña, registrarla en `_ACTIVITIES` de `actions.py` (la `key` de cada campo es el nombre del parámetro de la función), documentarla en `docs/metodos.md` y ejecutar las pruebas.
 
 ## Guardar cambios con git
 
@@ -122,5 +134,6 @@ git log --oneline               # ver el historial
 | Síntoma | Solución |
 |---|---|
 | `ModuleNotFoundError: customtkinter` | Se está usando el Python de WSL. Usar `"$PY"`. |
-| `attempted relative import with no known parent package` | Ejecutar como módulo: `-m app.core.calculator`. |
+| `No module named scipy` o `matplotlib` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base`. |
+| *Database not found* en rojo | Pulsar ese botón y elegir la carpeta que contiene `CN.csv` y `FactorCO2Eq.csv`. |
 | `"$PY": command not found` o ruta vacía | Volver a definir `PY=...` en esa terminal. |

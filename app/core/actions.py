@@ -1,0 +1,383 @@
+"""What each button of the app does. No UI code here.
+
+- database_value(): the "Global Database" buttons.
+- calculate():      the indicators.
+- create_portfolio(), create_report().
+
+Input keys are the "key" of each field in config/texts/*.json.
+"""
+from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+
+from . import layers, parameters, portfolio, timeseries
+from .indicators import INDICATORS, agricultural, conservation, demand, infrastructure, wash
+from .indicators.common import annual_runoff_volume
+from .project import Project, ProjectError
+from .report import ReportData, read_co2_factors, write_report
+
+AGRICULTURAL_PORTFOLIO = "Portfolio_AgriPrac"
+CONSERVATION_PORTFOLIO = "Portfolio_CR"
+
+
+class ActionError(Exception):
+    """A message for the user."""
+
+
+class Outcome(NamedTuple):
+    values: dict           # {indicator key: value in m3}
+    files: list            # files written
+    warnings: list         # messages about the data
+
+
+def _require_project(project) -> Project:
+    if project is None:
+        raise ActionError("Open a project first")
+    return project
+
+
+def _require_database(database) -> Path:
+    if database is None:
+        raise ActionError("The global database was not found: choose its folder")
+    return Path(database)
+
+
+# --------------------------------------------------------------------------
+# Inputs
+# --------------------------------------------------------------------------
+
+def parse_inputs(fields, raw: dict, project: Project | None = None) -> dict:
+    """Convert the texts typed by the user according to each field definition.
+
+    Params:
+        fields -- Sequence of models.InputField.
+        raw    -- {key: text}.
+
+    Raises ActionError naming the field that is wrong.
+    """
+    values = {}
+    for field in fields:
+        text = str(raw.get(field.key, "")).strip()
+        if not text:
+            raise ActionError(f"Missing value: {field.label}")
+        if field.type == "series":
+            path = project.absolute(text) if project else Path(text)
+            if not path.is_file():
+                raise ActionError(f"File not found: {field.label}")
+            values[field.key] = path
+        elif field.type == "fractions":
+            try:
+                values[field.key] = [float(t) for t in text.replace(",", ";").split(";") if t.strip()]
+            except ValueError as exc:
+                raise ActionError(
+                    f"{field.label}: write numbers with a decimal point, separated by ';'") from exc
+        else:
+            try:
+                number = float(text)
+            except ValueError as exc:
+                raise ActionError(f"{field.label}: '{text}' is not a number") from exc
+            if not np.isfinite(number):
+                raise ActionError(f"{field.label}: '{text}' is not a valid number")
+            if field.min is not None and number < field.min:
+                raise ActionError(f"{field.label}: the minimum is {field.min:g}")
+            if field.max is not None and number > field.max:
+                raise ActionError(f"{field.label}: the maximum is {field.max:g}")
+            values[field.key] = number
+    return values
+
+
+def _series(path) -> timeseries.TimeSeries:
+    try:
+        return timeseries.read_time_series(path)
+    except (OSError, ValueError) as exc:
+        raise ActionError(f"{Path(path).name}: {exc}") from exc
+
+
+# --------------------------------------------------------------------------
+# "Global Database" values
+# --------------------------------------------------------------------------
+
+def _rain(project):
+    return _series(project.series_path("P"))
+
+
+def _cn_without(project, database, raw):
+    return parameters.cn_without_practices(project.layer("CN"))
+
+
+def _cn_agricultural(project, database, raw):
+    chosen = project.portfolio_layer(AGRICULTURAL_PORTFOLIO)
+    return parameters.cn_with_agricultural_practices(_rain(project).values, project.layer("CN"), chosen)
+
+
+def _cn_conservation(project, database, raw):
+    chosen = project.portfolio_layer(CONSERVATION_PORTFOLIO)
+    table = layers.read_cn_table(_require_database(database) / "CN.csv")
+    return parameters.cn_with_conservation(
+        project.layer("LULC_BaU"), project.layer("SG"), chosen, table)
+
+
+def _existing_series(name):
+    def source(project, database, raw):
+        path = project.series_path(name)
+        if not path.is_file():
+            raise ActionError(f"The project has no {path.name}")
+        return project.relative(path)
+    return source
+
+
+def _canopy_series(project, database, raw):
+    rain = _rain(project)
+    values = timeseries.canopy_storage_series(rain.values, project.layer("CS"))
+    path = project.series_path("CS")
+    timeseries.write_time_series(path, rain.dates, values, "Canopy Storage (mm)")
+    return project.relative(path)
+
+
+def _runoff_volume(project, database, raw):
+    rain = _rain(project)
+    return annual_runoff_volume(rain.dates, rain.values, _cn_without(project, database, raw),
+                                project.basin["area_m2"])
+
+
+def _et_without(project, database, raw):
+    rain = _rain(project)
+    return demand.wcn5_et_without(rain.dates, rain.values, project.basin["forest_area_m2"],
+                                  project.basin["area_m2"])
+
+
+def _et_with(project, database, raw):
+    try:
+        affected = float(raw.get("area_ha", ""))
+    except ValueError as exc:
+        raise ActionError("Write the affected area first") from exc
+    rain = _rain(project)
+    return demand.wcn5_et_with(rain.dates, rain.values, affected,
+                               project.basin["forest_area_m2"], project.basin["area_m2"])
+
+
+def _soil(function, layer_name):
+    def source(project, database, raw):
+        values, depth = project.raster(layer_name), project.raster("Soil_Depth")
+        # MATLAB takes the pixel size from Smax.tif for Smax and from Soil_Depth.tif otherwise
+        cellsize = values.cellsize if layer_name == "Smax" else depth.cellsize
+        return function(values.data, depth.data, cellsize, project.basin["area_m2"])
+    return source
+
+
+# Values that do not depend on a project
+_CONSTANTS = {
+    "paw_default": parameters.DEFAULT_PAW_COEFFICIENT,
+    "root_depth_default": parameters.DEFAULT_ROOT_DEPTH_M,
+    "per_capita_default": parameters.DEFAULT_PER_CAPITA_L_DAY,
+}
+
+_SOURCES = {
+    "cn_without": _cn_without,
+    "cn_agricultural": _cn_agricultural,
+    "cn_conservation": _cn_conservation,
+    "series_p": _existing_series("P"),
+    "series_etp": _existing_series("ETP"),
+    "series_cs": _canopy_series,
+    "co2e_baseline": lambda p, d, r: parameters.co2e_without_practices(p.layer("SOC")),
+    "co2e_practices": lambda p, d, r: parameters.co2e_with_practices(
+        p.layer("SOC"), p.portfolio_layer(AGRICULTURAL_PORTFOLIO)),
+    "runoff_volume": _runoff_volume,
+    "annual_rain": lambda p, d, r: timeseries.mean_annual_total(*_rain(p)[:2]),
+    "basin_area_ha": lambda p, d, r: p.basin["area_m2"] * (1 / 1e4),
+    "et_without": _et_without,
+    "et_with": _et_with,
+    "field_capacity": _soil(parameters.field_capacity_mean, "CC"),
+    "wilting_point": _soil(parameters.wilting_point_mean, "PMP"),
+    "max_storage": _soil(parameters.max_soil_storage_mean, "Smax"),
+    "conductivity": lambda p, d, r: parameters.saturated_conductivity_mean(p.layer("Ks")),
+}
+
+SOURCE_NAMES = frozenset(_SOURCES) | frozenset(_CONSTANTS)
+
+
+def database_value(source: str, project: Project | None, database=None, raw: dict | None = None):
+    """Value of a "Global Database" button: a number, or a series path."""
+    if source in _CONSTANTS:
+        return _CONSTANTS[source]
+    project = _require_project(project)
+    try:
+        value = _SOURCES[source](project, database, raw or {})
+    except (ProjectError, FileNotFoundError, ValueError) as exc:
+        raise ActionError(str(exc)) from exc
+    if isinstance(value, float) and not np.isfinite(value):
+        raise ActionError("The project layers give no valid value")
+    return value
+
+
+# --------------------------------------------------------------------------
+# Indicators
+# --------------------------------------------------------------------------
+
+def _ap1(project, v):
+    rain = _series(v["precipitation"])
+    value = agricultural.ap1_reduced_runoff(
+        rain.dates, rain.values, v["cn_without"], v["cn_with"], project.basin["area_m2"])
+    return Outcome({"ap1": value}, [], rain.warnings)
+
+
+def _ap2(project, v):
+    area = project.portfolio["area_agricultural_ha"]
+    if not area > 0:
+        raise ActionError("Set the area of the agricultural portfolio first")
+    density = parameters.bulk_density_mean(project.layer("BD"))
+    value = agricultural.ap2_volume_captured(
+        v["co2e_with"], v["co2e_baseline"], v["paw_coefficient"], v["root_depth_m"],
+        area, v["recharges_per_year"], density)
+    return Outcome({"ap2": value}, [], [])
+
+
+def _cr_runoff(project, v):
+    rain = _series(v["precipitation"])
+    value = conservation.cr_avoided_runoff(
+        rain.dates, rain.values, v["cn_without"], v["cn_with"], project.basin["area_m2"])
+    return Outcome({"cr_runoff": value}, [], rain.warnings)
+
+
+def _cr_seasonal(project, v):
+    from . import plots      # matplotlib is only needed here
+
+    rain, et, canopy = (_series(v[k]) for k in ("precipitation", "evapotranspiration", "canopy"))
+    if not (rain.dates.size == et.dates.size == canopy.dates.size
+            and (rain.dates == et.dates).all() and (rain.dates == canopy.dates).all()):
+        raise ActionError("The three series must have the same dates")
+    result = conservation.cr_seasonal_analysis(
+        rain.dates, rain.values, et.values, canopy.values, v["cn_without"], v["cn_with"],
+        v["max_storage"], v["field_capacity"], v["wilting_point"], v["conductivity"],
+        project.basin["area_m2"])
+    table = project.series_path("TS_SWY")
+    figure = project.folder / "SPI.png"
+    conservation.write_seasonal_csv(table, result)
+    plots.save_seasonal_figure(figure, result)
+    return Outcome({"cr_recharge": result.recharge_m3, "cr_soil_water": result.soil_water_m3},
+                   [figure, table], rain.warnings + et.warnings + canopy.warnings)
+
+
+def _single(indicator, function):
+    """Indicators that only need the typed values, passed by name."""
+    def run(project, v):
+        return Outcome({indicator: function(**v)}, [], [])
+    return run
+
+
+# activity key -> (function, needs a project)
+_ACTIVITIES = {
+    "ap1": (_ap1, True),
+    "ap2": (_ap2, True),
+    "ap3": (_single("ap3", agricultural.ap3_volume_improved), False),
+    "wcn1": (_single("wcn1", demand.wcn1_reduced_withdrawal), False),
+    "wcn2": (_single("wcn2", demand.wcn2_use_efficiency), False),
+    "wcn3": (_single("wcn3", demand.wcn3_non_revenue_water), False),
+    "wcn4": (_single("wcn4", demand.wcn4_irrigation_efficiency), False),
+    "wcn5": (_single("wcn5", demand.wcn5_land_cover_restoration), False),
+    "ggi1": (_single("ggi1", infrastructure.ggi1_volume_captured), False),
+    "ggi2": (_single("ggi2", infrastructure.ggi2_volume_treated), False),
+    "ggi3": (_single("ggi3", infrastructure.ggi3_volume_provided), False),
+    "ggi4": (_single("ggi4", infrastructure.ggi4_habitat_flow), False),
+    "ggi5": (_single("ggi5", infrastructure.ggi5_inundation), False),
+    "ggi6": (_single("ggi6", infrastructure.ggi6_volume_improved), False),
+    "ggi7": (_single("ggi7", infrastructure.ggi7_recharge), False),
+    "cr_runoff": (_cr_runoff, True),
+    "cr_seasonal": (_cr_seasonal, True),
+    "wash_provided": (_single("wash_provided", wash.wash_volume_provided), False),
+    "wash_treated": (_single("wash_treated", wash.wash_volume_treated), False),
+}
+
+ACTIVITY_KEYS = frozenset(_ACTIVITIES)
+
+
+def calculate(activity: str, values: dict, project: Project | None = None) -> Outcome:
+    """Run an activity with the values returned by parse_inputs()."""
+    function, needs_project = _ACTIVITIES[activity]
+    if needs_project:
+        project = _require_project(project)
+    try:
+        return function(project, values)
+    except (ProjectError, FileNotFoundError, ValueError) as exc:
+        raise ActionError(str(exc)) from exc
+
+
+def store(project: Project, activity: str, raw: dict, outcome: Outcome) -> None:
+    """Keep the typed values and the results in project.json."""
+    project.data["inputs"][activity] = dict(raw)
+    for key, value in outcome.values.items():
+        if np.isfinite(value):
+            project.results[key] = float(value)
+        else:
+            project.results.pop(key, None)
+    project.save()
+
+
+# --------------------------------------------------------------------------
+# Portfolios and report
+# --------------------------------------------------------------------------
+
+def create_portfolio(kind: str, project: Project | None, area_ha: float):
+    """Create 03-Porfolio/Portfolio_*.tif. kind: 'agricultural' or 'conservation'.
+
+    Returns (portfolio result, path). The project keeps the area reached.
+    """
+    project = _require_project(project)
+    if not area_ha > 0:
+        raise ActionError("The area must be greater than zero")
+    try:
+        base = project.raster("LULC")
+        data = [base.data] + [project.layer(n) for n in ("LULC_BaU", "P", "ETP", "CN")]
+        if kind == "agricultural":
+            name, key = AGRICULTURAL_PORTFOLIO, "area_agricultural_ha"
+            mask = np.where(np.isnan(base.data), np.nan, 1)    # LULC is clipped to the basin
+            result = portfolio.agricultural_portfolio(*data, mask, area_ha, base.cellsize)
+        elif kind == "conservation":
+            name, key = CONSERVATION_PORTFOLIO, "area_conservation_ha"
+            result = portfolio.conservation_portfolio(
+                *data, area_ha, base.cellsize, project.basin["area_m2"])
+        else:
+            raise ActionError(f"Unknown portfolio: {kind}")
+        path = project.write_portfolio(name, result.portfolio, base.geotags)
+    except (ProjectError, FileNotFoundError, ValueError, OSError) as exc:
+        raise ActionError(str(exc)) from exc
+    project.portfolio[key] = float(result.area_ha)
+    project.save()
+    return result, path
+
+
+def create_report(project: Project | None, database, *, included, include_metrics=False,
+                  selected_metrics=(False, False, False, False), user_total_vwb_m3=None,
+                  endowment_l_day=150.0, include_biodiversity=False, include_carbon=False) -> Path:
+    """Write the HTML report and Report.csv from the stored results.
+
+    included follows indicators.INDICATORS.
+    """
+    project = _require_project(project)
+    database = _require_database(database)
+    basin, areas = project.basin, project.portfolio
+    if include_metrics and not endowment_l_day > 0:
+        raise ActionError("The volume per person must be greater than zero")
+    figure = project.folder / "04-Report" / "Basin.png"
+    try:
+        data = ReportData(
+            project_name=project.name, description=project.info.get("description", ""),
+            basin_area_m2=basin["area_m2"],
+            area_agricultural_ha=areas["area_agricultural_ha"],
+            area_conservation_ha=areas["area_conservation_ha"],
+            river_length_km=basin["river_length_km"], lakes_area_m2=basin["lakes_area_m2"],
+            people=basin["people"], biodiversity_areas_m2=tuple(basin["biodiversity_areas_m2"]),
+            indicator_values=[project.results.get(k, 0.0) for k in INDICATORS],
+            calculated=[k in project.results for k in INDICATORS],
+            included=list(included),
+            include_metrics=include_metrics, selected_metrics=tuple(selected_metrics),
+            user_total_vwb_m3=user_total_vwb_m3, endowment_l_day=endowment_l_day,
+            include_biodiversity=include_biodiversity, include_carbon=include_carbon,
+            country_layer=project.layer("Countries") if include_carbon else None,
+            co2_factors=read_co2_factors(database / "FactorCO2Eq.csv") if include_carbon else None,
+            conservation_percent=areas["conservation_percent"],
+            basin_figure=str(figure), logos_dir=str(database / "Report"))
+        return write_report(project.folder, data)
+    except (ProjectError, FileNotFoundError, ValueError, OSError, IndexError, KeyError) as exc:
+        raise ActionError(f"The report could not be created: {exc}") from exc

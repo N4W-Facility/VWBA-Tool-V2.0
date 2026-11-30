@@ -1,23 +1,122 @@
 {
-  "view_title": "Land Conservation and Restoration",
-  "view_description": "Land conservation and restoration activities protect or restore natural land cover — forests, wetlands, grasslands — that provide hydrologic functions including runoff reduction, increased infiltration, and baseflow support.",
+  "view_title": "Land Conservation & Restoration",
+  "view_description": "Conservation and restoration of land cover that avoid runoff and increase recharge and seasonal water storage.",
+  "portfolio": "conservation",
   "subactivities": {
-    "cr1_curve_number": {
-      "label": "CR1 – Curve Number Method",
+    "cr_runoff": {
+      "label": "CR – Avoided runoff",
       "inputs": [
-        {"key": "cn_historical",        "label": "CN baseline (current land use)",  "unit": "Ad",   "default": 80},
-        {"key": "cn_future",            "label": "CN with conservation/restoration","unit": "Ad",   "default": 60},
-        {"key": "mean_annual_precip_mm","label": "Mean annual precipitation",       "unit": "mm/yr","default": 1000},
-        {"key": "basin_area_ha",        "label": "Basin / project area",            "unit": "ha",   "default": 500}
+        {
+          "key": "cn_without",
+          "label": "Curve Number without activities",
+          "unit": "Ad",
+          "min": 0,
+          "max": 100,
+          "source": "cn_without"
+        },
+        {
+          "key": "cn_with",
+          "label": "Curve Number with activities",
+          "unit": "Ad",
+          "min": 0,
+          "max": 100,
+          "source": "cn_conservation"
+        },
+        {
+          "key": "precipitation",
+          "label": "Daily precipitation series",
+          "unit": "csv",
+          "type": "series",
+          "source": "series_p"
+        }
       ],
       "method": {
-        "title": "Appendix A-1: Curve Number Method (Conservation)",
-        "body": "Protecting or restoring natural land cover (forests, wetlands) lowers the watershed Curve Number, reducing surface runoff and increasing infiltration and baseflow.\n\nThe volumetric benefit is the difference in annual runoff between baseline land use and with-conservation land use, multiplied by the basin area.\n\nΔQ = [Q(CN_baseline) − Q(CN_future)] / 1,000 × Area_m²",
-        "links": [
-          {"label": "Appendix A-1 Reference", "url": ""},
-          {"label": "Land Cover CN Tables (TR-55)", "url": ""}
-        ]
-      }
+        "title": "Appendix A-1: Curve Number Method",
+        "body": "Difference of the mean annual runoff between both scenarios, applied to the basin area."
+      },
+      "indicators": {
+        "cr_runoff": "Avoided runoff"
+      },
+      "unit": "m³/yr"
+    },
+    "cr_seasonal": {
+      "label": "CR – Recharge and seasonal storage",
+      "inputs": [
+        {
+          "key": "cn_without",
+          "label": "Curve Number without activities",
+          "unit": "Ad",
+          "min": 0,
+          "max": 100,
+          "source": "cn_without"
+        },
+        {
+          "key": "cn_with",
+          "label": "Curve Number with activities",
+          "unit": "Ad",
+          "min": 0,
+          "max": 100,
+          "source": "cn_conservation"
+        },
+        {
+          "key": "precipitation",
+          "label": "Daily precipitation series",
+          "unit": "csv",
+          "type": "series",
+          "source": "series_p"
+        },
+        {
+          "key": "evapotranspiration",
+          "label": "Daily evapotranspiration series",
+          "unit": "csv",
+          "type": "series",
+          "source": "series_etp"
+        },
+        {
+          "key": "canopy",
+          "label": "Daily canopy storage series",
+          "unit": "csv",
+          "type": "series",
+          "source": "series_cs"
+        },
+        {
+          "key": "max_storage",
+          "label": "Soil water content at saturation",
+          "unit": "mm",
+          "min": 0,
+          "source": "max_storage"
+        },
+        {
+          "key": "field_capacity",
+          "label": "Soil water content at field capacity",
+          "unit": "mm",
+          "min": 0,
+          "source": "field_capacity"
+        },
+        {
+          "key": "wilting_point",
+          "label": "Permanent wilting point",
+          "unit": "mm",
+          "min": 0,
+          "source": "wilting_point"
+        },
+        {
+          "key": "conductivity",
+          "label": "Saturated hydraulic conductivity",
+          "unit": "mm/d",
+          "min": 0,
+          "source": "conductivity"
+        }
+      ],
+      "method": {
+        "title": "Appendix A-15: Soil Water Balance",
+        "body": "Daily soil water balance for both scenarios. The benefits are accumulated on the months with SPI < 0 and divided by 10.\n\nWrites TS_SWY.csv and SPI.png in the project."
+      },
+      "indicators": {
+        "cr_recharge": "Recharge",
+        "cr_soil_water": "Seasonal storage"
+      },
+      "unit": "m³"
     }
   }
 }

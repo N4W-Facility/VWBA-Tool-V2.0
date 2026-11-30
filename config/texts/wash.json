@@ -1,0 +1,63 @@
+{
+  "view_title": "WASH",
+  "view_description": "Water, sanitation and hygiene benefits.",
+  "subactivities": {
+    "wash_provided": {
+      "label": "WASH – Volume provided",
+      "inputs": [
+        {
+          "key": "beneficiaries",
+          "label": "Number of beneficiaries",
+          "unit": "people",
+          "min": 0
+        },
+        {
+          "key": "per_capita_l_day",
+          "label": "Required per-capita availability",
+          "unit": "L/person/day",
+          "min": 0,
+          "source": "per_capita_default"
+        },
+        {
+          "key": "duration_days",
+          "label": "Project duration",
+          "unit": "days",
+          "min": 0
+        }
+      ],
+      "method": {
+        "title": "Volume Provided Method",
+        "body": "Volume = beneficiaries × availability × duration / 1000"
+      },
+      "indicators": {
+        "wash_provided": "Volume provided"
+      },
+      "unit": "m³/yr"
+    },
+    "wash_treated": {
+      "label": "WASH – Volume treated",
+      "inputs": [
+        {
+          "key": "annual_volume_m3",
+          "label": "Annual volume of water treated",
+          "unit": "m³",
+          "min": 0
+        },
+        {
+          "key": "fractions_improved",
+          "label": "Fraction improved of each challenge, separated by ;",
+          "unit": "0–1",
+          "type": "fractions"
+        }
+      ],
+      "method": {
+        "title": "Volume Treated Method",
+        "body": "Volume = annual volume × mean fraction improved"
+      },
+      "indicators": {
+        "wash_treated": "Volume treated"
+      },
+      "unit": "m³/yr"
+    }
+  }
+}

@@ -1,0 +1,59 @@
+"""Reading and writing the single-band GeoTIFF layers of a project (with Pillow).
+
+The project layers are already clipped to the basin, so no reprojection or
+resampling is needed here.
+"""
+from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+from PIL import Image, TiffImagePlugin
+
+_PIXEL_SCALE = 33550
+_GEO_TAGS = (33550, 33922, 34264, 34735, 34736, 34737, 42113)
+_NODATA = 42113
+
+
+class Raster(NamedTuple):
+    data: np.ndarray      # 2-D; float layers use NaN for missing data
+    cellsize: float       # pixel width in the units of the file (degrees)
+    geotags: dict         # {tag: (type, value)} to write layers on the same grid
+
+
+def read_raster(path) -> Raster:
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"The file {path.name} is not in the folder {path.parent}")
+    with Image.open(path) as image:
+        tags = image.tag_v2
+        if _PIXEL_SCALE not in tags:
+            raise ValueError(f"{path.name} has no georeference")
+        geotags = {t: (tags.tagtype[t], tags[t]) for t in _GEO_TAGS if t in tags}
+        cellsize = float(tags[_PIXEL_SCALE][0])
+        data = np.array(image)
+    if data.ndim != 2:
+        raise ValueError(f"{path.name} must have a single band")
+    if data.dtype.kind == "f" and _NODATA in geotags:
+        nodata = float(str(geotags[_NODATA][1]).strip("\x00 "))
+        data[data == nodata] = np.nan
+    return Raster(data, cellsize, geotags)
+
+
+def write_raster(path, data, geotags: dict) -> None:
+    """Write a layer (float32 or uint8) with the georeference of another one."""
+    data = np.asarray(data)
+    if data.dtype.kind == "f":
+        data = data.astype(np.float32)
+    elif data.min() >= 0 and data.max() <= 255:
+        data = data.astype(np.uint8)
+    else:
+        raise ValueError("Integer layers must have values between 0 and 255")
+    ifd = TiffImagePlugin.ImageFileDirectory_v2()
+    for tag, (tag_type, value) in geotags.items():
+        if tag == _NODATA:
+            continue
+        ifd[tag] = value
+        ifd.tagtype[tag] = tag_type
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(data).save(path, compression="packbits", tiffinfo=ifd)
