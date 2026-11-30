@@ -20,6 +20,13 @@ from .report import ReportData, read_co2_factors, write_report
 AGRICULTURAL_PORTFOLIO = "Portfolio_AgriPrac"
 CONSERVATION_PORTFOLIO = "Portfolio_CR"
 
+# kind -> (portfolio file, key of its area in project.portfolio)
+PORTFOLIOS = {"agricultural": (AGRICULTURAL_PORTFOLIO, "area_agricultural_ha"),
+              "conservation": (CONSERVATION_PORTFOLIO, "area_conservation_ha")}
+# activities whose inputs depend on a portfolio
+PORTFOLIO_ACTIVITIES = {"ap1": "agricultural", "ap2": "agricultural",
+                        "cr_runoff": "conservation", "cr_seasonal": "conservation"}
+
 
 class ActionError(Exception):
     """A message for the user."""
@@ -303,9 +310,16 @@ def calculate(activity: str, values: dict, project: Project | None = None) -> Ou
         raise ActionError(str(exc)) from exc
 
 
-def store(project: Project, activity: str, raw: dict, outcome: Outcome) -> None:
-    """Keep the typed values and the results in project.json."""
+def store(project: Project, activity: str, raw: dict, outcome: Outcome, edited=()) -> None:
+    """Keep the typed values and the results in project.json.
+
+    edited -- keys of the values written by the user (the rest come from the database).
+    """
     project.data["inputs"][activity] = dict(raw)
+    project.data.setdefault("edited", {})[activity] = sorted(edited)
+    if activity in PORTFOLIO_ACTIVITIES:
+        _, area_key = PORTFOLIOS[PORTFOLIO_ACTIVITIES[activity]]
+        project.data.setdefault("result_areas", {})[activity] = project.portfolio[area_key]
     for key, value in outcome.values.items():
         if np.isfinite(value):
             project.results[key] = float(value)
@@ -318,29 +332,37 @@ def store(project: Project, activity: str, raw: dict, outcome: Outcome) -> None:
 # Portfolios and report
 # --------------------------------------------------------------------------
 
-def create_portfolio(kind: str, project: Project | None, area_ha: float):
-    """Create 03-Porfolio/Portfolio_*.tif. kind: 'agricultural' or 'conservation'.
-
-    Returns (portfolio result, path). The project keeps the area reached.
-    """
+def build_portfolio(kind: str, project: Project | None, area_ha: float):
+    """Portfolio for an area, without writing it. Returns (result, base raster)."""
     project = _require_project(project)
-    if not area_ha > 0:
+    if kind not in PORTFOLIOS:
+        raise ActionError(f"Unknown portfolio: {kind}")
+    if not (np.isfinite(area_ha) and area_ha > 0):
         raise ActionError("The area must be greater than zero")
     try:
         base = project.raster("LULC")
         data = [base.data] + [project.layer(n) for n in ("LULC_BaU", "P", "ETP", "CN")]
         if kind == "agricultural":
-            name, key = AGRICULTURAL_PORTFOLIO, "area_agricultural_ha"
             mask = np.where(np.isnan(base.data), np.nan, 1)    # LULC is clipped to the basin
             result = portfolio.agricultural_portfolio(*data, mask, area_ha, base.cellsize)
-        elif kind == "conservation":
-            name, key = CONSERVATION_PORTFOLIO, "area_conservation_ha"
+        else:
             result = portfolio.conservation_portfolio(
                 *data, area_ha, base.cellsize, project.basin["area_m2"])
-        else:
-            raise ActionError(f"Unknown portfolio: {kind}")
-        path = project.write_portfolio(name, result.portfolio, base.geotags)
     except (ProjectError, FileNotFoundError, ValueError, OSError) as exc:
+        raise ActionError(str(exc)) from exc
+    return result, base
+
+
+def create_portfolio(kind: str, project: Project | None, area_ha: float):
+    """Create 03-Porfolio/Portfolio_*.tif. kind: 'agricultural' or 'conservation'.
+
+    Returns (portfolio result, path). The project keeps the area reached.
+    """
+    result, base = build_portfolio(kind, project, area_ha)
+    name, key = PORTFOLIOS[kind]
+    try:
+        path = project.write_portfolio(name, result.portfolio, base.geotags)
+    except (ValueError, OSError) as exc:
         raise ActionError(str(exc)) from exc
     project.portfolio[key] = float(result.area_ha)
     project.save()
@@ -363,6 +385,8 @@ def create_report(project: Project | None, database, *, included, include_metric
     try:
         data = ReportData(
             project_name=project.name, description=project.info.get("description", ""),
+            organization=project.info.get("company", ""),
+            accounting_year=str(project.info.get("year", "")),
             basin_area_m2=basin["area_m2"],
             area_agricultural_ha=areas["area_agricultural_ha"],
             area_conservation_ha=areas["area_conservation_ha"],

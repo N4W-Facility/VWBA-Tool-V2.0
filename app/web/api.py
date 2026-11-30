@@ -1,0 +1,647 @@
+"""What the page can ask Python to do (window.pywebview.api.*). No calculations here.
+
+Every public method of Api answers {"ok": True, "data": ...} or
+{"ok": False, "error": message}. Everything else is private (underscore), because
+pywebview exposes all public attributes to the page.
+"""
+import csv
+import functools
+import logging
+import math
+import os
+import threading
+import webbrowser
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+from ..assistant import DEFAULT_MODEL, Assistant, Ollama, OllamaError
+from ..assistant.knowledge import method_in_words
+from ..core import actions, maps
+from ..core.catalog import load_activities, load_blocks, reference_links
+from ..core.indicators import INDICATORS
+from ..core.numeric import pixel_area_deg
+from ..core.project import Project, ProjectError
+from ..core.report import METRIC_LABELS, indicator_info
+from ..core.report.pdf import html_to_pdf
+from ..core.settings import Settings, is_database
+
+log = logging.getLogger("vwba")
+
+PORTFOLIO_RULE = ("Pixels are ranked by high precipitation, low evapotranspiration and high "
+                  "curve number, and taken in that order until the area is covered. "
+                  "Agriculture only uses pixels that are agricultural in both scenarios.")
+
+
+def _plain(value):
+    """JSON types: no numpy scalars, paths or NaN."""
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, Path):
+        return str(value)
+    return value
+
+
+def endpoint(function):
+    @functools.wraps(function)
+    def wrapper(*args):
+        try:
+            return {"ok": True, "data": _plain(function(*args))}
+        except (actions.ActionError, ProjectError, OllamaError) as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:
+            log.exception("%s failed", function.__name__)
+            return {"ok": False, "error": f"Unexpected error: {exc}"}
+    return wrapper
+
+
+class Api:
+    def __init__(self, settings: Settings | None = None, client=None, open_file=None):
+        self._settings = settings or Settings.load()
+        self._client = client or Ollama()
+        self._open_file = open_file or getattr(os, "startfile", webbrowser.open)
+        self._window = None                      # set by app.web.run()
+        self._lock = threading.RLock()           # one change of the project at a time
+        self._project: Project | None = None
+        self._cache: dict = {}
+        self._blocks = load_blocks()
+        self._activities = load_activities()
+        self._assistant = Assistant(_AssistantHost(self), self._client)
+
+    # ------------------------------------------------------------------ start
+
+    @endpoint
+    def boot(self):
+        """Everything the page needs to draw itself."""
+        info = indicator_info()
+        activities = {}
+        for view, block in self._blocks.items():
+            for tab in block["tabs"]:
+                a = self._activities[tab["key"]]
+                activities[a.key] = {
+                    **tab, "view": view, "label": a.label, "unit": a.unit,
+                    "indicators": a.indicators, "method": asdict(a.method),
+                    "inputs": [asdict(f) for f in a.inputs],
+                    "portfolio": actions.PORTFOLIO_ACTIVITIES.get(a.key),
+                    "links": [{"text": t, "url": u} for t, u in reference_links(a)]}
+        blocks = {view: {**block, "portfolio": "agricultural" if view == "agricultural"
+                         else "conservation" if view == "conservation" else None}
+                  for view, block in self._blocks.items()}
+        last = self._settings.last_project
+        return {
+            "blocks": blocks, "activities": activities,
+            "indicators": [{"key": k, "activity": row["Activity"].replace("<br>", " "),
+                            "name": row["Index"], "appendix": row["Anexo"]}
+                           for k, row in zip(INDICATORS, info)],
+            "metrics": list(METRIC_LABELS),
+            "layers": {name: label for name, (label, _) in maps.LAYERS.items()},
+            "colors": maps.PORTFOLIO_COLORS,
+            "recent": last if last and Path(last).is_dir() else "",
+            "state": self._state(),
+        }
+
+    @endpoint
+    def state(self):
+        return self._state()
+
+    @endpoint
+    def status(self):
+        """Database and assistant, for the indicators of the side bar."""
+        database = self._settings.database()
+        assistant = {"ok": False, "models": [], "model": self._model(), "message": ""}
+        try:
+            assistant["models"] = self._client.models()
+            assistant["ok"] = assistant["model"] in assistant["models"]
+            if not assistant["ok"]:
+                assistant["message"] = f"The model {assistant['model']} is not installed"
+        except OllamaError as exc:
+            assistant["message"] = str(exc)
+        return {"database": {"ok": database is not None, "path": str(database or "")},
+                "assistant": assistant}
+
+    @endpoint
+    def save_settings(self, values):
+        if "model" in values:
+            self._settings.model = str(values["model"])
+        if values.get("theme") in ("", "light", "dark"):
+            self._settings.theme = values["theme"]
+        self._save_settings()
+        return self._state()
+
+    @endpoint
+    def choose_database(self):
+        folder = self._ask_folder()
+        if folder:
+            if not is_database(folder):
+                raise actions.ActionError(
+                    "That folder is not the global database (CN.csv and FactorCO2Eq.csv are missing)")
+            self._settings.database_path = folder
+            self._save_settings()
+            self._cache.clear()
+        return self._state()
+
+    # ---------------------------------------------------------------- project
+
+    @endpoint
+    def choose_project(self):
+        folder = self._ask_folder(self._settings.last_project)
+        return self._open(folder) if folder else None
+
+    @endpoint
+    def open_project(self, folder):
+        return self._open(folder)
+
+    @endpoint
+    def update_info(self, info):
+        project = self._require()
+        if not str(info.get("name", "")).strip():
+            raise actions.ActionError("Write a project name")
+        with self._lock:
+            for key in ("name", "author", "company", "description", "year"):
+                if key in info:
+                    project.info[key] = str(info[key]).strip()
+            project.save()
+        return self._state()
+
+    # ------------------------------------------------------------------- map
+
+    @endpoint
+    def map_data(self):
+        project = self._require()
+        base = project.raster("LULC")
+        return {"bounds": maps.bounds(base), "rows": base.data.shape[0], "cols": base.data.shape[1],
+                **maps.project_vectors(project.folder),
+                "layers": [n for n in maps.LAYERS
+                           if (project.folder / "02-Biophysic" / f"{n}.tif").is_file()]}
+
+    @endpoint
+    def layer(self, name):
+        project = self._require()
+        if name not in maps.LAYERS:
+            raise actions.ActionError(f"Unknown layer: {name}")
+        return self._cached(("layer", name),
+                            lambda: maps.layer_image(name, project.layer(name)))
+
+    @endpoint
+    def relief(self):
+        """Shaded relief around the basin from the database, or None."""
+        project = self._require()
+        database, region = self._settings.database(), project.basin.get("region")
+        if database is None or not region:
+            return None
+
+        def build():
+            west, south, east, north = maps.bounds(project.raster("LULC"))
+            half = max(0.3, east - west, north - south)
+            return maps.relief(database / "DEM" / f"DEM_{region}.tif",
+                               ((west + east) / 2, (south + north) / 2), half)
+        return self._cached(("relief",), build)
+
+    # ------------------------------------------------------------ portfolios
+
+    @endpoint
+    def portfolio(self, kind, area=None):
+        """Pixels of a portfolio for an area (preview: nothing is written).
+
+        area None -> the saved portfolio of the project.
+        """
+        project = self._require()
+        with self._lock:
+            return self._portfolio(project, kind, area)
+
+    @endpoint
+    def set_conservation_percent(self, value):
+        project = self._require()
+        try:
+            number = float(value)
+        except (TypeError, ValueError) as exc:
+            raise actions.ActionError("Conservation (%) must be a number") from exc
+        if not 0 <= number <= 100:
+            raise actions.ActionError("Conservation (%) must be between 0 and 100")
+        with self._lock:
+            project.portfolio["conservation_percent"] = number
+            project.save()
+        return self._state()
+
+    # ------------------------------------------------------------ indicators
+
+    @endpoint
+    def activity(self, key):
+        """Values of the fields and results of a tab."""
+        with self._lock:
+            return self._activity(self._require(), key)
+
+    @endpoint
+    def field_value(self, key, field_key, raw):
+        """The "Database" button of one field."""
+        project = self._require()
+        field = next((f for f in self._activities[key].inputs
+                      if f.key == field_key and f.source), None)
+        if field is None:
+            raise actions.ActionError("This field has no value in the database")
+        with self._lock:
+            return str(actions.database_value(
+                field.source, project, self._settings.database(), raw))
+
+    @endpoint
+    def calculate(self, key, raw, edited, area=None):
+        with self._lock:
+            project = self._require()
+            warnings = self._calculate(project, key, raw, edited, area)
+            return {"activity": self._activity(project, key), "state": self._state(),
+                    "warnings": warnings}
+
+    # ---------------------------------------------------------------- report
+
+    @endpoint
+    def report(self, options, fmt):
+        """Create the report and open it. fmt: "html" or "pdf"."""
+        project = self._require()
+        include = options.get("include", {})
+        try:
+            endowment = float(options.get("endowment") or 0)
+            total = float(options["total"]) if options.get("own_total") else None
+        except (TypeError, ValueError) as exc:
+            raise actions.ActionError(
+                "Write the per capita consumption and your own volume as numbers") from exc
+        metrics = bool(options.get("metrics"))
+        with self._lock:
+            project.data["report"] = options
+            project.save()
+            path = actions.create_report(
+                project, self._settings.database(),
+                included=[bool(include.get(k)) for k in INDICATORS],
+                include_metrics=metrics,
+                selected_metrics=tuple(map(bool, options.get("metric", [False] * 4))),
+                user_total_vwb_m3=total if metrics else None,
+                endowment_l_day=endowment if metrics else 150.0,
+                include_biodiversity=bool(options.get("bio")),
+                include_carbon=bool(options.get("carbon")))
+            if fmt == "pdf":
+                try:
+                    path = html_to_pdf(path, path.with_suffix(".pdf"))
+                except OSError as exc:
+                    raise actions.ActionError(str(exc)) from exc
+        self._open_file(str(path))
+        return str(path)
+
+    @endpoint
+    def export_csv(self):
+        """Table of the 20 indicators, saved where the user chooses."""
+        project = self._require()
+        target = self._ask_save(str(project.folder), "Indicators_VWBA.csv")
+        if not target:
+            return None
+        state = self._state()["project"]["indicators"]
+        try:
+            with open(target, "w", newline="", encoding="utf-8-sig") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["Activity", "Indicator", "Appendix", "Result", "Unit", "Status"])
+                for key, row in zip(INDICATORS, indicator_info()):
+                    item = state[key]
+                    status = ("Not calculated" if item["value"] is None
+                              else "Outdated" if item["stale"] else "Calculated")
+                    writer.writerow([row["Activity"].replace("<br>", " "), row["Index"],
+                                     row["Anexo"], item["value"], self._unit(key), status])
+        except OSError as exc:
+            raise actions.ActionError(f"The file could not be saved: {exc}") from exc
+        return target
+
+    @endpoint
+    def open_link(self, url):
+        if str(url).startswith(("https://", "http://")):
+            webbrowser.open(str(url))
+
+    # ------------------------------------------------------------- assistant
+
+    @endpoint
+    def chat_ask(self, text, screen):
+        return self._assistant.ask(str(text)[:2000], str(screen))
+
+    @endpoint
+    def chat_events(self):
+        return self._assistant.events()
+
+    @endpoint
+    def chat_approve(self, approval_id, accepted):
+        self._assistant.approve(str(approval_id), bool(accepted))
+
+    # ------------------------------------------------------------- internals
+
+    def _require(self) -> Project:
+        if self._project is None:
+            raise actions.ActionError("Open a project first")
+        return self._project
+
+    def _model(self) -> str:
+        return self._settings.model or DEFAULT_MODEL
+
+    def _save_settings(self):
+        try:
+            self._settings.save()
+        except OSError:
+            log.exception("The settings could not be saved")
+
+    def _ask_folder(self, start=""):
+        """Folder chosen by the user, or "" if cancelled."""
+        import webview
+
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or "")
+        return str(chosen[0]) if chosen else ""
+
+    def _ask_save(self, folder, name):
+        import webview
+
+        chosen = self._window.create_file_dialog(
+            webview.FileDialog.SAVE, directory=folder, save_filename=name,
+            file_types=("CSV (*.csv)",))
+        if not chosen:
+            return ""
+        return str(chosen if isinstance(chosen, str) else chosen[0])
+
+    def _cached(self, key, build):
+        if key not in self._cache:
+            self._cache[key] = build()
+        return self._cache[key]
+
+    def _open(self, folder):
+        try:
+            project = Project.open(folder)
+            project.raster("LULC")                  # fail now if the layers are missing
+        except (OSError, ValueError) as exc:
+            raise actions.ActionError(f"The project could not be opened: {exc}") from exc
+        with self._lock:
+            self._project = project
+            self._cache.clear()
+        self._assistant.reset()
+        self._settings.last_project = str(project.folder)
+        self._save_settings()
+        return self._state()
+
+    def _unit(self, indicator: str) -> str:
+        return next(a.unit for a in self._activities.values() if indicator in a.indicators)
+
+    def _state(self):
+        database = self._settings.database()
+        state = {"database": str(database or ""), "theme": self._settings.theme,
+                 "model": self._model(), "project": None}
+        project = self._project
+        if project is None:
+            return state
+        areas = project.data.get("result_areas", {})
+        indicators = {}
+        for key in INDICATORS:
+            activity = next(a.key for a in self._activities.values() if key in a.indicators)
+            kind = actions.PORTFOLIO_ACTIVITIES.get(activity)
+            stale = bool(
+                kind and key in project.results and activity in areas
+                and abs(areas[activity] - project.portfolio[actions.PORTFOLIOS[kind][1]]) > 0.01)
+            indicators[key] = {"value": project.results.get(key), "stale": stale}
+        state["project"] = {
+            "folder": str(project.folder), "name": project.name,
+            "info": {**{k: "" for k in ("author", "company", "description", "year")},
+                     **project.info, "name": project.name},
+            "basin": project.basin, "portfolio": project.portfolio,
+            "indicators": indicators, "result_areas": areas,
+            "report": project.data.get("report"),
+        }
+        return state
+
+    def _limits(self, project, kind):
+        """(largest area that can be reached, area of one pixel), in ha."""
+        def build():
+            result, base = actions.build_portfolio(kind, project, 1e9)
+            return result.area_ha, pixel_area_deg(base.cellsize) / 1e4
+        return self._cached(("limits", kind), build)
+
+    def _requested(self, project, kind, area):
+        """The maximum shown is rounded down: asking for it must take every pixel."""
+        maximum = self._limits(project, kind)[0]
+        return 1e9 if area >= maximum > 0 else area
+
+    def _is_saved(self, project, kind, area) -> bool:
+        """The area is the one of the saved portfolio, which is then kept as it is.
+
+        The saved area of a limited portfolio is rounded down, so creating it
+        again from that number could lose a pixel.
+        """
+        name, area_key = actions.PORTFOLIOS[kind]
+        return (abs(area - project.portfolio[area_key]) < 0.01
+                and project.portfolio_path(name).is_file())
+
+    def _portfolio(self, project, kind, area):
+        if kind not in actions.PORTFOLIOS:
+            raise actions.ActionError(f"Unknown portfolio: {kind}")
+        name, area_key = actions.PORTFOLIOS[kind]
+        saved = project.portfolio[area_key]
+        maximum, pixel_ha = self._limits(project, kind)
+        area = saved if area is None else float(area)
+        chosen = None
+        if self._is_saved(project, kind, area):
+            chosen = project.portfolio_layer(name)
+        elif area > 0:
+            chosen = actions.build_portfolio(
+                kind, project, self._requested(project, kind, area))[0].portfolio
+        pixels = 0 if chosen is None else int((np.nan_to_num(chosen.astype(float)) > 0).sum())
+        return {"kind": kind, "area": area, "saved_area": saved, "max_area": maximum,
+                "pixel_ha": pixel_ha, "pixels": pixels,
+                "image": None if chosen is None else maps.portfolio_image(kind, chosen)}
+
+    def _database_text(self, project, field, raw):
+        """Value of a field with a source. Existing series files are not rewritten."""
+        if field.source.startswith("series_"):
+            path = project.series_path(field.source.removeprefix("series_").upper())
+            if path.is_file():
+                return project.relative(path)
+        return str(actions.database_value(
+            field.source, project, self._settings.database(), raw))
+
+    def _activity(self, project, key):
+        activity = self._activities[key]
+        stored = project.data["inputs"].get(key, {})
+        edited = set(project.data.get("edited", {}).get(key, []))
+        raw, fields = {}, []
+        for field in activity.inputs:
+            value, origin, message = str(stored.get(field.key, "")), "user", ""
+            if field.key in edited:
+                origin = "edited"
+            elif field.source:
+                try:
+                    value, origin = self._database_text(project, field, {**stored, **raw}), "database"
+                except actions.ActionError as exc:
+                    origin, message = "pending", str(exc)
+            raw[field.key] = value
+            fields.append({"key": field.key, "value": value, "origin": origin, "message": message})
+        result = {"key": key, "fields": fields}
+        if key == "cr_seasonal":
+            result["series"] = _monthly_series(project.series_path("TS_SWY"))
+        return result
+
+    def _calculate(self, project, key, raw, edited, area):
+        activity = self._activities[key]
+        kind = actions.PORTFOLIO_ACTIVITIES.get(key)
+        raw = {f.key: str(raw.get(f.key, "")) for f in activity.inputs}
+        edited = {k for k in edited if k in raw}
+        if kind:
+            saved = project.portfolio[actions.PORTFOLIOS[kind][1]]
+            area = saved if area is None else float(area)
+            if not area > 0:
+                raise actions.ActionError("Set the area of the portfolio first")
+            if not self._is_saved(project, kind, area):
+                actions.create_portfolio(kind, project, self._requested(project, kind, area))
+        for field in activity.inputs:
+            if field.source and field.key not in edited:
+                raw[field.key] = self._database_text(project, field, raw)
+        values = actions.parse_inputs(activity.inputs, raw, project)
+        outcome = actions.calculate(key, values, project)
+        actions.store(project, key, raw, outcome, edited)
+        return outcome.warnings
+
+
+def _monthly_series(path) -> list:
+    """[year, month, SPI, recharge without, recharge with] from TS_SWY.csv."""
+    if not path.is_file():
+        return []
+    data = np.atleast_2d(np.genfromtxt(path, delimiter=",", skip_header=1))
+    months: dict = {}
+    for year, month, _, spi, without, with_project, *_ in data:
+        item = months.setdefault((int(year), int(month)), [spi, 0.0, 0.0])
+        item[1] += np.nan_to_num(without)
+        item[2] += np.nan_to_num(with_project)
+    return [[y, m, round(float(v[0]), 3), round(v[1]), round(v[2])]
+            for (y, m), v in sorted(months.items())]
+
+
+class _AssistantHost:
+    """What the assistant can read and do (see app/assistant/agent.py)."""
+
+    def __init__(self, api: Api):
+        self._api = api
+
+    def model(self):
+        return self._api._model()
+
+    def activity_names(self):
+        return {tab["key"]: f"{tab['name']} ({block['title']})"
+                for block in self._api._blocks.values() for tab in block["tabs"]}
+
+    def context(self, screen):
+        """screen -- name of the screen, with "/<tab key>" in a thematic block."""
+        api = self._api
+        screen, _, tab_key = screen.partition("/")
+        title = api._blocks.get(screen, {}).get("title", screen or "Home")
+        project = api._project
+        if project is None:
+            return f"Screen: {title}\nNo project is open. Projects are opened from the Home screen."
+        state = api._state()["project"]
+        basin, portfolio = project.basin, project.portfolio
+        header = (f"Project: {project.name} | organization: {state['info']['company'] or '-'} | "
+                  f"accounting year: {state['info']['year'] or '-'}")
+        basin_line = (f"Basin area: {basin['area_m2'] / 1e4:,.0f} ha; forest: "
+                      f"{basin['forest_area_m2'] / 1e4:,.0f} ha; river length: "
+                      f"{basin['river_length_km']:,.1f} km; wetlands: "
+                      f"{basin['lakes_area_m2'] / 1e4:,.0f} ha; people: {basin['people']:,.0f}")
+        portfolio_line = (
+            "Area selected for the project (portfolios, not land use): agricultural "
+            f"{portfolio['area_agricultural_ha']:,.0f} ha; conservation "
+            f"{portfolio['area_conservation_ha']:,.0f} ha")
+        done, missing = [], []
+        for block in api._blocks.values():
+            for tab in block["tabs"]:
+                activity = api._activities[tab["key"]]
+                for key, name in activity.indicators.items():
+                    item = state["indicators"][key]
+                    row = f"- {tab['key']} | {block['title']} | {tab['name']} | {name}"
+                    if item["value"] is None:
+                        missing.append(row)
+                    else:
+                        note = " (outdated: recalculate)" if item["stale"] else ""
+                        done.append(f"{row} | {item['value']:,.0f} {activity.unit}{note}")
+        # The only total of the app (report metric, as in MATLAB): computed here
+        parts = [state["indicators"][k]["value"] for k in ("ap2", "cr_soil_water")]
+        total = []
+        if None not in parts:
+            total.append("Report metric “Estimated total volumetric water benefit” "
+                         f"(ap2 + seasonal storage): {sum(parts):,.0f} m³/yr")
+        screen_line = f"Screen: {title}"
+        current = next((t for t in api._blocks.get(screen, {}).get("tabs", [])
+                        if t["key"] == tab_key), None)
+        if current:
+            screen_line += (f". The user is looking at the tab {tab_key} = {current['name']}: "
+                            "if the request fits it, it refers to this activity")
+        return "\n".join([
+            screen_line, header, basin_line, portfolio_line, *total,
+            f"CALCULATED INDICATORS ({len(done)}) as activity | block | tab | indicator | result:",
+            *done, f"NOT CALCULATED INDICATORS ({len(missing)}):", *missing])
+
+    def indicator(self, key):
+        api = self._api
+        with api._lock:
+            project = api._require()
+            data = api._activity(project, key)
+            state = api._state()["project"]["indicators"]
+        activity = api._activities[key]
+        view, tab = next((v, t) for v, b in api._blocks.items() for t in b["tabs"] if t["key"] == key)
+        values = {f["key"]: f for f in data["fields"]}
+        result = {
+            "block": api._blocks[view]["title"], "tab": tab["name"],
+            "objective": tab["objective"], "sub_activities": tab["sub_activities"],
+            "method": {"title": activity.method.title,
+                       "text": method_in_words(activity.method.body),
+                       "formula": "shown in the tab"},
+            "inputs": [{"name": f.label, "unit": f.unit, "value": values[f.key]["value"] or "missing",
+                        "from": values[f.key]["origin"]} for f in activity.inputs],
+            "results": [{"indicator": name, "unit": activity.unit,
+                         "value": "not calculated" if state[k]["value"] is None
+                         else f"{state[k]['value']:,.0f}"} for k, name in activity.indicators.items()],
+        }
+        if key in actions.PORTFOLIO_ACTIVITIES:
+            result["portfolio_rule"] = PORTFOLIO_RULE
+        return result
+
+    def proposal(self, key, area):
+        api = self._api
+        with api._lock:
+            project = api._require()
+            activity = api._activities[key]
+            view, tab = next((v, t) for v, b in api._blocks.items()
+                             for t in b["tabs"] if t["key"] == key)
+            name = f"“{tab['name']}” ({api._blocks[view]['title']})"
+            kind = actions.PORTFOLIO_ACTIVITIES.get(key)
+            if kind:
+                limits = api._portfolio(project, kind, None)
+                area = limits["saved_area"] if area is None else area
+                if not area > 0:
+                    raise actions.ActionError("The portfolio has no area yet: ask for one")
+                note = (f" Only {limits['max_area']:,.0f} ha are available."
+                        if area > limits["max_area"] else "")
+                return f"Calculate {name} with a {kind} portfolio of {area:,.0f} ha?{note}"
+            missing = [f.label for f in activity.inputs
+                       if not f.source and not project.data["inputs"].get(key, {}).get(f.key)]
+            if missing:
+                raise actions.ActionError(
+                    f"The user must first write in the tab {name}: {', '.join(missing)}")
+            return f"Calculate {name} with the saved values?"
+
+    def calculate_for_assistant(self, key, area):
+        api = self._api
+        with api._lock:
+            project = api._require()
+            raw = {f["key"]: f["value"] for f in api._activity(project, key)["fields"]}
+            edited = project.data.get("edited", {}).get(key, [])
+            api._calculate(project, key, raw, edited, area)
+            kind = actions.PORTFOLIO_ACTIVITIES.get(key)
+            state = api._state()["project"]
+        activity = api._activities[key]
+        result = {"results": [{"indicator": name, "value": f"{state['indicators'][k]['value'] or 0:,.0f}",
+                               "unit": activity.unit} for k, name in activity.indicators.items()]}
+        if kind:
+            result["portfolio_area_ha"] = f"{state['portfolio'][actions.PORTFOLIOS[kind][1]]:,.0f}"
+        return result

@@ -9,7 +9,10 @@ Actualizado: 2026-11-30
 - Proyectos en `project.json`, convertidos desde `Project.mat` ([proyecto.md](proyecto.md)).
 - Verificado con un proyecto real (copia de `Project_Dummy`): portafolios idénticos píxel por píxel y AP1, AP2, CR (3 indicadores) con diferencias de 0.001 % o menos frente a MATLAB (con las mismas correcciones en ambos).
 - Recorrido completo de la interfaz en Windows, con capturas.
-- Entorno `meta` (Python 3.11, numpy, scipy, matplotlib, customtkinter, PyInstaller) y repositorio git local.
+- Entorno `meta` (Python 3.11, numpy, scipy, matplotlib, pywebview, customtkinter, PyInstaller) y repositorio git local.
+- **Interfaz web** (por defecto): cuenca con mapa, bloques temáticos de MATLAB, portafolio en vivo, resumen, configuración del reporte con salida HTML y PDF, editar proyecto y ajustes ([interfaz.md](interfaz.md)).
+- **Asistente** local con Ollama: explica, resume y calcula con aprobación.
+- Verificado: 58 pruebas, recorrido de la interfaz web conectada (49 comprobaciones en dos tamaños) y prueba en la ventana real con proyecto, AP1 y una pregunta al asistente.
 
 ## Problemas de la aplicación
 
@@ -56,6 +59,8 @@ La app los reproduce. Cada uno cambia un método y necesita confirmación.
 | 2 | Botón GGI7 | Resta la evaporación (mm/1000) a un volumen, sin multiplicar por área. | Pérdida casi nula. |
 | 3 | `Index_SPI.m` (elección de distribución) | Con 10 datos por mes, la distribución de menor RMSE puede dar valores extremos. En `Project_Dummy`, enero de 2021 (44 mm, apenas sobre el segundo mayor, 43 mm) da SPI 6.2 con Pareto generalizada. | La gráfica y la clase de sequía pueden ser poco creíbles. |
 | 4 | `ClipInfo.m` (pendiente) | `Slope.tif` promedia 88° en `Project_Dummy`; parece calculada con el píxel en grados y la elevación en metros. | Ningún cálculo la usa; corregir al programar el recorte. |
+| 5 | `ClipInfo.m`, área de humedales | En `Project_Dummy` da 4784 ha (62 % de la cuenca) aunque la cobertura solo tiene bosque y agricultura. La base guarda 127 en el 57 % de los píxeles de esa zona (¿código sin dato?) y cada píxel original se suma 9 veces tras remuestrear. Falta confirmar las unidades de `Lakes`. | El reporte puede sobrestimar mucho los humedales. |
+| 6 | Recarga (A-15) | En la gráfica mensual de `Project_Dummy` la recarga es cero de 2013 a mediados de 2020 en ambos escenarios. Por revisar si es esperado. | Indicador de recarga. |
 
 Dos detalles de formato del reporte sí se corrigieron porque no cambian resultados: las filas HTML se cierran con `</tr>`, y `Report.csv` ya no corre las columnas cuando no se incluye el carbono (quedan ceros).
 
@@ -68,15 +73,21 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 
 ## Pendiente
 
+- Probar la app con proyectos propios y en el PC de un colega.
+- Crear cuencas y recortar la base de datos en Python (`App_3_CreateBasins`, `ClipInfo.m`): requiere los FlowDir en raster y `pygeoprocessing`; incluye remuestreo, recorte, UTM, rasterización, lectura de `P.mat`/`ETP.mat` y la figura `Basin.png`.
 - Decidir los posibles errores de MATLAB de la tabla anterior.
-- Crear cuencas y recortar la base de datos en Python (`App_3_CreateBasins`, `ClipInfo.m`): remuestreo, recorte, UTM, rasterización y lectura de `P.mat`/`ETP.mat`.
-- Pantalla para crear y editar la información del proyecto (`App_2_InfoProject`).
-- Compilar y probar el `.exe`.
+- Instalador para colegas (`.bat`) en lugar del `.exe`; compilar y probar el `.exe` si TI lo permite.
 - Crear una copia remota del repositorio (GitHub u otra).
-- Logos TNC / Nature for Water en el encabezado.
-- Eliminar `app/ui/components/sidebar.py` (obsoleto, sin imports).
+- Logos TNC / Nature for Water en la interfaz.
+- Cuando la interfaz web esté aceptada: retirar la clásica (`app/ui/`).
+
+## Limitaciones del asistente
+
+- Usa un modelo pequeño (`qwen3:8b`): puede redactar con errores o confundir detalles. Las explicaciones deben contrastarse con el método de la pestaña.
+- La revisión de cifras detecta números que no están en los datos, no errores de interpretación.
+- Responde en 8–25 segundos en este PC; la primera respuesta tarda más porque carga el modelo.
 
 ## Notas
 
-- `docs/PLAN_UI_REDESIGN.md` describe el rediseño de la UI; el código ya refleja sus cambios principales (tabs, ComboBox).
+- `docs/PLAN_UI_REDESIGN.md` describe el rediseño anterior con `customtkinter`; lo reemplaza `docs/interfaz.md`.
 - `docs/CLAUDE_anterior.md` es la copia del CLAUDE.md previo.

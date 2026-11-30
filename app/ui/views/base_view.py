@@ -5,39 +5,12 @@ InputPanel and MethodPanel. Typed values are kept per activity.
 """
 import customtkinter as ctk
 
-from app.core.indicators import INDICATORS
-from app.core.models import Activity, InputField, MethodInfo
-from app.core.paths import CONFIG_DIR, load_json
-from app.core.report import indicator_info
+from app.core.catalog import load_view, reference_links
 from app.ui import style
 from app.ui.components.input_panel import InputPanel
 from app.ui.components.method_panel import MethodPanel
 from app.ui.components.portfolio_bar import PortfolioBar
 from app.ui.style import C, L
-
-
-def load_view(config_key: str) -> tuple[dict, dict[str, Activity]]:
-    """(view data, {key: Activity}) of config/texts/<config_key>.json."""
-    data = load_json(CONFIG_DIR / f"{config_key}.json")
-    activities = {
-        key: Activity(
-            key=key, label=item["label"],
-            inputs=[InputField(**f) for f in item["inputs"]],
-            method=MethodInfo(**item["method"]),
-            indicators=item["indicators"], unit=item["unit"])
-        for key, item in data["subactivities"].items()
-    }
-    return data, activities
-
-
-def reference_links(activity: Activity) -> list[tuple[str, str]]:
-    """Appendix documents of the indicators, from the report table."""
-    info = indicator_info()
-    links = {}
-    for key in activity.indicators:
-        row = info[INDICATORS.index(key)]
-        links[row["Link"]] = f"Appendix {row['Anexo']}"
-    return [(text, url) for url, text in links.items() if url]
 
 
 class BaseView(ctk.CTkFrame):

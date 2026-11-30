@@ -18,6 +18,8 @@ def settings_path() -> Path:
 class Settings:
     database_path: str = ""      # empty = detect
     last_project: str = ""
+    model: str = ""              # Ollama model of the assistant; empty = default
+    theme: str = ""              # "light", "dark" or empty = as Windows
 
     @classmethod
     def load(cls) -> "Settings":

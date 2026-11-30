@@ -1,0 +1,404 @@
+/* Screens. The project lives in Python; here only what the screen needs. */
+"use strict";
+
+let C = null;                    // catalog (api boot)
+let S = null;                    // state of the app and the open project
+const UI = { tab: {}, area: {}, draft: {}, report: null, status: null, map: null, layers: {}, relief: undefined, token: 0 };
+const AREA_KEY = { agricultural: "area_agricultural_ha", conservation: "area_conservation_ha" };
+
+const activity = key => C.activities[key];
+const activityOf = indicator => Object.values(C.activities).find(a => indicator in a.indicators);
+const indicatorInfo = key => C.indicators.find(i => i.key === key);
+const route = () => location.hash.slice(1).split("?")[0] || "home";
+const go = name => { if (route() === name) render(); else location.hash = name; };
+const openTab = key => { const view = activity(key).view; UI.tab[view] = key; go(view); };
+
+/* ---------- state ---------- */
+function setState(state) {
+  const changed = S?.project?.folder !== state.project?.folder;
+  const before = S?.project?.portfolio;
+  S = state;
+  document.documentElement.dataset.theme = S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  if (changed) Object.assign(UI, { tab: {}, area: {}, draft: {}, report: null, map: null, layers: {}, relief: undefined });
+  if (!S.project) return;
+  for (const [kind, key] of Object.entries(AREA_KEY)) {
+    // A new saved portfolio replaces the area on screen
+    if (UI.area[kind] === undefined || before?.[key] !== S.project.portfolio[key]) UI.area[kind] = S.project.portfolio[key];
+  }
+}
+async function refresh() { setState(await api("state")); render(); }
+function isStale(indicator) {
+  const item = S.project.indicators[indicator], a = activityOf(indicator);
+  if (item.value === null) return false;
+  const used = S.project.result_areas[a.key];
+  return item.stale || Boolean(a.portfolio && used !== undefined && Math.abs(UI.area[a.portfolio] - used) > .01);
+}
+function status(indicator) {
+  if (S.project.indicators[indicator].value === null) return ["todo", "Not calculated"];
+  return isStale(indicator) ? ["stale", "Outdated"] : ["ok", "Calculated"];
+}
+const chip = key => { const [kind, text] = status(key); return el("span", { class: `chip ${kind}` }, text); };
+function counts(view) {
+  const list = C.indicators.filter(i => !view || activityOf(i.key).view === view).map(i => status(i.key)[0]);
+  return { total: list.length, ok: list.filter(s => s === "ok").length, stale: list.filter(s => s === "stale").length };
+}
+
+/* ---------- common pieces ---------- */
+const head = (title, sub, ...actions) => el("div", { class: "page-head" },
+  el("div", {}, el("h1", {}, title), el("p", { class: "sub" }, sub)), el("div", { class: "row" }, actions));
+const stat = (label, value, unit) => el("div", { class: "stat" }, el("span", {}, label), el("b", {}, value), unit && el("small", {}, unit));
+const field = (label, input, badge, ...extra) => el("div", { class: "field" }, el("label", {}, el("span", {}, label), badge), input, ...extra);
+const textInput = (value, props = {}, unit) => el("div", { class: "input" },
+  el("input", { ...props, value: String(value ?? "") }), unit && el("span", { class: "unit" }, unit));
+const button = (text, onclick, primary, props = {}) => el("button", { class: `btn ${primary ? "primary" : ""}`, type: "button", onclick, ...props }, text);
+
+function modal(title, body, actions) {
+  const close = () => { node.remove(); removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  const node = el("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
+    el("div", { class: "card stack" }, el("h2", {}, title), body, el("div", { class: "row", style: "justify-content:flex-end" }, button("Cancel", () => close()), actions(close))));
+  document.body.append(node);
+  addEventListener("keydown", onKey);
+  node.querySelector("input, select, button")?.focus();
+}
+
+/* ---------- side bar ---------- */
+function rail() {
+  const current = route(), open = Boolean(S.project);
+  const item = (key, label, extra) => el("button", { class: "nav", type: "button", disabled: !open, "aria-current": current === key ? "page" : undefined, onclick: () => go(key) },
+    el("span", { class: "label" }, label), extra);
+  const dot = (id, label, info) => el("span", { class: `dot ${info ? (info.ok ? "ok" : "off") : ""}`, id, title: info?.message || info?.path || "" }, label);
+  const db = UI.status?.database, bot = UI.status?.assistant;
+  document.getElementById("rail").replaceChildren(
+    el("div", { class: "brand" }, "VWBA", el("small", {}, "Volumetric Water Benefits")),
+    el("button", { class: "project-chip", type: "button", onclick: () => go("home") },
+      el("b", {}, open ? S.project.name : "No project open"), el("span", {}, open ? "Change project" : "Open one")),
+    item("basin", "Basin"),
+    el("div", { class: "nav-title" }, "Indicators"),
+    ...Object.entries(C.blocks).map(([view, b]) => item(view, b.title, open ? el("span", { class: "count" }, `${counts(view).ok}/${counts(view).total}`) : null)),
+    el("div", { class: "nav-title" }, "Results"),
+    item("summary", "Summary"), item("report", "Report"),
+    el("div", { class: "rail-foot" },
+      dot("db-dot", db ? (db.ok ? "Database connected" : "Database not found") : "Database…", db),
+      dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : "Assistant unavailable") : "Assistant…", bot),
+      button("Settings", settings)));
+}
+async function loadStatus() {
+  try { UI.status = await api("status"); } catch (error) { report_error(error); }
+  rail();
+  assistant.status(UI.status?.assistant);
+}
+function settings() {
+  const bot = UI.status?.assistant;
+  const models = [...new Set([S.model, ...(bot?.models ?? []).filter(m => !/embed|vl/i.test(m))])];
+  const model = el("select", {}, models.map(m => el("option", { value: m }, m)));
+  model.value = S.model;
+  const theme = el("select", {}, [["", "As Windows"], ["light", "Light"], ["dark", "Dark"]].map(([v, t]) => el("option", { value: v }, t)));
+  theme.value = S.theme;
+  const path = el("span", { class: "note" }, S.database || "Not found");
+  const body = el("div", { class: "stack" },
+    field("Global database folder", el("div", { class: "row between" }, path,
+      button("Choose…", e => busy(e.target, "Choosing…", async () => { setState(await api("choose_database")); path.textContent = S.database || "Not found"; loadStatus(); })))),
+    field("Assistant model (Ollama)", model, null, bot && !bot.ok ? el("span", { class: "hint" }, bot.message) : null),
+    field("Theme", theme));
+  modal("Settings", body, close => button("Save", e => busy(e.target, "Saving…", async () => {
+    setState(await api("save_settings", { model: model.value, theme: theme.value }));
+    close(); render(); loadStatus();
+  }), true));
+}
+
+/* ---------- home ---------- */
+function home() {
+  const open = (name, ...args) => e => busy(e.currentTarget, "Opening…", async () => {
+    const state = await api(name, ...args);
+    if (state) { setState(state); go("basin"); }
+  });
+  const tile = (title, text, action, disabled) => el("button", { class: "card tile", type: "button", disabled, onclick: action }, el("b", {}, title), el("span", { class: "note" }, text));
+  const recent = S.project?.folder ?? C.recent;
+  return el("div", { class: "home" },
+    el("div", {}, el("h1", {}, "Volumetric Water Benefit Accounting"), el("p", { class: "sub" }, "Open a basin project to calculate its volumetric water benefits.")),
+    el("div", { class: "tiles" },
+      el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
+        el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of the MATLAB tool.")),
+      tile("New basin (coming next)", "Basin delineation is not available yet: create the basin in MATLAB and open its folder.", null, true)),
+    recent ? el("h2", {}, "Recent") : null,
+    recent ? el("div", { class: "tiles" }, tile(recent.split(/[\\/]/).filter(Boolean).pop(), recent, open("open_project", recent))) : null);
+}
+
+/* ---------- maps ---------- */
+async function projectMap(options) {
+  const folder = S.project.folder;
+  UI.map ??= await api("map_data");
+  if (UI.relief === undefined) {
+    UI.relief = null;
+    api("relief").then(relief => { if (S.project?.folder === folder && relief) { UI.relief = relief; UI.currentMap?.set({ relief }); } }).catch(report_error);
+  }
+  const view = new MapView({ data: UI.map, layers: C.layers, layer: "LULC", relief: UI.relief,
+    loadLayer: async name => UI.layers[name] ??= await api("layer", name), ...options });
+  UI.currentMap = view;
+  return view;
+}
+/* Puts a part that needs Python in its place, if the screen is still the same. */
+function later(build) {
+  const token = UI.token, place = el("div", { class: "loading" }, "Loading…");
+  build().then(node => { if (token === UI.token) place.replaceWith(node); })
+    .catch(error => { place.textContent = error.message; });
+  return place;
+}
+
+/* ---------- basin ---------- */
+function basinScreen() {
+  const p = S.project.basin, info = S.project.info, n = counts();
+  return el("div", {},
+    head(S.project.name, info.description, button("Edit project", editProject), button("Go to indicators →", () => go("agricultural"), true)),
+    el("div", { class: "split" }, later(async () => (await projectMap()).node),
+      el("div", { class: "stack" },
+        el("div", { class: "stats" }, stat("Basin area", fmt(p.area_m2 / 1e4), "ha"), stat("Forest", fmt(p.forest_area_m2 / 1e4), "ha"), stat("River length", fmt(p.river_length_km, 1), "km"), stat("Wetlands", fmt(p.lakes_area_m2 / 1e4), "ha"), stat("People", fmt(p.people)), stat("Region", p.region || "—")),
+        el("div", { class: "card stack" }, el("h2", {}, "Progress"), el("div", { class: "progress" }, el("i", { style: `width:${n.ok / n.total * 100}%` })),
+          el("p", { class: "note" }, `${n.ok} of ${n.total} indicators calculated${n.stale ? ` · ${n.stale} outdated` : ""}`),
+          button("See summary", () => go("summary"))),
+        el("div", { class: "card stack" }, el("h2", {}, "Project"),
+          el("p", { class: "note" }, [info.author, info.company, info.year && `accounting year ${info.year}`].filter(Boolean).join(" · ") || "No project information yet."),
+          el("p", { class: "note" }, S.project.folder)))));
+}
+function editProject() {
+  const info = { ...S.project.info };
+  const input = (key, label, props = {}) => field(label, textInput(info[key], { ...props, oninput: e => { info[key] = e.target.value; } }));
+  const description = el("textarea", { rows: 3, oninput: e => { info.description = e.target.value; } });
+  description.value = info.description;
+  modal("Edit project", el("div", { class: "stack" }, input("name", "Project name *"), input("author", "Author"), input("company", "Organization"),
+    input("year", "Accounting year (report only)", { type: "number" }), field("Description", el("div", { class: "input" }, description))),
+  close => button("Save", e => busy(e.target, "Saving…", async () => { setState(await api("update_info", info)); close(); render(); }), true));
+}
+
+/* ---------- thematic block ---------- */
+function block(view) {
+  const b = C.blocks[view], key = UI.tab[view] ??= b.tabs[0].key, a = activity(key), kind = b.portfolio;
+  const tabs = el("div", { class: "tabs", role: "tablist" });
+  const paintTabs = () => tabs.replaceChildren(...b.tabs.map(tab => {
+    const states = Object.keys(activity(tab.key).indicators).map(i => status(i)[0]);
+    const mark = states.includes("stale") ? "stale" : states.every(s => s === "ok") ? "ok" : "todo";
+    return el("button", { type: "button", role: "tab", "data-tab": tab.key, "aria-selected": String(tab.key === key), title: mark === "ok" ? "Calculated" : mark === "stale" ? "Outdated" : "Not calculated",
+      onclick: () => { UI.tab[view] = tab.key; render(); } }, el("i", { class: `mark ${mark}` }), tab.name);
+  }));
+  paintTabs();
+  const method = el("div", { class: "card stack" }, el("h2", {}, a.method.title), el("p", { class: "method" }, a.method.body),
+    a.links.map(link => el("a", { href: "#", onclick: e => { e.preventDefault(); api("open_link", link.url).catch(report_error); } }, `Open ${link.text}`)));
+  let map = null, bar = null, form = null;
+  if (kind) {
+    bar = portfolioBar(kind, preview => {
+      map?.set({ overlay: overlayOf(kind, preview) });
+      paintTabs(); form?.paintOutputs();
+    });
+  }
+  const left = later(async () => {
+    const data = await api("activity", key);
+    form = activityForm(a, data);
+    return form.node;
+  });
+  const mapPlace = kind ? later(async () => {
+    const preview = await api("portfolio", kind, areaToPreview(kind));
+    map = await projectMap({ overlay: overlayOf(kind, preview) });
+    bar.show(preview);
+    return map.node;
+  }) : null;
+  const chart = key === "cr_seasonal" ? later(async () => {
+    const data = await api("activity", key);
+    return data.series.length ? el("div", { class: "card stack" }, seasonalCharts(data.series), el("p", { class: "note" }, "From the last calculation (TS_SWY.csv).")) : el("span");
+  }) : null;
+  return el("div", {}, head(b.title, b.description), bar?.node, tabs,
+    el("div", { class: "split block" }, left, el("div", { class: "stack" }, mapPlace, method, chart)));
+}
+const overlayOf = (kind, preview) => ({ image: preview.image, color: C.colors[kind], label: "Selected pixels" });
+/* null = the saved portfolio; a number = preview of that area */
+const areaToPreview = kind => Math.abs(UI.area[kind] - S.project.portfolio[AREA_KEY[kind]]) > .01 ? UI.area[kind] : null;
+
+function portfolioBar(kind, changed) {
+  const typed = el("input", { type: "number", min: 0, step: "any", "aria-label": "Area (ha)" });
+  const slider = el("input", { type: "range", min: 0, max: 1, step: "any", "aria-label": "Area slider", disabled: true });
+  const pixels = el("span", { class: "note" }, "Loading the basin pixels…");
+  typed.value = String(Math.round(UI.area[kind] * 100) / 100);
+  let timer, request = 0, maximum = 0;
+  const show = preview => {
+    maximum = preview.max_area;
+    slider.disabled = false;
+    slider.max = String(maximum);
+    slider.value = String(Math.min(UI.area[kind], maximum));
+    pixels.textContent = `${fmt(preview.pixels)} pixels · maximum ${fmt(maximum)} ha`;
+  };
+  const preview = async () => {
+    const mine = ++request;
+    try {
+      const data = await api("portfolio", kind, UI.area[kind] > 0 ? UI.area[kind] : null);
+      if (mine === request) { show(data); changed(UI.area[kind] > 0 ? data : { ...data, image: null }); }
+    } catch (error) { report_error(error); }
+  };
+  const choose = value => { UI.area[kind] = Math.max(0, value); clearTimeout(timer); timer = setTimeout(preview, 120); };
+  slider.addEventListener("input", () => { const v = Math.round(+slider.value); typed.value = String(v); choose(v); });
+  slider.addEventListener("change", rail);
+  typed.addEventListener("change", () => {
+    let value = Number(typed.value) || 0;
+    if (maximum && value > maximum) { toast(`Only ${fmt(maximum)} ha are available.`); value = maximum; typed.value = String(value); }
+    choose(value); rail();
+  });
+  const percent = kind === "conservation" ? field("Conservation (%)", textInput(S.project.portfolio.conservation_percent, {
+    type: "number", min: 0, max: 100, onchange: e => api("set_conservation_percent", e.target.value).then(setState).catch(report_error),
+  }, "%")) : null;
+  return { show, node: el("div", { class: "card portfolio" },
+    field("Area (ha)", el("div", { class: "input" }, typed, el("span", { class: "unit" }, "ha"))),
+    el("div", { class: "stack", style: "gap:2px" }, slider, pixels), percent) };
+}
+
+const ORIGIN = { database: ["", "From database"], edited: ["manual", "Edited by you"], user: ["manual", "You enter it"], pending: ["manual", "Pending"] };
+function activityForm(a, data) {
+  const draft = UI.draft[a.key] ??= { raw: {}, edited: new Set(data.fields.filter(f => f.origin === "edited").map(f => f.key)) };
+  const raw = {};
+  const inputs = a.inputs.map(spec => {
+    const loaded = data.fields.find(f => f.key === spec.key);
+    raw[spec.key] = draft.raw[spec.key] ?? loaded.value;
+    const origin = draft.raw[spec.key] !== undefined ? (spec.source ? "edited" : "user") : loaded.origin;
+    const badge = el("span", {});
+    const paintBadge = o => { badge.className = `badge ${ORIGIN[o][0]}`; badge.textContent = ORIGIN[o][1]; };
+    paintBadge(origin);
+    const error = el("span", { class: "error", hidden: true });
+    const short = v => spec.type === "number" && v !== "" && origin === "database" ? String(+(+v).toFixed(4)) : v;
+    const input = textInput(short(raw[spec.key]), {
+      name: spec.key, inputmode: spec.type === "number" ? "decimal" : "text",
+      placeholder: spec.type === "fractions" ? "e.g. 0.4; 0.6" : "",
+      oninput: e => {
+        raw[spec.key] = draft.raw[spec.key] = e.target.value.trim();
+        if (spec.source) draft.edited.add(spec.key);
+        paintBadge(spec.source ? "edited" : "user");
+        const x = Number(raw[spec.key]);
+        const bad = spec.type === "number" && raw[spec.key] !== "" && (Number.isNaN(x) || (spec.min !== null && x < spec.min) || (spec.max !== null && x > spec.max));
+        error.hidden = !bad;
+        error.textContent = `Enter a number between ${spec.min ?? "−∞"} and ${spec.max ?? "∞"} (decimal point)`;
+      },
+    }, spec.unit);
+    const reload = spec.source ? el("button", { class: "linkish", type: "button", title: "Take the value from the database again",
+      onclick: e => busy(e.target, "…", async () => {
+        const value = await api("field_value", a.key, spec.key, raw);
+        raw[spec.key] = value; delete draft.raw[spec.key]; draft.edited.delete(spec.key);
+        input.querySelector("input").value = spec.type === "number" ? String(+(+value).toFixed(4)) : value;
+        paintBadge("database"); error.hidden = true;
+      }) }, "⟳ Database") : null;
+    const hint = loaded.message && origin === "pending" ? el("span", { class: "hint" }, a.portfolio ? `${loaded.message}. It is filled when you calculate.` : loaded.message) : null;
+    return field(spec.label, input, el("span", { class: "row" }, reload, badge), error, hint);
+  });
+  const outputs = el("div", { class: "stack" });
+  const paintOutputs = () => outputs.replaceChildren(...Object.entries(a.indicators).map(([key, name]) => {
+    const value = S.project.indicators[key].value;
+    return el("div", { class: "result-big" }, el("div", { class: "row between" }, el("span", {}, name), chip(key)), el("b", { "data-result": key }, value === null ? "—" : fmt(value)), ` ${a.unit}`);
+  }));
+  paintOutputs();
+  const done = Object.keys(a.indicators).every(key => S.project.indicators[key].value !== null);
+  const run = e => busy(e.target, "Calculating…", async () => {
+    const area = a.portfolio ? UI.area[a.portfolio] : null;
+    const answer = await api("calculate", a.key, raw, [...draft.edited], area);
+    delete UI.draft[a.key];
+    setState(answer.state);
+    if (a.portfolio) UI.area[a.portfolio] = S.project.portfolio[AREA_KEY[a.portfolio]];
+    toast(answer.warnings.length ? answer.warnings.join(" · ") : "Calculated.");
+    render();
+  });
+  return { paintOutputs, node: el("div", { class: "card stack" },
+    el("dl", { class: "facts" }, el("dt", {}, "Sub-activities"), el("dd", {}, a.sub_activities), el("dt", {}, "Volumetric objective"), el("dd", {}, a.objective)),
+    ...inputs, button(done ? "Recalculate" : "Calculate", run, true, { id: "calculate" }), el("h2", {}, "Outputs"), outputs) };
+}
+
+/* ---------- summary ---------- */
+function summary() {
+  const n = counts();
+  const rows = Object.entries(C.blocks).flatMap(([view, b]) => [
+    el("tr", { class: "group-row" }, el("th", { colspan: 5 }, `${b.title} · ${counts(view).ok} of ${counts(view).total}`)),
+    ...b.tabs.flatMap(tab => Object.entries(activity(tab.key).indicators).map(([key, name]) => {
+      const value = S.project.indicators[key].value;
+      return el("tr", { class: "clickable", tabindex: 0, onclick: () => openTab(tab.key), onkeydown: e => { if (e.key === "Enter") openTab(tab.key); } },
+        el("td", {}, el("b", {}, name), tab.name === name ? null : el("div", { class: "note" }, tab.name)),
+        el("td", {}, el("span", { class: "badge" }, indicatorInfo(key).appendix)),
+        el("td", { class: "num" }, value === null ? "—" : fmt(value)),
+        el("td", { class: "note" }, activity(tab.key).unit),
+        el("td", {}, chip(key)));
+    })),
+  ]);
+  return el("div", {},
+    head("Summary", `${n.ok} calculated · ${n.stale} outdated`,
+      button("Export CSV", e => busy(e.target, "Saving…", async () => { const path = await api("export_csv"); if (path) toast(`Saved: ${path}`); })),
+      button("Create report →", () => go("report"), true)),
+    el("div", { class: "card table-card" }, el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Indicator"), el("th", {}, "Appendix"), el("th", { class: "num" }, "Result"), el("th", {}, "Unit"), el("th", {}, "Status"))),
+      el("tbody", {}, rows))));
+}
+
+/* ---------- report: configuration only, as in MATLAB (App_4) ---------- */
+function reportOptions() {
+  const saved = S.project.report ?? {};
+  const available = key => S.project.indicators[key].value !== null;
+  UI.report ??= {
+    metrics: false, metric: [false, false, false, false], endowment: "150", own_total: false, total: "", bio: false, carbon: false, ...saved,
+    // As in MATLAB, an indicator is included by default when it has a result
+    include: Object.fromEntries(C.indicators.map(i => [i.key, available(i.key) && saved.include?.[i.key] !== false])),
+  };
+  return UI.report;
+}
+function report() {
+  const r = reportOptions();
+  const box = (label, checked, change, props = {}) => el("input", { type: "checkbox", checked, "aria-label": label, onchange: e => change(e.target.checked), ...props });
+  const option = (label, checked, change, strong) => el("label", { class: "check" }, box(label, checked, change), el("span", {}, strong ? el("b", {}, label) : label));
+  const indicators = el("div", { class: "card table-card" }, el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, "Activity"), el("th", {}, "Indicator"), el("th", { class: "center" }, "Result available"), el("th", { class: "center" }, "Include in report"))),
+    el("tbody", {}, C.indicators.map(i => el("tr", {},
+      el("td", {}, i.activity), el("td", {}, i.name),
+      el("td", { class: "center" }, S.project.indicators[i.key].value === null ? "—" : isStale(i.key) ? el("span", { class: "chip stale" }, "Outdated") : "✓"),
+      el("td", { class: "center" }, box(`Include ${i.name}`, r.include[i.key], v => { r.include[i.key] = v; }, { "data-include": i.key })))))));
+  const metrics = el("fieldset", { class: "stack", disabled: !r.metrics },
+    el("p", { class: "note" }, "Freshwater metrics are estimated using the global databases recommended by the Freshwater Metrics Guidance for 2030 Goals."),
+    field("Per capita water consumption", textInput(r.endowment, { type: "number", min: 0, oninput: e => { r.endowment = e.target.value; } }, "L/day")),
+    el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Metric"), el("th", { class: "center" }, "Include in report"))),
+      el("tbody", {}, C.metrics.map((m, i) => el("tr", {}, el("td", {}, m), el("td", { class: "center" }, box(m, r.metric[i], v => { r.metric[i] = v; })))))),
+    option("Enter the volume of water with which you want to estimate the metric (m³/year)", r.own_total, v => { r.own_total = v; render(); }),
+    textInput(r.total, { type: "number", min: 0, disabled: !r.own_total, "aria-label": "Own total volume", oninput: e => { r.total = e.target.value; } }, "m³/yr"));
+  const create = (format, label, primary) => button(label, e => busy(e.target, "Creating…", async () => { const path = await api("report", r, format); toast(`Report created: ${path}`); }), primary, { id: `export-${format}` });
+  const stale = C.indicators.filter(i => isStale(i.key)).length;
+  return el("div", { class: "narrow" },
+    head("Report", "Select the indicators and sections of the Volumetric Benefits Report: watershed description, location, volumetric benefits, metrics for rivers, wetlands and people, and areas important for biodiversity."),
+    el("div", { class: "stack" },
+      stale ? el("div", { class: "card warn" }, `${stale} results are outdated. Recalculate them before sharing the report.`) : null,
+      indicators,
+      el("div", { class: "card stack" }, option("The Nature Conservancy - Impact Metrics", r.metrics, v => { r.metrics = v; render(); }, true), metrics),
+      el("div", { class: "card stack" }, option("Areas of biodiversity importance", r.bio, v => { r.bio = v; }, true), option("Total carbon equivalent storage", r.carbon, v => { r.carbon = v; }, true)),
+      el("div", { class: "export-bar" }, el("span", { class: "note" }, "The report is saved in the folder 04-Report of the project."),
+        create("html", "Export HTML"), create("pdf", "Export PDF", true))));
+}
+
+/* ---------- start ---------- */
+const SCREENS = { home, basin: basinScreen, summary, report };
+function render() {
+  let name = route();
+  const isBlock = Boolean(C.blocks[name]);
+  if ((!SCREENS[name] && !isBlock) || !S.project) name = "home";
+  const main = document.getElementById("main");
+  const scroll = main.dataset.route === name ? main.scrollTop : 0;
+  UI.token += 1;
+  UI.currentMap = null;
+  tip(null);
+  rail();
+  main.replaceChildren(isBlock && S.project ? block(name) : SCREENS[name]());
+  main.dataset.route = name;
+  main.scrollTop = scroll;
+  assistant.context(name);
+}
+async function start() {
+  try {
+    C = await api("boot");
+    setState(C.state);
+  } catch (error) {
+    document.getElementById("main").textContent = `The app could not start: ${error.message}`;
+    return;
+  }
+  addEventListener("hashchange", render);
+  render();
+  loadStatus();
+}
+if (window.pywebview?.api?.boot) start();
+else addEventListener("pywebviewready", start, { once: true });

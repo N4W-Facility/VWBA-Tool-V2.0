@@ -4,16 +4,19 @@ Aplicación de escritorio para Windows que calcula **beneficios volumétricos de
 
 ## Qué hace
 
-Se abre el proyecto de una cuenca, se elige una pestaña y una actividad, se llenan los parámetros (a mano o desde los datos del proyecto) y se pulsa **Calculate**.
+Se abre el proyecto de una cuenca, se entra a un bloque temático, se elige una pestaña, se revisan los datos y se pulsa **Calculate**. Un asistente con un modelo local responde sobre el proyecto.
 
-| Pestaña | Actividades |
+| Pantalla | Contenido |
 |---|---|
-| Agricultural Practices | AP1 a AP3, con portafolio agrícola |
-| Demand Management | WCN1 a WCN5 |
-| Green & Grey Infrastructure | GGI1 a GGI7 |
-| Land Conservation & Restoration | Escorrentía evitada; recarga y almacenamiento estacional, con portafolio de conservación |
+| Basin | Mapa con capas, datos de la cuenca y del proyecto |
+| Agricultural practices | AP1 a AP3, con portafolio agrícola en el mapa |
+| Demand management | WCN1 a WCN5 |
+| Green and gray infrastructure | GGI1 a GGI7 |
+| Land conservation and restoration | Escorrentía evitada; recarga y almacenamiento estacional, con portafolio de conservación |
 | WASH | Volumen provisto y tratado |
-| Report | Reporte HTML y `Report.csv` con métricas de agua dulce, biodiversidad y carbono |
+| Summary | Los 20 indicadores y su estado; exportar CSV |
+| Report | Indicadores y secciones a incluir; exportar HTML o PDF |
+| Assistant | Chat con Ollama: explica, resume y, con aprobación, calcula |
 
 Las fórmulas están en [docs/metodos.md](docs/metodos.md). Las cuencas **todavía se crean con la herramienta MATLAB**.
 
@@ -25,7 +28,7 @@ Esta carpeta (`02-Python/`) contiene la aplicación y es la única con git.
 
 | Carpeta | Contenido |
 |---|---|
-| `app/` | Código: cálculos (`core/`) e interfaz (`ui/`) |
+| `app/` | Código: cálculos (`core/`), interfaz web (`web/`), asistente (`assistant/`) e interfaz clásica (`ui/`) |
 | `config/` | Textos, parámetros y estilo |
 | `docs/` | Estado del proyecto y métodos de cálculo |
 
@@ -51,6 +54,14 @@ MM=/mnt/c/Users/jonathan.nogales/AppData/Local/micromamba/micromamba.exe
 "$MM" env create -y -f environment.yml
 ```
 
+La ventana usa **Microsoft Edge WebView2** (incluido en Windows 11). El asistente necesita **Ollama** instalado y el modelo:
+
+```bash
+/mnt/c/Users/jonathan.nogales/AppData/Local/Programs/Ollama/ollama.exe pull qwen3:8b
+```
+
+Sin Ollama la app funciona igual; solo el asistente queda no disponible.
+
 ## Uso diario
 
 ```bash
@@ -62,14 +73,21 @@ PY=/mnt/c/Users/jonathan.nogales/micromamba/envs/meta/python.exe
 
 En la aplicación:
 
-1. **Open project…**: elegir la carpeta de un proyecto creado con la herramienta MATLAB ([detalle](docs/proyecto.md)).
-2. En *Agricultural Practices* y *Land Conservation*, escribir el área y pulsar **Create portfolio**.
-3. En cada actividad, llenar los campos a mano o con el botón **Database**, y pulsar **Calculate**. El resultado queda guardado en el proyecto.
-4. En **Report**, elegir qué incluir y pulsar **Create report**.
+1. **Open project folder…**: elegir la carpeta de un proyecto creado con la herramienta MATLAB ([detalle](docs/proyecto.md)).
+2. En *Agricultural practices* y *Land conservation*, elegir el área con el control o escribirla. El mapa muestra los píxeles sin guardar nada.
+3. En cada pestaña, revisar los datos (los de la base llegan llenos; se pueden editar o recuperar con *⟳ Database*) y pulsar **Calculate**. Se guarda el portafolio y el resultado.
+4. En **Report**, elegir qué incluir y pulsar **Export HTML** o **Export PDF**.
 
-Las actividades de demanda, infraestructura y WASH se pueden calcular sin proyecto escribiendo los valores; así no se guardan.
+La carpeta de la base de datos, el modelo del asistente y el tema se cambian en **Settings**.
 
-> Para probar sin modificar un proyecto, trabajar sobre una copia de su carpeta.
+La interfaz anterior (customtkinter) se abre con `VWBA_UI=classic`, o sola si la ventana web no puede iniciar:
+
+```bash
+VWBA_UI=classic WSLENV=VWBA_UI "$PY" -X utf8 main.py
+```
+
+> La app **escribe en la carpeta del proyecto**. Para probar, trabajar sobre una copia:
+> `cp -r ../Project_Dummy /mnt/c/Users/jonathan.nogales/Documents/Proyecto_prueba`
 
 ## Pruebas
 
@@ -108,13 +126,15 @@ El resultado queda en `dist/MetaVWBA.exe` (unos 216 MB).
 
 | Quiero cambiar… | Archivo |
 |---|---|
-| Textos, campos, límites, botones *Database* | `config/texts/*.json` |
-| Colores, fuentes, tamaños | `config/theme.json` |
+| Nombres de bloques y pestañas, subactividades, objetivos | `config/blocks.json` |
+| Campos, límites, método, valores de la base | `config/texts/*.json` |
+| Colores y estilo de la interfaz web | `app/web/static/estilos.css` (la clásica: `config/theme.json`) |
 | Una fórmula | `app/core/` ([mapa](docs/codigo.md)) |
 | Qué hace un botón | `app/core/actions.py` |
-| La disposición de la pantalla | `app/ui/` |
+| La disposición de la pantalla | `app/web/static/` |
+| Lo que sabe e instruye el asistente | `app/assistant/knowledge.py` y `agent.py` |
 
-Para añadir una actividad: añadirla en el JSON de su pestaña, registrarla en `_ACTIVITIES` de `actions.py` (la `key` de cada campo es el nombre del parámetro de la función), documentarla en `docs/metodos.md` y ejecutar las pruebas.
+Para añadir una actividad: añadirla en el JSON de su vista y en `config/blocks.json`, registrarla en `_ACTIVITIES` de `actions.py` (la `key` de cada campo es el nombre del parámetro de la función), documentarla en `docs/metodos.md` y ejecutar las pruebas.
 
 ## Guardar cambios con git
 
@@ -133,7 +153,9 @@ git log --oneline               # ver el historial
 
 | Síntoma | Solución |
 |---|---|
+| La app abre con la interfaz antigua | La ventana web no pudo iniciar: revisar `%LOCALAPPDATA%\\MetaVWBA\\app.log` y que `pywebview` esté instalado. |
+| *Assistant unavailable* | Abrir Ollama y comprobar que el modelo elegido en *Settings* está instalado. |
 | `ModuleNotFoundError: customtkinter` | Se está usando el Python de WSL. Usar `"$PY"`. |
-| `No module named scipy` o `matplotlib` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base`. |
-| *Database not found* en rojo | Pulsar ese botón y elegir la carpeta que contiene `CN.csv` y `FactorCO2Eq.csv`. |
+| `No module named scipy`, `matplotlib` o `webview` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base pywebview`. |
+| *Database not found* en rojo | En **Settings**, elegir la carpeta que contiene `CN.csv` y `FactorCO2Eq.csv`. |
 | `"$PY": command not found` o ruta vacía | Volver a definir `PY=...` en esa terminal. |

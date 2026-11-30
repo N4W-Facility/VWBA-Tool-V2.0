@@ -35,18 +35,45 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 
 La plantilla del reporte está en `config/report/`.
 
-## Interfaz
+## Interfaz web (`app/web/`)
 
-`app/ui/` solo muestra datos y llama a `actions.py`. Las actividades, sus campos, límites y botones *Database* se definen en `config/texts/*.json`:
+```
+página (static/*.js) ──window.pywebview.api──► api.py ──► core/actions.py ──► cálculos
+                                                 └──► assistant/ ──► Ollama (local)
+```
+
+| Archivo | Qué hace |
+|---|---|
+| `__init__.py` | Abre la ventana (WebView2), sin abrir puertos de red |
+| `api.py` | Todo lo que la página puede pedir. Cada método público responde `{ok, data}` o `{ok, error}`; lo demás empieza por `_` |
+| `static/app.js` | Pantallas |
+| `static/componentes.js` | Utilidades, mapa (canvas) y gráficas |
+| `static/asistente.js` | Panel del chat |
+
+La página no calcula nada. Todo texto se inserta como texto (nunca como HTML). Las imágenes del mapa las prepara `core/maps.py` y los shapefiles los lee `core/vector.py`.
+
+Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MATLAB) y de `config/texts/*.json` (campos y método), a través de `core/catalog.py`.
 
 | Clave de un campo | Significado |
 |---|---|
 | `key` | Nombre del parámetro de la función de cálculo |
 | `type` | `number` (por defecto), `series` (CSV) o `fractions` |
 | `min`, `max` | Límites, tomados de MATLAB |
-| `source` | Valor del botón *Database*, definido en `actions.py` |
+| `source` | Valor que se toma de la base, definido en `actions.py` |
 
-Las lecturas y cálculos corren en un hilo aparte (`AppWindow._run`); el recolector de basura se apaga mientras tanto porque Tkinter no puede liberarse desde otro hilo.
+## Asistente (`app/assistant/`)
+
+| Archivo | Qué hace |
+|---|---|
+| `knowledge.py` | Texto fijo con el funcionamiento y los métodos, y frases que nombran una actividad |
+| `agent.py` | Conversación: contexto, dos herramientas (leer actividad, calcular con aprobación), idioma y revisión de cifras |
+| `ollama.py` | Cliente de la API local (`qwen3:8b`, 8192 de contexto, sin pasar por el proxy) |
+
+El modelo no calcula: las cifras salen de la app. Si la respuesta trae un número que no está en los datos, se muestra un aviso. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
+
+## Interfaz clásica (`app/ui/`)
+
+La versión con customtkinter se conserva como respaldo (`VWBA_UI=classic`). Usa los mismos `actions.py` y JSON. Sus lecturas corren en un hilo aparte (`AppWindow._run`) con el recolector de basura apagado, porque Tkinter no puede liberarse desde otro hilo.
 
 Las correcciones respecto a MATLAB están en [estado.md](estado.md#errores-de-matlab-corregidos-en-python).
 
@@ -98,6 +125,6 @@ La referencia del proyecto real la genera `tests/matlab/generate_project_referen
 ## Lo que no está programado
 
 - Lectura y recorte de la base de datos: remuestreo, recorte, pendiente, reproyección a UTM y rasterización de polígonos (`ClipInfo.m`).
-- Delimitación de cuencas (`App_3_CreateBasins`) y datos del proyecto (`App_2_InfoProject`).
+- Delimitación y creación de cuencas (`App_3_CreateBasins`).
 - `Method_A5.m`: en MATLAB usa variables que no define y nadie la llama.
 - `Smax.m`, `CalBulkDensity.m`, `HydraulicConductibity.m`, `PWA_Avg.m`, `Object_BF.m`: la herramienta MATLAB no las llama.

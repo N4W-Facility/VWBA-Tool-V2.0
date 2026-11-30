@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Homologación a Python (`customtkinter`, `numpy`, `scipy`, `matplotlib`) de una app MATLAB AppDesigner: *Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation* (The Nature Conservancy / Nature for Water Facility; autor MATLAB: Jonathan Nogales Pimentel).
+Homologación a Python (`pywebview`, `numpy`, `scipy`, `matplotlib`; `customtkinter` como interfaz de respaldo) de una app MATLAB AppDesigner: *Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation* (The Nature Conservancy / Nature for Water Facility; autor MATLAB: Jonathan Nogales Pimentel).
 
 **Objetivo:** traducir a Python la herramienta ya existente en `../01-Matlab/`.
 
@@ -27,6 +27,7 @@ Escrita en español, clara y entendible. Al cambiar algo, actualizar en el mismo
 - `docs/datos.md`: base de datos, formatos y cómo la usa MATLAB.
 - `docs/codigo.md`: módulos, equivalencia con MATLAB y alcance de las pruebas.
 - `docs/proyecto.md`: carpeta de proyecto y `project.json`.
+- `docs/interfaz.md`: diseño de la interfaz web nueva, asistente y maqueta (`docs/maqueta/`).
 
 ## Entorno
 
@@ -53,6 +54,7 @@ Compilar (PyInstaller viene en `environment.yml`, no en `requirements.txt`):
 ```bash
 "$PY" -B -X utf8 -m unittest discover -s tests -t .                      # todas
 "$PY" -B -X utf8 -m unittest tests.test_project.SampleProject            # un grupo
+"$PY" -B -X utf8 -m unittest tests.test_web                              # interfaz web y asistente (sin ventana ni modelo)
 
 # Regenerar las referencias ejecutando las funciones originales de MATLAB
 M="/mnt/c/Program Files/MATLAB/R2024b/bin/matlab.exe"
@@ -67,24 +69,25 @@ ruff check app tests main.py    # ruff de WSL
 
 ## Arquitectura
 
-Flujo: widgets (`app/ui/`) → `AppWindow` (hilo de trabajo) → `app/core/actions.py` → módulos de cálculo y `project.py`.
+Flujo: página (`app/web/static/`) → `app/web/api.py` → `app/core/actions.py` → módulos de cálculo y `project.py`. El asistente (`app/assistant/`) usa Ollama y pide a `api.py` los datos y cálculos. Detalle en `docs/codigo.md`.
 
-- **UI dirigida por datos.** Cada vista de actividades solo declara `config_key`; `BaseView` lee `config/texts/<config_key>.json`. La vista de reporte (`views/report.py`) es propia.
+- **La página no calcula** y no inserta HTML; solo los métodos públicos de `Api` son accesibles desde ella (lo privado empieza por `_`).
+- **UI dirigida por datos:** `config/blocks.json` (bloques y pestañas de MATLAB) + `config/texts/*.json` (campos y método), leídos por `core/catalog.py`.
 - `app/core/` no depende de la UI. Resultados en m³, como en MATLAB.
-- `methods/`, `indicators/`, `parameters/`, `portfolio.py`, `spi.py` y `report/` reproducen MATLAB (`docs/codigo.md`). Los posibles errores de MATLAB se reproducen y se listan en `docs/estado.md`; no corregirlos sin confirmación. Las correcciones aprobadas se listan allí y se replican en `tests/matlab/use_corrections.m`, para que las referencias de MATLAB las incluyan.
+- `methods/`, `indicators/`, `parameters/`, `portfolio.py`, `spi.py` y `report/` reproducen MATLAB. Los posibles errores de MATLAB se reproducen y se listan en `docs/estado.md`; no corregirlos sin confirmación. Las correcciones aprobadas se listan allí y se replican en `tests/matlab/use_corrections.m`, para que las referencias de MATLAB las incluyan.
 - Las capas del proyecto se leen con Pillow; `Project.raster()` recupera el píxel real de los recortes de MATLAB.
-- `config/theme.json` es la única fuente de colores, fuentes y medidas.
+- `app/ui/` es la interfaz clásica (`VWBA_UI=classic`); `config/theme.json` es solo de ella. La web usa `static/estilos.css`.
+- El asistente describe los métodos con `assistant/knowledge.py`: actualizarlo si cambia un cálculo.
 
 ### Contratos entre archivos
 
-- **Nueva actividad:** entrada en el JSON de su vista + registro en `_ACTIVITIES` de `actions.py`. La `key` de cada campo es el nombre del parámetro de la función; `indicators` debe usar claves de `indicators.INDICATORS`. `tests/test_project.py` verifica estas correspondencias.
-- **Nuevo botón *Database*:** `source` en el JSON + función en `_SOURCES` de `actions.py`.
-- **Nueva vista:** JSON + subclase de `BaseView` + `NAV_ITEMS` en `components/tab_nav.py` + `VIEWS` en `app_window.py`.
+- **Nueva actividad:** entrada en el JSON de su vista y en `config/blocks.json` + registro en `_ACTIVITIES` de `actions.py`. La `key` de cada campo es el nombre del parámetro de la función; `indicators` debe usar claves de `indicators.INDICATORS`. `tests/test_project.py` y `tests/test_web.py` verifican estas correspondencias.
+- **Nuevo valor de la base:** `source` en el JSON + función en `_SOURCES` de `actions.py`.
 - Errores para el usuario: lanzar `actions.ActionError` con un mensaje claro.
 
 ### Rutas y empaquetado
 
-Los recursos de la app se resuelven con `app/core/paths.py` (`BASE`, `CONFIG_DIR`, `load_json`), que contempla `sys._MEIPASS` y fuerza UTF-8. Una carpeta nueva de recursos debe añadirse a `datas` en `meta.spec`.
+Los recursos de la app se resuelven con `app/core/paths.py` (`BASE`, `CONFIG_DIR`, `load_json`), que contempla `sys._MEIPASS` y fuerza UTF-8. Una carpeta nueva de recursos debe añadirse a `datas` en `meta.spec` (`config` y `app/web/static` ya están).
 
 ## Referencia MATLAB
 

@@ -53,6 +53,8 @@ class ReportData:
 
     basin_figure: str = ""
     logos_dir: str = ""      # DATABASE/Report
+    organization: str = ""
+    accounting_year: str = ""
 
     def carbon(self):
         """Mitigation rows, or None when carbon is not included."""
@@ -159,12 +161,20 @@ def _carbon_section(rows) -> str:
     )
 
 
+def _project_line(data: ReportData) -> str:
+    """Organization and accounting year (not in the MATLAB report)."""
+    parts = [f"{label}: {html.escape(value)}" for label, value in
+             (("Organization", data.organization), ("Accounting year", data.accounting_year)) if value]
+    return f"<p>{' &middot; '.join(parts)}</p>" if parts else ""
+
+
 def build_report_html(data: ReportData) -> str:
     """Fill the HTML template with the report data."""
     text = (REPORT_DIR / "Template_Report.html").read_text(encoding="utf-8")
     replacements = [
         ("01-NameBasin", html.escape(data.project_name)),
         ("02-DescriptionBasin", html.escape(data.description)),
+        ("<!ProjectInfo>", _project_line(data)),
         ("03-FigBasin", data.basin_figure),
         ("03-AreaAG", _num(data.area_agricultural_ha)),
         ("03-AreaCR", _num(data.area_conservation_ha)),

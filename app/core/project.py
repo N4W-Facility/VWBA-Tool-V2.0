@@ -26,6 +26,7 @@ REPORT_DIR = "04-Report"
 _INFO = {
     "name": ("ProjectName", ""), "author": ("Author", ""),
     "company": ("Company", ""), "description": ("Description", ""),
+    "year": ("AccountingYear", ""),       # only shown in the report; not in MATLAB projects
 }
 _BASIN = {
     "region": ("NameRegion", ""), "area_m2": ("BasinArea", 0.0),

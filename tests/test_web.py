@@ -1,0 +1,311 @@
+"""The web interface: what Python answers to the page, maps and assistant.
+
+No window and no language model are needed. The project tests use a temporary
+copy of ../Project_Dummy and are skipped if it is not there.
+"""
+import csv
+import json
+import shutil
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from app.assistant import Assistant
+from app.assistant.agent import language_of, unverified_figures
+from app.assistant.knowledge import knowledge, named_activity
+from app.core import actions, maps, raster
+from app.core.catalog import load_activities, load_blocks
+from app.core.indicators import INDICATORS
+from app.core.paths import BASE
+from app.core.project import Project
+from app.core.report.pdf import find_edge
+from app.core.settings import Settings
+from app.core.vector import read_shapes
+from app.web.api import Api
+
+SAMPLE = BASE.parent / "Project_Dummy"
+DATABASE = BASE.parent / "datos" / "DATABASE"
+
+
+class Catalog(unittest.TestCase):
+    def test_every_activity_is_in_one_block(self):
+        keys = [t["key"] for b in load_blocks().values() for t in b["tabs"]]
+        self.assertEqual(sorted(keys), sorted(actions.ACTIVITY_KEYS))
+        self.assertEqual(set(load_activities()), actions.ACTIVITY_KEYS)
+
+
+class Figures(unittest.TestCase):
+    SOURCES = "Basin area: 7,726 ha; result 126,363 m3/yr; SPI -0.99; CN 83.62"
+
+    def test_known_figures_in_both_styles(self):
+        for text in ("126,363 m³/yr", "126.363 m³ al año", "el área es 7726 ha", "CN 83.6",
+                     "5 indicators in 2025 (A-15)"):
+            self.assertEqual(unverified_figures(text, self.SOURCES), [], text)
+
+    def test_invented_figures(self):
+        self.assertEqual(unverified_figures("about 131,950 m³", self.SOURCES), ["131,950"])
+        self.assertEqual(unverified_figures("CN is 84.15", self.SOURCES), ["84.15"])
+
+
+class Knowledge(unittest.TestCase):
+    def test_every_activity_is_described(self):
+        text = knowledge()
+        for key in actions.ACTIVITY_KEYS:
+            self.assertIn(f"- {key} |", text)
+        self.assertLess(len(text), 20_000)          # it must fit in the context
+
+    def test_named_activity(self):
+        self.assertEqual(named_activity("Calcula la reducción de escorrentía con 300 ha"), "ap1")
+        self.assertEqual(named_activity("Explain avoided runoff"), "cr_runoff")
+        self.assertIsNone(named_activity("Compare avoided runoff and reduced runoff"))
+        self.assertNotIn(" = 25400", knowledge())
+
+    def test_language(self):
+        for text, language in (("¿Qué falta?", "Spanish"), ("Explica el método", "Spanish"),
+                               ("What is still missing?", "English"),
+                               ("Quais dados são necessários?", "Portuguese")):
+            self.assertEqual(language_of(text), language, text)
+
+
+class FakeModel:
+    """Answers with prepared messages and keeps what it received."""
+
+    def __init__(self, *answers):
+        self.answers, self.seen = list(answers), []
+
+    def chat(self, model, messages, tools=None, on_text=None):
+        self.seen.append((list(messages), tools))
+        content, calls = self.answers.pop(0)
+        if content:
+            on_text(content)
+        return {"content": content, "tool_calls": [
+            {"function": {"name": n, "arguments": a}} for n, a in calls]}
+
+    def models(self):
+        return ["qwen3:8b"]
+
+
+class FakeHost:
+    def __init__(self):
+        self.calculated = []
+
+    def model(self):
+        return "qwen3:8b"
+
+    def activity_names(self):
+        return {"ap1": "Reduced runoff (Agricultural practices)"}
+
+    def context(self, screen):
+        return "ap1 result 126,363"
+
+    def indicator(self, key):
+        return {"method": "Curve number"}
+
+    def proposal(self, key, area):
+        return f"Calculate {key} with {area}?"
+
+    def calculate_for_assistant(self, key, area):
+        self.calculated.append((key, area))
+        return {"results": "99,999"}
+
+
+class Conversation(unittest.TestCase):
+    def run_agent(self, approve, *answers):
+        host, model = FakeHost(), FakeModel(*answers)
+        agent = Assistant(host, model)
+        agent.ask("hello", "basin")
+        events, limit = [], time.time() + 10
+        while time.time() < limit and not any(e["type"] == "done" for e in events):
+            for event in agent.events():
+                events.append(event)
+                if event["type"] == "approval":
+                    agent.approve(event["id"], approve)
+            time.sleep(0.01)
+        return host, model, events
+
+    CALL = ("", [("run_calculation", {"activity": "ap1", "area_ha": 300})])
+
+    def test_approved_calculation(self):
+        host, model, events = self.run_agent(True, self.CALL, ("Result: 99,999", []))
+        self.assertEqual(host.calculated, [("ap1", 300.0)])
+        self.assertEqual([e["type"] for e in events],
+                         ["approval", "tool", "refresh", "text", "done"])
+        self.assertIn("99,999", model.seen[1][0][-1]["content"])
+
+    def test_rejected_calculation_changes_nothing(self):
+        host, model, _ = self.run_agent(False, self.CALL, ("Nothing changed.", []))
+        self.assertEqual(host.calculated, [])
+        self.assertIn("did not approve", model.seen[1][0][-1]["content"])
+
+    def test_warning_unknown_tool_and_limit(self):
+        _, _, events = self.run_agent(True, ("It is 555,000.", []))
+        self.assertIn("555,000", next(e["text"] for e in events if e["type"] == "warning"))
+        loop = ("", [("get_indicator", {"activity": "nope"})])
+        _, model, events = self.run_agent(True, *[loop] * 4, ("Done.", []))
+        self.assertIsNone(model.seen[-1][1])          # no more tools after the limit
+        self.assertEqual(events[-1]["type"], "done")
+
+
+@unittest.skipUnless((SAMPLE / "Project.mat").is_file() and DATABASE.is_dir(),
+                     "sample project or database not available")
+class Interface(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls._tmp.name) / "project"
+        shutil.copytree(SAMPLE, cls.folder, ignore=shutil.ignore_patterns("project.json"))
+        cls.opened: list = []
+        cls.settings = Settings(database_path=str(DATABASE))
+        cls.settings.save = lambda: None             # never touch the real settings
+        cls.api = Api(cls.settings, FakeModel(), cls.opened.append)
+        cls.call(cls.api.open_project, str(cls.folder))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    @staticmethod
+    def call(function, *args):
+        answer = function(*args)
+        json.dumps(answer, allow_nan=False)          # the page only receives JSON
+        if not answer["ok"]:
+            raise AssertionError(answer["error"])
+        return answer["data"]
+
+    def fields(self, key):
+        data = self.call(self.api.activity, key)
+        return {f["key"]: f for f in data["fields"]}
+
+    def test_1_boot_and_map(self):
+        boot = self.call(self.api.boot)
+        self.assertEqual(len(boot["indicators"]), 20)
+        self.assertEqual(len(boot["activities"]), 19)
+        data = self.call(self.api.map_data)
+        xs = [p[0] for part in data["basin"] for p in part]
+        ys = [p[1] for part in data["basin"] for p in part]
+        # The layers are on the land cover grid of the database; the polygon was
+        # delineated on the coarser elevation grid: they differ by less than a pixel
+        pixel = (data["bounds"][2] - data["bounds"][0]) / data["cols"]
+        self.assertAlmostEqual(pixel, 0.002777802, places=8)
+        np.testing.assert_allclose(
+            data["bounds"], [min(xs), min(ys), max(xs), max(ys)], atol=pixel)
+        grid = Path(DATABASE / "LULC" / "Historic" / "LULC_AS_2.tif")
+        if grid.is_file():           # origin of the database grid (its tie point)
+            column = (data["bounds"][0] - 90.04513923718544) / pixel
+            self.assertAlmostEqual(column, round(column), delta=0.01)
+        for name in data["layers"]:
+            layer = self.call(self.api.layer, name)
+            self.assertEqual(len(layer["values"]), data["rows"] * data["cols"])
+        relief = self.call(self.api.relief)
+        self.assertLess(relief["bounds"][0], data["bounds"][0])
+
+    def test_2_preview_does_not_write(self):
+        preview = self.call(self.api.portfolio, "agricultural", 579)
+        self.assertEqual(preview["pixels"], 61)
+        self.assertFalse((self.folder / "03-Porfolio" / "_preview.tif").exists())
+        self.assertEqual(self.call(self.api.state)["project"]["portfolio"]["area_agricultural_ha"], 0)
+        limited = self.call(self.api.portfolio, "conservation", 1000)
+        self.assertEqual((round(limited["max_area"]), limited["pixels"]), (235, 25))
+        answer = self.api.calculate("ap1", {}, [], 0)
+        self.assertFalse(answer["ok"])
+        self.assertIn("area", answer["error"])
+
+    def test_3_calculate_like_the_core(self):
+        for key, area, raw in (("ap1", 579, {}), ("ap2", 579, {"recharges_per_year": "2"}),
+                               ("cr_runoff", 235, {}), ("cr_seasonal", 235, {})):
+            self.call(self.api.calculate, key, raw, [], area)
+        results = Project.open(self.folder).results
+        expected = {"ap1": 126363, "ap2": 5587, "cr_runoff": 269900,
+                    "cr_recharge": 803, "cr_soil_water": 3964076}
+        for key, value in expected.items():
+            self.assertAlmostEqual(results[key], value, delta=1, msg=key)
+        saved = raster.read_raster(self.folder / "03-Porfolio" / "Portfolio_AgriPrac.tif")
+        self.assertEqual(int(np.nansum(saved.data == 1)), 61)
+        self.assertTrue(self.call(self.api.activity, "cr_seasonal")["series"])
+
+    def test_4_outdated_and_edited_values(self):
+        state = self.call(self.api.calculate, "ap1", {}, [], 300)["state"]["project"]
+        self.assertFalse(state["indicators"]["ap1"]["stale"])
+        self.assertTrue(state["indicators"]["ap2"]["stale"])      # same portfolio changed
+        raw = {k: f["value"] for k, f in self.fields("ap1").items()}
+        raw["cn_with"] = "70"
+        answer = self.call(self.api.calculate, "ap1", raw, ["cn_with"], 300)
+        self.assertGreater(answer["state"]["project"]["indicators"]["ap1"]["value"],
+                           state["indicators"]["ap1"]["value"])
+        self.assertEqual(self.fields("ap1")["cn_with"]["origin"], "edited")
+        value = self.call(self.api.field_value, "ap1", "cn_with", raw)
+        self.assertNotEqual(float(value), 70)
+        self.call(self.api.calculate, "ap1", {}, [], 579)
+
+    def test_4b_limited_portfolio_keeps_its_pixels(self):
+        """249 ha are limited to 235 ha (25 pixels); recalculating keeps the 25."""
+        for area in (100, 249, 235, 235):
+            self.call(self.api.calculate, "cr_runoff", {}, [], area)
+        preview = self.call(self.api.portfolio, "conservation", None)
+        self.assertEqual((preview["area"], preview["pixels"]), (235, 25))
+        self.call(self.api.calculate, "cr_runoff", {}, [], 100)
+        self.assertEqual(self.call(self.api.portfolio, "conservation", 235)["pixels"], 25)
+        self.call(self.api.calculate, "cr_runoff", {}, [], 235)
+        self.assertEqual(self.call(self.api.portfolio, "conservation", None)["pixels"], 25)
+
+    def test_5_typed_activity(self):
+        raw = {"flow_reduced_ls": "10", "duration_days": "365"}
+        answer = self.call(self.api.calculate, "wcn1", raw, [], None)
+        self.assertAlmostEqual(answer["state"]["project"]["indicators"]["wcn1"]["value"], 315360)
+        self.assertEqual(self.fields("wcn1")["duration_days"]["value"], "365")
+        self.assertFalse(self.api.calculate("wcn1", {**raw, "duration_days": "x"}, [], None)["ok"])
+
+    def test_6_report_and_project_info(self):
+        info = {"name": "Chishui River Basin", "company": "TNC <Asia>", "year": "2026"}
+        self.call(self.api.update_info, info)
+        options = {"include": {k: True for k in INDICATORS}, "metrics": True,
+                   "metric": [True] * 4, "endowment": "150", "own_total": False, "total": "",
+                   "bio": True, "carbon": True}
+        path = Path(self.call(self.api.report, options, "html"))
+        html = path.read_text(encoding="utf-8")
+        for text in ("126363", "TNC &lt;Asia&gt;", "Accounting year: 2026", "7725.69"):
+            self.assertIn(text, html)
+        self.assertEqual(self.opened[-1], str(path))
+        self.assertEqual(self.call(self.api.state)["project"]["report"], options)
+        if find_edge():
+            pdf = Path(self.call(self.api.report, options, "pdf"))
+            self.assertGreater(pdf.stat().st_size, 200_000)       # with the images
+        target = self.folder / "table.csv"
+        self.api._ask_save = lambda folder, name: str(target)
+        self.call(self.api.export_csv)
+        with open(target, encoding="utf-8-sig", newline="") as stream:
+            self.assertEqual(len(list(csv.reader(stream))), 21)
+
+    def test_7_assistant_reads_and_calculates(self):
+        host = self.api._assistant.host
+        context = host.context("agricultural")
+        self.assertIn("ap1 | Agricultural practices | Reduced runoff", context)
+        self.assertIn("126,363", context)
+        results = Project.open(self.folder).results
+        self.assertIn(f"{results['ap2'] + results['cr_soil_water']:,.0f} m³/yr", context)
+        self.assertIn("method", host.indicator("cr_seasonal"))
+        self.assertIn("300 ha", host.proposal("ap1", 300))
+        with self.assertRaises(actions.ActionError):
+            host.proposal("ggi5", None)                           # nothing typed yet
+        result = host.calculate_for_assistant("ap2", 579)
+        self.assertEqual(result["results"][0]["value"], "5,587")
+
+    def test_8_errors_are_messages(self):
+        for answer in (self.api.open_project(self._tmp.name), self.api.layer("../x"),
+                       self.api.portfolio("other", 10)):
+            self.assertFalse(answer["ok"])
+            self.assertTrue(answer["error"])
+        self.assertEqual(self.api._project.folder, self.folder)
+
+    def test_9_vectors(self):
+        rivers = read_shapes(self.folder / "01-Basins" / "Rivers.shp")
+        self.assertTrue(rivers)
+        self.assertEqual(read_shapes(self.folder / "01-Basins" / "Rivers.shp", (0, 0, 1, 1)), [])
+        self.assertTrue(maps.project_vectors(self.folder)["outlet"])
+
+
+if __name__ == "__main__":
+    unittest.main()

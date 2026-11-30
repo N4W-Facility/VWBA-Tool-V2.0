@@ -14,10 +14,10 @@ from pathlib import Path
 import numpy as np
 
 from app.core import actions, portfolio, raster
+from app.core.catalog import load_view, reference_links
 from app.core.indicators import INDICATORS
 from app.core.paths import BASE, CONFIG_DIR
 from app.core.project import Project, ProjectError
-from app.ui.views.base_view import load_view, reference_links
 
 DATA = Path(__file__).parent / "data"
 SAMPLE = BASE.parent / "Project_Dummy"

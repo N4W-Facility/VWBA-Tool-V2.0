@@ -1,3 +1,5 @@
+> **Reemplazado** por [`interfaz.md`](interfaz.md): la interfaz pasará a web. Se conserva como historial.
+
 # Plan: Rediseño UI — Meta VWBA App
 
 **Stack:** Python · customtkinter · `config/theme.json`  

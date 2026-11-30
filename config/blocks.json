@@ -1,0 +1,146 @@
+{
+  "agricultural": {
+    "title": "Agricultural practices",
+    "description": "Agricultural practices include sub-activities with agriculture BMPs including cover crops, mulching, reduced or no till, laser leveling, terraced/contour planting, agroforestry, regenerative agriculture, grazing management.",
+    "tabs": [
+      {
+        "key": "ap1",
+        "name": "Reduced runoff",
+        "sub_activities": "Agricultural BMPs including cover crops, mulching, reduced or no till, laser leveling, terraced/contour planting, agroforestry, regenerative agriculture, grazing management.",
+        "objective": "Improved water quality through nonpoint source pollution reduction"
+      },
+      {
+        "key": "ap2",
+        "name": "Volume captured",
+        "sub_activities": "Agricultural BMPs including cover crops, mulching, reduced or no till, laser leveling, terraced/contour planting, agroforestry, regenerative agriculture, grazing management.",
+        "objective": "Improved water balance through increased supply"
+      },
+      {
+        "key": "ap3",
+        "name": "Volume improved",
+        "sub_activities": "Agricultural BMPs including cover crops, mulching, reduced or no till, laser leveling, terraced/contour planting, agroforestry, regenerative agriculture, grazing management.",
+        "objective": "Improved water quality through nonpoint source pollution reduction"
+      }
+    ]
+  },
+  "demand": {
+    "title": "Demand management",
+    "description": "Demand management includes actions such as legal transactions to keep water in the stream, operational efficiency measures, water reuse and recycling, changes in industrial processes or agricultural practices that reduce demand, changes in water sources, low-flow fixtures, or other activities that reduce demand.",
+    "tabs": [
+      {
+        "key": "wcn1",
+        "name": "Legal transactions",
+        "sub_activities": "Legal transactions to keep water in-stream, operational efficiency measures, water reuse and recycling, changes in industrial processes or agricultural practices that reduce demand, changes in water sources, low flow fixtures, or other activities that reduce demand.",
+        "objective": "Improved water balance through reduced demand"
+      },
+      {
+        "key": "wcn2",
+        "name": "Water use efficiency",
+        "sub_activities": "Legal transactions to keep water in-stream, operational efficiency measures, water reuse and recycling, changes in industrial processes or agricultural practices that reduce demand, changes in water sources, low flow fixtures, or other activities that reduce demand.",
+        "objective": "Improved water balance through reduced demand"
+      },
+      {
+        "key": "wcn3",
+        "name": "Non-revenue water",
+        "sub_activities": "Legal transactions to keep water in-stream, operational efficiency measures, water reuse and recycling, changes in industrial processes or agricultural practices that reduce demand, changes in water sources, low flow fixtures, or other activities that reduce demand.",
+        "objective": "Improved water balance through reduced demand"
+      },
+      {
+        "key": "wcn4",
+        "name": "Agricultural irrigation efficiency",
+        "sub_activities": "Legal transactions to keep water in-stream, operational efficiency measures, water reuse and recycling, changes in industrial processes or agricultural practices that reduce demand, changes in water sources, low flow fixtures, or other activities that reduce demand.",
+        "objective": "Improved water balance through reduced demand"
+      },
+      {
+        "key": "wcn5",
+        "name": "Land cover restoration",
+        "sub_activities": "Legal transactions to keep water in-stream, operational efficiency measures, water reuse and recycling, changes in industrial processes or agricultural practices that reduce demand, changes in water sources, low flow fixtures, or other activities that reduce demand.",
+        "objective": "Improved water balance through reduced demand"
+      }
+    ]
+  },
+  "infrastructure": {
+    "title": "Green and gray infrastructure",
+    "description": "Green infrastructure refers to natural systems including rain gardens, bioswales, stormwater detention or retention ponds, pond dredging/desilting, drainage water management, blind inlets, and others designed to capture runoff.",
+    "tabs": [
+      {
+        "key": "ggi1",
+        "name": "Volume captured",
+        "sub_activities": "Rain gardens, bioswales, stormwater detention or retention ponds, pond dredging/desilting, drainage water management, blind inlets, and others designed to capture runoff.",
+        "objective": "Improved water quality through nonpoint source pollution reduction and improved water-related habitat"
+      },
+      {
+        "key": "ggi2",
+        "name": "Volume treated",
+        "sub_activities": "Green infrastructure activities including constructed wetland treatment system, bioretention basins, and others.",
+        "objective": "Improved water quality through nonpoint source pollution reduction and improved water balance through flood/drought mitigation"
+      },
+      {
+        "key": "ggi3",
+        "name": "Volume provided: supply",
+        "sub_activities": "New water supply for irrigation or domestic use (including handwashing, bathing and cleaning), water reuse, water collection and storage, water treatment, rain barrels and others that provide an increased water supply.",
+        "objective": "Improved water balance through increased supply"
+      },
+      {
+        "key": "ggi4",
+        "name": "Volume provided: habitat",
+        "sub_activities": "New water supply for irrigation or domestic use (including handwashing, bathing and cleaning), water reuse, water collection and storage, water treatment, rain barrels and others that provide an increased water supply.",
+        "objective": "Improved water balance through increased supply"
+      },
+      {
+        "key": "ggi5",
+        "name": "Increased or maintained inundation",
+        "sub_activities": "In-stream barrier removal, dam reoperation, floodplain reconnection, levee or berm removal, side channel reconnection, riparian habitat improvements, process-based restoration, wet meadow restoration, beaver dam analogs, water level management for habitat, wetland or peat bog protection or restoration, wetland creation and others.",
+        "objective": "Improved water-related habitat"
+      },
+      {
+        "key": "ggi7",
+        "name": "Increased recharge",
+        "sub_activities": "In-stream barrier removal, dam reoperation, floodplain reconnection, levee or berm removal, side channel reconnection, riparian habitat improvements, process-based restoration, wet meadow restoration, beaver dam analogs, water level management for habitat, wetland or peat bog protection or restoration, wetland creation and others.",
+        "objective": "Increased or maintained recharge"
+      },
+      {
+        "key": "ggi6",
+        "name": "Volume improved",
+        "sub_activities": "In-stream barrier removal, dam reoperation, floodplain reconnection, levee or berm removal, side channel reconnection, riparian habitat improvements, process-based restoration, wet meadow restoration, beaver dam analogs, water level management for habitat, wetland or peat bog protection or restoration, wetland creation and others.",
+        "objective": "Improved water quality through nonpoint source pollution reduction"
+      }
+    ]
+  },
+  "conservation": {
+    "title": "Land conservation and restoration",
+    "description": "Land restoration refers to the process of halting degradation or rehabilitating degraded land through activities such as reforestation and other actions that restore vegetative cover. Conservation focuses on the protection of natural areas through activities such as forest conservation and other actions that preserve the land's vegetative cover.",
+    "tabs": [
+      {
+        "key": "cr_runoff",
+        "name": "Avoided runoff",
+        "sub_activities": "Forest conservation, meadow conservation, grassland conservation, and other activities that preserve land vegetation cover.",
+        "objective": "Improved water quality through nonpoint source pollution reduction"
+      },
+      {
+        "key": "cr_seasonal",
+        "name": "Maintained recharge",
+        "sub_activities": "Reforestation, grassland restoration, and other activities that restore vegetation cover.",
+        "objective": "Improved water balance through increased supply"
+      }
+    ]
+  },
+  "wash": {
+    "title": "WASH",
+    "description": "Water, sanitation and hygiene (WASH): the purposes of providing access to WASH services include achieving public health gains, improving human dignity in the case of sanitation, implementing the human right to water and sanitation, reducing the burden of collecting drinking water for women, reducing risks of violence against women, improving education and health outcomes at schools and health facilities, and reducing water pollution.",
+    "tabs": [
+      {
+        "key": "wash_provided",
+        "name": "Volume provided",
+        "sub_activities": "Activities that increase access to drinking water supply.",
+        "objective": "Improved WASH"
+      },
+      {
+        "key": "wash_treated",
+        "name": "Volume treated",
+        "sub_activities": "Activities that increase access to sanitation facilities where excreta are safely disposed of in situ or removed and treated offsite.",
+        "objective": "Improved WASH"
+      }
+    ]
+  }
+}

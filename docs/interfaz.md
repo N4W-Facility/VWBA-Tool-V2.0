@@ -1,0 +1,78 @@
+# Interfaz nueva (web) y asistente
+
+La app reemplazará por completo a la herramienta MATLAB: empieza en la delimitación de la cuenca y termina en el reporte.
+
+## Decisiones
+
+| Tema | Decisión |
+|---|---|
+| Interfaz | Web (HTML, CSS, JavaScript) en una ventana nativa con `pywebview`. Es la interfaz por defecto; `customtkinter` queda como respaldo |
+| Cálculos | Los de MATLAB (anexos A, guía VWBA 2019). La guía 2.0 es para un trabajo posterior sobre calidad del agua |
+| Asistente | Obligatorio. Modelo local con Ollama. Las cifras siempre salen de la app |
+| Equipos | Colegas con un PC igual (GPU NVIDIA de 8 GB, 64 GB de RAM) |
+| Año contable | Solo es un dato del reporte |
+| Reporte | Se reutiliza `config/report/Template_Report.html`. La plantilla no tiene organización ni año: hay que añadirlos |
+| Idioma | Interfaz en inglés (por confirmar); el asistente responde en español, inglés o portugués según la pregunta |
+
+## Flujo
+
+```
+Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → preparar datos)
+        →  Cuenca
+        →  Indicadores, por bloque temático (como en MATLAB)
+        →  Resumen  →  Reporte (solo configuración y exportación)
+           Asistente: panel plegable en todas las pantallas
+```
+
+- **Cuenca:** mapa con capas y resumen.
+- **Bloques temáticos:** *Agricultural practices*, *Demand management*, *Green and gray infrastructure*, *Land conservation and restoration* y *WASH*. Cada uno tiene las pestañas, descripciones, subactividades y objetivos de la app MATLAB. Cada pestaña muestra datos, botón de cálculo, resultado y método.
+  - En agricultura y conservación, el área del portafolio está arriba del bloque y los píxeles cambian en el mapa al moverla. Cada actividad se recalcula por separado y queda marcada como desactualizada si cambia el área. Conservación conserva el campo *Conservation (%)*.
+- **Resumen:** los 20 indicadores agrupados por bloque, con su estado; al elegir uno se abre su pestaña.
+- **Reporte:** no se muestra dentro de la app. Tiene las mismas opciones que la ventana de MATLAB (`App_4_Report`): indicadores a incluir, métricas de TNC (consumo por persona, cuatro métricas y volumen propio), biodiversidad y carbono. Exporta a HTML o PDF.
+- **Organización y año contable:** son datos del proyecto; hay que añadirlos a la plantilla.
+- **Asistente:** empieza leyendo el proyecto; las acciones que cambian algo piden aprobación.
+
+## Maqueta (`docs/maqueta/`)
+
+Fue el paso previo para acordar el diseño; la interfaz real está en `app/web/` y puede diferir.
+
+Abrir `index.html` con el navegador. No instala nada, no usa internet y no guarda nada.
+
+| Es real (calculado con `app/core`) | Es simulado |
+|---|---|
+| Cuenca, ríos, relieve y capas de `Project_Dummy` | La delimitación (siempre muestra la cuenca de prueba) |
+| Portafolios y los 5 indicadores automáticos para cada área | La preparación de datos y las barras de progreso |
+| Gráficas SPI y recarga (portafolio guardado) | Las respuestas del asistente |
+| Reporte generado por la app actual, en HTML y en PDF (impreso con Edge) | El efecto de las opciones del reporte, el CSV y los indicadores con datos a mano |
+
+Archivos: `index.html`, `estilos.css`, `app.js` (pantallas), `componentes.js` (mapa y gráficas), `asistente.js`. Los datos (`datos.js`, `img/`, `reporte.html`, `reporte.pdf`) se regeneran desde `02-Python/` en unos minutos:
+
+```bash
+"$PY" -B -X utf8 docs/maqueta/generar_datos.py
+```
+
+## Estado de los pasos
+
+| Paso | Estado |
+|---|---|
+| 1. Maqueta aprobada | Hecho |
+| 2. Prototipo (ventana, mapa, AP1 y asistente) | Hecho dentro de la app. Falta probar en el PC de un colega |
+| 3. Pantallas con los cálculos reales | Hecho ([código](codigo.md)) |
+| 4. Creación de cuencas | Pendiente: FlowDir en raster y `pygeoprocessing` |
+
+## Prueba del asistente (2026-11-30, `qwen3:8b`, copia de `Project_Dummy`)
+
+Diez preguntas en español e inglés: resumen, indicadores calculados y faltantes, métodos, píxeles, datos necesarios, total de beneficios, un cálculo con aprobación y un resumen ejecutivo.
+
+- Al principio inventaba métodos, respondía en otro idioma y sumaba indicadores.
+- Se corrigió dándole los métodos y la actividad en pantalla desde el inicio, calculando en Python el único total del reporte y fijando el idioma.
+- En la última ronda las respuestas fueron correctas salvo detalles de redacción. Es un modelo pequeño: el resultado puede variar y los textos para entregar deben revisarse.
+
+## Probar la interfaz sin ventana
+
+`tests/web_bridge.py` publica la misma página en `127.0.0.1` y la conecta con un `Api` real, para recorrerla con un navegador. La app normal no abre puertos.
+
+## Por definir
+
+- ¿Varias intervenciones del mismo tipo o escenarios para comparar? Se mantiene lo de MATLAB: un portafolio por tipo y un resultado por indicador.
+- Idioma de la interfaz.

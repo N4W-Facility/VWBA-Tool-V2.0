@@ -1,0 +1,320 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report - VWBA</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #333;
+            background-color: #fff; /* Fondo blanco */
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            width: 80%;
+            margin: auto;
+            overflow: hidden;
+            padding: 20px;
+            background: #fff;
+            box-shadow: 0px 0px 10px rgba(0,0,0,0.1);
+            margin-top: 20px;
+            color: #333;
+        }
+        h1, h2 {
+            color: #333;
+            text-align: center;
+        }
+        h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        h2 {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+        p {
+            line-height: 1.5;
+            margin-bottom: 20px;
+            text-align: justify;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        table, th, td {
+            border: 1px solid #ddd;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        a {
+            color: #005fce;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: #ff;
+            color: #fff;
+			width: 80%;
+            margin: auto;
+        }
+        .footer a {
+            color: #2FC5EE;
+			font-size: 1.2em;
+            text-decoration: none;
+			padding: 10px;
+        }
+        .footer a:hover {
+            text-decoration: underline;
+        }
+        .header {
+            text-align: center;
+            padding: 20px;
+            font-size: 2em;
+            font-weight: bold;
+            color: #fff;
+            background-color: #333; /* Fondo del header */
+        }
+        .logo-container img {
+            margin: 0 10px;
+        }
+        .logo-n4w {
+            width: 300px; /* Tamaño del logo de Nature4Water */
+        }
+        .logo-tnc {
+            width: 200px; /* Tamaño del logo de The Nature Conservancy */
+        }
+        .image-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .image-container img {
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        Volumetric Water Benefit Accounting
+    </div>
+	<div class="image-container">
+            <img src="img/N4W_Header.jpg" alt="Imagen de la Cuenca del río Carlillos">
+	</div>
+    <div class="container">
+		<! Bloque 1 - Nombre de la cuenca>
+        <h1>Chishui River Basin</h1>
+		
+		<! Bloque 2 - Descripción de la cuenca>
+        <p>Chishui River Basin - china</p>		
+        
+		<! Bloque 3 - Imagen de localización de la cuenca>
+		<div class="image-container">
+            <img src="img/Basin.png" alt="Imagen de la Cuenca">
+        </div>
+		<h2>Portfolio areas considered</h2>
+		<p>Agricultural practices area (ha): 579.00 <br>Land conservation and restoration area (ha): 235.00</p>
+		
+		<! Bloque 4 - Beneficios Volumétricos>
+        <h2>Volumetric Water Benefit</h2>
+        <p>Volumetric benefits are estimated using the methods described in the <a href="https://www.wri.org/research/volumetric-water-benefit-accounting-vwba-method-implementing-and-valuing-water-stewardship">Volumetric Water Benefit Accounting (VWBA): A Method for Implementing and Valuing Water Stewardship Activities guide</a> and the <a href="https://tnc.box.com/s/5cz0t55xiapumxurqcwjavstaza1z365">Volumetric Water Benefit Accounting 2.0 – Installment 4 Updated VWB Calculation Methods guide</a>.</p>		
+		
+        <table>
+            <thead>
+                <tr>
+                    <th>Activity</th>
+                    <th>Indicator</th>
+                    <th>Objetive</th>
+					<th>VWB (m<sup>3</sup>/yr)</th>
+                    <th>Method</th>
+                </tr>
+            </thead>
+			
+			<! Bloque 4 - TableVWBA>
+            <tbody>
+                <tr>
+                    <td>Agricultural practices</td>
+                    <td>Reduced runoff</td>
+                    <td>Improved water quality through<br>nonpoint source pollution reduction</td>
+                    <td>126363.33</td>
+                    <td><a href="https://tnc.box.com/s/j64zeqqka9a8b75v6vn88ocbga9ftsac">A-1</a></td>
+                </tr>
+                <tr>
+                    <td>Agricultural practices</td>
+                    <td>Volume captured</td>
+                    <td>Improved water balance through<br>increased supply</td>
+                    <td>5587.47</td>
+                    <td><a href="https://tnc.box.com/s/721k60kl8dk0uhul2qpc99pzalkxmkoz">A-14</a></td>
+                </tr>
+                <tr>
+                    <td>Land conservation and<br>restoration</td>
+                    <td>Avoided runoff</td>
+                    <td>Improved water quality through<br>nonpoint source pollution reduction</td>
+                    <td>269900.23</td>
+                    <td><a href="https://tnc.box.com/s/j64zeqqka9a8b75v6vn88ocbga9ftsac">A-1</a></td>
+                </tr>
+                <tr>
+                    <td>Land conservation and<br>restoration</td>
+                    <td>Increased or maintained recharge</td>
+                    <td>Improved water balance through<br>increased supply</td>
+                    <td>802.97</td>
+                    <td><a href="https://tnc.box.com/s/1ktwp6vo1aue8c78imxgy576ktzmmf22">A-15</a></td>
+                </tr>
+                <tr>
+                    <td>Land conservation and<br>restoration</td>
+                    <td>Increased or maintained seasonal water storage</td>
+                    <td>Improved water balance through<br>increased supply</td>
+                    <td>3964076.35</td>
+                    <td><a href="https://tnc.box.com/s/1ktwp6vo1aue8c78imxgy576ktzmmf22">A-15</a></td>
+                </tr>
+            </tbody>
+
+        </table>
+		
+		<! Bloque 5 - Metricas>
+        <h2>Metrics</h2>
+        <p>Freshwater metrics are estimated using the global databases recommended by TNC's Freshwater Metrics Guide for the 2030 Goals. For rivers, the <a href="https://www.hydrosheds.org/"> HydroSHEDS Database</a> is utilized, while for wetlands, the <a href="https://www.hydrosheds.org/products/glwd">Global Lakes and Wetlands Database</a> is employed. The metrics for rivers and wetlands are proportional to the intervention area. The total number of beneficiaries is calculated as the ratio between the Estimated total volumetric water benefit (Cubic Meter per Year) and an endowment volume of 150 liters per person per day.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Metrics</th>
+                    <th>Value</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Basin area (ha)</td>
+                    <td>7725.69</td>
+                </tr>
+                <tr>
+                    <td>Total terrestrial intervation area (ha)</td>
+                    <td>814.00</td>
+                </tr>
+                <tr>
+                    <td>Total length of rivers in the basin (km)</td>
+                    <td>17.64</td>
+                </tr>
+                <tr>
+                    <td>Total area of wetlands in the basin (ha)</td>
+                    <td>4783.50</td>
+                </tr>
+                <tr>
+                    <td>Estimated total number of people in the basin (people)</td>
+                    <td>9868</td>
+                </tr>
+                <tr>
+                    <td>Estimated length of rivers benefited (km)</td>
+                    <td>1.86</td>
+                </tr>
+                <tr>
+                    <td>Estimated area of wetlands benefited (ha)</td>
+                    <td>504.00</td>
+                </tr>
+                <tr>
+                    <td>Estimated total volumetric water benefit (Cubic Meter per Year)</td>
+                    <td>3969663.83</td>
+                </tr>
+                <tr>
+                    <td>Maximum potential number of people benefited downstream (people)</td>
+                    <td>72505.00</td>
+                </tr>
+            </tbody>
+        </table>
+
+		
+		<! Bloque 6 - Bio>
+		<h2>Distribution of areas by importance for biodiversity</h2>
+        <p>Areas of importance for biodiversity are estimated using data generated by <a href="https://zenodo.org/records/5006332">Jung et al. (2020)</a>. The categories are defined by five regular intervals. The proportion of watershed area falling into each category is consolidated in the table.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Area (ha)</th>
+                    <th>Area (Percentage)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Very high</td>
+                    <td>0.00</td>
+                    <td>0.00</td>
+                </tr>
+                <tr>
+                    <td>High</td>
+                    <td>0.00</td>
+                    <td>0.00</td>
+                </tr>
+                <tr>
+                    <td>Medium</td>
+                    <td>5580.00</td>
+                    <td>72.23</td>
+                </tr>
+                <tr>
+                    <td>Low</td>
+                    <td>684.00</td>
+                    <td>8.85</td>
+                </tr>
+                <tr>
+                    <td>Very Low</td>
+                    <td>675.00</td>
+                    <td>8.74</td>
+                </tr>
+            </tbody>
+        </table>
+
+
+        <! Bloque 7 - CO2>
+		<h2>Total carbon equivalent storage</h2>
+        <p>The total carbon equivalent stored is estimated using country-specific and solution archetype-specific carbon storage factors. The value is reported in “TonC02Eq/yr”. </p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Intervention</th>
+                    <th>Area (ha)</th>
+                    <th>Carbon storage (TonC02Eq/yr)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Conservation</td>
+                    <td>117.50</td>
+                    <td>29.53</td>
+                </tr>
+                <tr>
+                    <td>Reforestation</td>
+                    <td>117.50</td>
+                    <td>46.39</td>
+                </tr>
+                <tr>
+                    <td>Best Management Practices (BMPs)</td>
+                    <td>579.00</td>
+                    <td>522.56</td>
+                </tr>
+            </tbody>
+        </table>
+
+    </div>
+    <footer class="footer">
+        <div><a href="https://nature4water.org/">Nature for Water - Facility</a></div>
+        <div class="logo-container">
+            <img class="logo-n4w" src="img/N4WLogo.png" alt="Nature4Water Logo">
+            <img class="logo-tnc" src="img/TNCLogo.png" alt="The Nature Conservancy Logo">
+        </div>
+    </footer>
+</body>
+</html>
