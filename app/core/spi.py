@@ -1,6 +1,7 @@
 """Standardized Precipitation Index (MATLAB: Index_SPI.m).
 
-For each calendar period the best of 12 distributions (lowest RMSE against the
+One approved correction with respect to MATLAB: the monthly totals (see
+monthly_totals). For each calendar period the best of 12 distributions (lowest RMSE against the
 empirical CDF) is fitted by maximum likelihood, as MATLAB fitdist() does.
 """
 from typing import NamedTuple
@@ -283,19 +284,19 @@ def best_distribution(x):
 def monthly_totals(dates, values):
     """Monthly sums from January of the first year to December of the last.
 
-    Reproduces MATLAB exactly, including a known problem: the year of the i-th
-    block is taken from the i-th RECORD (y(i)), not from the i-th year. With
-    daily data every block repeats the first year. See docs/estado.md.
+    Months without data sum zero, as in MATLAB. Index_SPI.m takes the year of
+    the i-th block from the i-th RECORD (y(i)), so with daily data it repeats the
+    first year; here each block uses its own year (docs/estado.md).
     """
     year, month, _ = date_parts(dates)
     values = np.asarray(values, dtype=float).ravel()
     values = np.where(np.isnan(values), 0.0, values)
-    n_years = np.unique(year).size
-    if year[-1] - year[0] + 1 != n_years:
-        raise ValueError("The series must have consecutive years, in order")
-    totals = np.array([values[(year == year[i]) & (month == m)].sum()
-                       for i in range(n_years) for m in range(1, 13)])
-    start = np.datetime64(f"{year[0]:04d}-01", "M")
+    years = np.unique(year)
+    if years[-1] - years[0] + 1 != years.size:
+        raise ValueError("The series must have consecutive years")
+    totals = np.array([values[(year == y) & (month == m)].sum()
+                       for y in years for m in range(1, 13)])
+    start = np.datetime64(f"{years[0]:04d}-01", "M")
     months = (start + np.arange(totals.size)).astype("datetime64[D]")
     return months, totals
 

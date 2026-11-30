@@ -1,6 +1,6 @@
 # Métodos de cálculo
 
-Fórmulas de cada actividad de la aplicación. **Son las de la herramienta MATLAB**; las observaciones marcadas con ⚠️ están explicadas en [estado.md](estado.md). El código se describe en [codigo.md](codigo.md).
+Fórmulas de cada actividad de la aplicación. **Son las de la herramienta MATLAB**, con una corrección aprobada en la suma mensual del SPI; las observaciones marcadas con ⚠️ están explicadas en [estado.md](estado.md). El código se describe en [codigo.md](codigo.md).
 
 Conversiones: `1 ha = 10 000 m²`, `1 día = 86 400 s`, `1 m³ = 1 000 L`, `1 m = 1 000 mm`.
 
@@ -83,7 +83,7 @@ Base de datos: CN con actividades a partir de las coberturas del portafolio sobr
 
 1. Escorrentía diaria de ambos escenarios (A-1).
 2. Balance diario de agua en el suelo (A-15) con precipitación, evapotranspiración, almacenamiento en dosel y los parámetros del suelo.
-3. SPI mensual de la precipitación (el mejor de 12 distribuciones).
+3. SPI mensual de la precipitación (el mejor de 12 distribuciones), con los totales de cada año (corregido respecto a MATLAB).
 4. Se suman, en los meses con SPI < 0, las ganancias positivas de recarga y de agua disponible, y se **divide por 10**.
 
 Genera `02-Biophysic/TS_SWY.csv` y `SPI.png`. Base de datos: series `P.csv`, `ETP.csv` y `CS.csv`, y promedios de `Smax`, `CC`, `PMP`, `Soil_Depth` y `Ks`.

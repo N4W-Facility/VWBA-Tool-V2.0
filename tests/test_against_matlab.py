@@ -1,5 +1,7 @@
 """Compares the Python methods with the results of the original MATLAB functions.
 
+Index_SPI runs with its approved correction (tests/matlab/use_corrected_spi.m).
+
 The reference file is produced by tests/matlab/generate_reference.m.
 Run from the repository folder:  python -m unittest discover -s tests
 """
@@ -72,7 +74,7 @@ class Methods(Base):
 class DroughtIndex(Base):
     def test_distribution_fits(self):
         """RMSE of each distribution, and the same winner as MATLAB each month."""
-        for case in ("spi_fits_real", "spi_fits_matlab"):
+        for case in ("spi_fits_real", "spi_fits_repeated"):
             ref = REF[case]
             monthly, expected = arr(ref["monthly"]), arr(ref["RMSE"])
             for month in range(12):
@@ -81,6 +83,16 @@ class DroughtIndex(Base):
                 with self.subTest(case=case, month=month + 1):
                     self.assertEqual(int(np.argmin(actual)), int(np.argmin(expected[month])))
                     self.close(actual, expected[month], rtol=0, atol=5e-4)
+
+    def test_monthly_totals_use_each_year(self):
+        dates = np.array(["2001-01-05", "2001-01-06", "2002-01-05", "2003-12-31"],
+                         dtype="datetime64[D]")
+        months, totals = spi.monthly_totals(dates, [1.0, 2.0, 10.0, 7.0])
+        self.assertEqual(totals.size, 36)
+        self.assertEqual((totals[0], totals[12], totals[24], totals[35]), (3, 10, 0, 7))
+        self.assertEqual(str(months[-1]), "2003-12-01")
+        with self.assertRaises(ValueError):
+            spi.monthly_totals(dates[[0, 3]], [1.0, 2.0])
 
     def test_spi(self):
         dates, P, _, _ = series()

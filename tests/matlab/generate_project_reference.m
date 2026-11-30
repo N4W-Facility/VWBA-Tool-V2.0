@@ -1,5 +1,5 @@
 % Genera tests/data/matlab_project_reference.json ejecutando las funciones
-% originales de MATLAB sobre una COPIA temporal de ../Project_Dummy.
+% originales de MATLAB (Index_SPI con la corrección de use_corrected_spi.m) sobre una COPIA temporal de ../Project_Dummy.
 % El proyecto original no se modifica.
 %
 % Uso (desde 02-Python, en WSL):
@@ -10,6 +10,7 @@ here    = fileparts(mfilename('fullpath'));
 repo    = fileparts(fileparts(here));
 root    = fileparts(repo);
 addpath(fullfile(root,'01-Matlab','FUNCTIONS'), genpath(fullfile(root,'01-Matlab','FUNCTIONS','TopoToolbox')))
+use_corrected_spi(fullfile(root,'01-Matlab'))
 
 project = fullfile(tempname,'project');
 copyfile(fullfile(root,'Project_Dummy'), project)

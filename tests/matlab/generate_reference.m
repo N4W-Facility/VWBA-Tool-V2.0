@@ -1,5 +1,5 @@
 % Genera tests/data/matlab_reference.json ejecutando las funciones ORIGINALES
-% de ../01-Matlab con datos sintéticos. No usa la base de datos real y solo
+% (Index_SPI con la corrección de use_corrected_spi.m) de ../01-Matlab con datos sintéticos. No usa la base de datos real y solo
 % escribe en una carpeta temporal y en el JSON de referencia.
 %
 % Uso (desde 02-Python, en WSL):
@@ -10,6 +10,7 @@ here    = fileparts(mfilename('fullpath'));
 repo    = fileparts(fileparts(here));
 matlab  = fullfile(fileparts(repo),'01-Matlab');
 addpath(fullfile(matlab,'FUNCTIONS'), genpath(fullfile(matlab,'FUNCTIONS','TopoToolbox')), fullfile(matlab,'FILES'))
+use_corrected_spi(matlab)
 
 work    = tempname;
 project = fullfile(work,'project');
@@ -55,11 +56,12 @@ for step = [1 3]
     out.(sprintf('spi%d',step)) = struct('date',{cellstr(datestr(DateSPI,'yyyy-mm-dd'))},'SPI',SPI,'class',Class);
 end
 % RMSE de cada distribución por mes. Dos juegos de datos: la serie mensual
-% real ("real") y la que arma Index_SPI ("matlab"), que suma con y(i).
+% real y uno casi constante (el primer año repetido, como lo armaba el
+% Index_SPI original), que exige más a los ajustes.
 names = {'Nakagami','GeneralizedExtremeValue','Normal','Lognormal','Gamma','ExtremeValue', ...
          'Weibull','Exponential','tLocationScale','GeneralizedPareto','Logistic','LogLogistic'};
 [yy,mm] = ymd(Date);
-for c = {'real','matlab'}
+for c = {'real','repeated'}
     Dn = zeros(144,1); k = 1;
     for i = 1:12
         if strcmp(c{1},'real'), yr = 2000 + i; else, yr = yy(i); end

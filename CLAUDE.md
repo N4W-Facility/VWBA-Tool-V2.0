@@ -71,7 +71,7 @@ Flujo: widgets (`app/ui/`) → `AppWindow` (hilo de trabajo) → `app/core/actio
 
 - **UI dirigida por datos.** Cada vista de actividades solo declara `config_key`; `BaseView` lee `config/texts/<config_key>.json`. La vista de reporte (`views/report.py`) es propia.
 - `app/core/` no depende de la UI. Resultados en m³, como en MATLAB.
-- `methods/`, `indicators/`, `parameters/`, `portfolio.py`, `spi.py` y `report/` reproducen MATLAB (`docs/codigo.md`). Los posibles errores de MATLAB se reproducen y se listan en `docs/estado.md`; no corregirlos sin confirmación.
+- `methods/`, `indicators/`, `parameters/`, `portfolio.py`, `spi.py` y `report/` reproducen MATLAB (`docs/codigo.md`). Los posibles errores de MATLAB se reproducen y se listan en `docs/estado.md`; no corregirlos sin confirmación. Corregido con aprobación: la suma mensual del SPI (las referencias de MATLAB usan `tests/matlab/use_corrected_spi.m`).
 - Las capas del proyecto se leen con Pillow; el tamaño de píxel se toma del archivo, como hace MATLAB.
 - `config/theme.json` es la única fuente de colores, fuentes y medidas.
 
