@@ -79,12 +79,11 @@ def agricultural_portfolio(lulc, lulc_bau, precipitation, etp, cn, basin_mask,
     return PortfolioResult(portfolio.reshape(shape, order="F"), limited, area_ha)
 
 
-def _conservation_stages(lulc, portfolio, p, e, c, bau, area_m2, pixel_area,
-                         stages, recompute_stage_3: bool):
+def _conservation_stages(lulc, portfolio, p, e, c, bau, area_m2, pixel_area, stages):
     """Fill the portfolio stage by stage. Returns (remaining area, pixels used)."""
     total = 0
     n_pixels = int(np.floor(area_m2 / pixel_area))
-    for number, (source, target, keep_bau) in enumerate(stages, start=1):
+    for source, target, keep_bau in stages:
         if source is None:      # deforestation: forest in only one scenario
             candidates = np.flatnonzero((lulc == FOREST) != (bau == FOREST))
         else:
@@ -93,9 +92,8 @@ def _conservation_stages(lulc, portfolio, p, e, c, bau, area_m2, pixel_area,
             candidates = np.flatnonzero((lulc == source) & (portfolio == 0))
             if candidates.size == 0:
                 continue
-            # Porfolio_CR.m (not V2) reuses the previous pixel count in the third stage
-            if number != 3 or recompute_stage_3:
-                n_pixels = int(np.floor(area_m2 / pixel_area))
+            # Corrected: Porfolio_CR.m reuses the previous count in the third stage
+            n_pixels = int(np.floor(area_m2 / pixel_area))
         ranked = _rank(candidates, p, e, c)
         if ranked.size > n_pixels:
             chosen = ranked[:n_pixels]
@@ -134,9 +132,10 @@ def conservation_portfolio(lulc, lulc_bau, precipitation, etp, cn, area_ha: floa
     portfolio = np.where(np.isnan(lulc_c.astype(float)), np.nan, 0.0)
 
     remaining, total = _conservation_stages(lulc_c, portfolio, p, e, c, bau, area_ha * 1e4,
-                                            pixel_area, _CR_STAGES, recompute_stage_3=False)
+                                            pixel_area, _CR_STAGES)
     if np.floor(total * pixel_area / 1e4) > basin_area_m2 / 1e4:
-        total = np.floor(basin_area_m2 * 1e4)    # as written in MATLAB
+        # Corrected: pixels that fit in the basin (MATLAB mixes units here)
+        total = np.floor(basin_area_m2 / pixel_area)
     limited = remaining != 0
     if limited:
         area_ha = float(np.floor(total * pixel_area / 1e4))
@@ -159,7 +158,7 @@ def metrics_portfolio(lulc, lulc_bau, precipitation, etp, cn, area_ha: float,
     stages = _CR_STAGES + [(AGRICULTURE, AGRICULTURE, ())]
 
     remaining, total = _conservation_stages(lulc_c, portfolio, p, e, c, bau, area_ha * 1e4,
-                                            pixel_area, stages, recompute_stage_3=True)
+                                            pixel_area, stages)
     final_area = float(np.floor(total * pixel_area / 1e4))
     if final_area > basin_area_m2 / 1e4:
         final_area = basin_area_m2 / 1e4

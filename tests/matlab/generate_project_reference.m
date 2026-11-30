@@ -1,5 +1,5 @@
 % Genera tests/data/matlab_project_reference.json ejecutando las funciones
-% originales de MATLAB (Index_SPI con la corrección de use_corrected_spi.m) sobre una COPIA temporal de ../Project_Dummy.
+% de MATLAB (con las correcciones de use_corrections.m y el píxel real) sobre una COPIA temporal de ../Project_Dummy.
 % El proyecto original no se modifica.
 %
 % Uso (desde 02-Python, en WSL):
@@ -10,7 +10,7 @@ here    = fileparts(mfilename('fullpath'));
 repo    = fileparts(fileparts(here));
 root    = fileparts(repo);
 addpath(fullfile(root,'01-Matlab','FUNCTIONS'), genpath(fullfile(root,'01-Matlab','FUNCTIONS','TopoToolbox')))
-use_corrected_spi(fullfile(root,'01-Matlab'))
+use_corrections(fullfile(root,'01-Matlab'))
 
 project = fullfile(tempname,'project');
 copyfile(fullfile(root,'Project_Dummy'), project)
@@ -27,9 +27,19 @@ app.Area_AgriPrac.Value = 579;
 out = struct();
 readZ = @(p) double(getfield(GRIDobj(p),'Z'));
 
-% Portafolios (los de la carpeta original corresponden a lo que se usó en MATLAB)
+% Portafolios guardados por la app original (con el píxel estirado)
 out.saved_portfolio_ap = readZ(fullfile(project,'03-Porfolio','Portfolio_AgriPrac.tif'));
 out.saved_portfolio_cr = readZ(fullfile(project,'03-Porfolio','Portfolio_CR.tif'));
+% Corrección del píxel en la COPIA: ClipInfo guardó las capas como "postings";
+% se reescriben como celdas sobre los mismos límites (el recorte real)
+files = dir(fullfile(project,'02-Biophysic','*.tif'));
+for k = 1:numel(files)
+    file  = fullfile(files(k).folder, files(k).name);
+    [Z,R] = readgeoraster(file);
+    assert(isa(R,'map.rasterref.GeographicPostingsReference'), 'La capa ya no es de postings')
+    cells = georefcells(R.LatitudeLimits, R.LongitudeLimits, size(Z), 'ColumnsStartFrom','north');
+    geotiffwrite(file, Z, cells)
+end
 PorAP = fullfile(project,'03-Porfolio','Portfolio_AgriPrac.tif');
 PorCR = fullfile(project,'03-Porfolio','Portfolio_CR.tif');
 areas = [100 1500 100000];

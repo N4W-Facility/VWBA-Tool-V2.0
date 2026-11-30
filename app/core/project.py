@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .raster import Raster, read_raster, write_raster
+from .raster import Raster, clipped_cellsize, read_raster, write_raster
 
 PROJECT_FILE = "project.json"
 MATLAB_FILE = "Project.mat"
@@ -148,7 +148,9 @@ class Project:
         return self.folder / BASIC / f"{name}.csv"
 
     def raster(self, name: str) -> Raster:
-        return read_raster(self.folder / BASIC / f"{name}.tif")
+        """A layer of 02-Biophysic, with its real pixel size."""
+        layer = read_raster(self.folder / BASIC / f"{name}.tif")
+        return layer._replace(cellsize=clipped_cellsize(layer))
 
     def layer(self, name: str) -> np.ndarray:
         return self.raster(name).data

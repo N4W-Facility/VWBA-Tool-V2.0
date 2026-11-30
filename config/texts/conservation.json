@@ -110,7 +110,7 @@
       ],
       "method": {
         "title": "Appendix A-15: Soil Water Balance",
-        "body": "Daily soil water balance for both scenarios. The benefits are accumulated on the months with SPI < 0 and divided by 10.\n\nWrites TS_SWY.csv and SPI.png in the project."
+        "body": "Daily soil water balance for both scenarios. The benefits are accumulated on the months with SPI < 0 and averaged over the years of the series.\n\nWrites TS_SWY.csv and SPI.png in the project."
       },
       "indicators": {
         "cr_recharge": "Recharge",

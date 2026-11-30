@@ -1,5 +1,5 @@
 % Genera tests/data/matlab_reference.json ejecutando las funciones ORIGINALES
-% (Index_SPI con la corrección de use_corrected_spi.m) de ../01-Matlab con datos sintéticos. No usa la base de datos real y solo
+% (con las correcciones de use_corrections.m) de ../01-Matlab con datos sintéticos. No usa la base de datos real y solo
 % escribe en una carpeta temporal y en el JSON de referencia.
 %
 % Uso (desde 02-Python, en WSL):
@@ -10,7 +10,7 @@ here    = fileparts(mfilename('fullpath'));
 repo    = fileparts(fileparts(here));
 matlab  = fullfile(fileparts(repo),'01-Matlab');
 addpath(fullfile(matlab,'FUNCTIONS'), genpath(fullfile(matlab,'FUNCTIONS','TopoToolbox')), fullfile(matlab,'FILES'))
-use_corrected_spi(matlab)
+use_corrections(matlab)
 
 work    = tempname;
 project = fullfile(work,'project');

@@ -11,9 +11,6 @@ from ..methods import method_a1, method_a15
 from ..spi import SPIResult, index_spi
 from ..timeseries import date_parts, format_number, mean_annual_total
 
-YEARS_DIVISOR = 10
-"""MATLAB divides both seasonal indicators by 10, whatever the record length."""
-
 
 class SeasonalResult(NamedTuple):
     recharge_m3: float             # CR recharge indicator
@@ -51,22 +48,24 @@ def spi_on_dates(dates, spi: SPIResult) -> np.ndarray:
 
 
 def seasonal_benefits(recharge_bau, recharge_nbs, soil_water_bau, soil_water_nbs,
-                      spi_daily, wilting_point, basin_area_m2):
-    """Benefits accumulated on dry days (SPI < 0).
+                      spi_daily, wilting_point, basin_area_m2, years):
+    """Mean annual benefit on dry days (SPI < 0).
+
+    years -- Number of years of the series (MATLAB always divides by 10).
 
     Returns (recharge_m3, soil_water_m3, daily_recharge_gain_m3).
     """
     gain = (recharge_nbs - recharge_bau) * (1 / 1000) * basin_area_m2
     gain[gain < 0] = 0
     dry = spi_daily < 0
-    recharge = float(np.nansum(gain[dry])) / YEARS_DIVISOR
+    recharge = float(np.nansum(gain[dry])) / years
 
     available_nbs = np.fmax(soil_water_nbs - wilting_point, 0)
     available_bau = np.fmax(soil_water_bau - wilting_point, 0)
     storage = (((available_nbs + recharge_nbs) - (available_bau + recharge_bau))
                * (1 / 1000) * basin_area_m2)
     storage[storage < 0] = 0
-    soil_water = float(np.nansum(storage[dry])) / YEARS_DIVISOR
+    soil_water = float(np.nansum(storage[dry])) / years
     return recharge, soil_water, gain
 
 
@@ -88,8 +87,9 @@ def cr_seasonal_analysis(dates, precipitation, evapotranspiration, canopy_storag
 
     spi = index_spi(dates, P)
     daily = spi_on_dates(dates, spi)
+    years = np.unique(date_parts(dates)[0]).size
     recharge, storage, gain = seasonal_benefits(r_bau, r_nbs, sw_bau, sw_nbs, daily,
-                                                wilting_point, basin_area_m2)
+                                                wilting_point, basin_area_m2, years)
     return SeasonalResult(recharge, storage, np.asarray(dates), P, spi, daily,
                           r_bau, r_nbs, sw_bau, sw_nbs, gain, basin_area_m2)
 

@@ -14,7 +14,7 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `methods/a14_soil_carbon.py` | `Method_A14.m` | Carbono del suelo y retención de agua |
 | `methods/a15_recharge.py` | `Method_A15.m` | Balance diario: recarga y agua en el suelo |
 | `methods/zhang_et.py` | `ETP_Zhang.m` | Evapotranspiración anual |
-| `spi.py` | `Index_SPI.m` (suma mensual corregida) | Índice de precipitación estandarizado (12 distribuciones) |
+| `spi.py` | `Index_SPI.m` | Índice de precipitación estandarizado (12 distribuciones) |
 | `indicators/agricultural.py` | botones AP1–AP3 | Prácticas agrícolas |
 | `indicators/demand.py` | botones WCN1–WCN5 | Gestión de la demanda |
 | `indicators/infrastructure.py` | botones GGI1–GGI7 | Infraestructura verde y gris |
@@ -48,6 +48,8 @@ La plantilla del reporte está en `config/report/`.
 
 Las lecturas y cálculos corren en un hilo aparte (`AppWindow._run`); el recolector de basura se apaga mientras tanto porque Tkinter no puede liberarse desde otro hilo.
 
+Las correcciones respecto a MATLAB están en [estado.md](estado.md#errores-de-matlab-corregidos-en-python).
+
 ## Convenciones
 
 - Una capa es una matriz 2D con `NaN` fuera de la cuenca, en `float32` (MATLAB trabaja en precisión simple).
@@ -75,7 +77,7 @@ plots.save_seasonal_figure("SPI.png", result)
 
 ## Pruebas contra MATLAB
 
-`tests/matlab/generate_reference.m` ejecuta las funciones **originales** de `01-Matlab` (salvo `Index_SPI.m`, que corre como copia temporal con la corrección de `use_corrected_spi.m`) con datos sintéticos y guarda los resultados en `tests/data/matlab_reference.json`. Las pruebas de Python comparan contra ese archivo. Comandos en el [README](../README.md#pruebas).
+`tests/matlab/generate_reference.m` ejecuta las funciones **originales** de `01-Matlab` (los archivos con errores corren como copias temporales corregidas, ver `use_corrections.m`) con datos sintéticos y guarda los resultados en `tests/data/matlab_reference.json`. Las pruebas de Python comparan contra ese archivo. Comandos en el [README](../README.md#pruebas).
 
 | Comparado ejecutando MATLAB | Coincidencia |
 |---|---|

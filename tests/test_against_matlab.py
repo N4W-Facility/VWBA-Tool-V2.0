@@ -1,6 +1,6 @@
 """Compares the Python methods with the results of the original MATLAB functions.
 
-Index_SPI runs with its approved correction (tests/matlab/use_corrected_spi.m).
+MATLAB runs with the approved corrections (tests/matlab/use_corrections.m).
 
 The reference file is produced by tests/matlab/generate_reference.m.
 Run from the repository folder:  python -m unittest discover -s tests

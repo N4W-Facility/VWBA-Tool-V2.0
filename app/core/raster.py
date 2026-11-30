@@ -12,6 +12,8 @@ from PIL import Image, TiffImagePlugin
 _PIXEL_SCALE = 33550
 _GEO_TAGS = (33550, 33922, 34264, 34735, 34736, 34737, 42113)
 _NODATA = 42113
+_GEO_KEYS = 34735
+_RASTER_TYPE_KEY, _PIXEL_IS_POINT = 1025, 2
 
 
 class Raster(NamedTuple):
@@ -37,6 +39,23 @@ def read_raster(path) -> Raster:
         nodata = float(str(geotags[_NODATA][1]).strip("\x00 "))
         data[data == nodata] = np.nan
     return Raster(data, cellsize, geotags)
+
+
+def clipped_cellsize(raster: Raster) -> float:
+    """Real pixel width of a layer clipped by the MATLAB tool.
+
+    ClipInfo.m saves the layers as "postings": the width of n pixels is divided
+    into n - 1 intervals, so the file declares pixels n / (n - 1) times too wide.
+    Other layers keep the value of the file.
+    """
+    keys = raster.geotags.get(_GEO_KEYS, (None, ()))[1]
+    if dict(zip(keys[4::4], keys[7::4])).get(_RASTER_TYPE_KEY) != _PIXEL_IS_POINT:
+        return raster.cellsize
+    rows, cols = raster.data.shape
+    width = raster.cellsize * (cols - 1) / cols
+    height = float(raster.geotags[_PIXEL_SCALE][1][1]) * (rows - 1) / rows
+    # The source pixels are square: otherwise this is not a MATLAB clip
+    return width if width > 0 and abs(width - height) <= 1e-3 * width else raster.cellsize
 
 
 def write_raster(path, data, geotags: dict) -> None:

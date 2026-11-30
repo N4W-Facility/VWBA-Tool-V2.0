@@ -49,7 +49,7 @@ class Infrastructure(unittest.TestCase):
         self.assertAlmostEqual(wash.wash_volume_treated(1000, [1.0, 0.0]), 500)
 
     def test_fraction_checks(self):
-        for bad in ([1.2], [-0.1], [np.nan, np.nan], []):
+        for bad in ([1.2], [-0.1], [0.5, np.nan], [np.nan, np.nan], []):
             with self.assertRaises(ValueError):
                 infrastructure.ggi2_volume_treated(1000, bad)
 
@@ -89,6 +89,16 @@ class SeriesBased(unittest.TestCase):
             path.write_text("a,b\n1,2\n")
             with self.assertRaises(ValueError):
                 timeseries.read_time_series(path)
+
+
+class Seasonal(unittest.TestCase):
+    def test_benefits_are_annual_means(self):
+        dry = np.full(4, -1.0)
+        zero, one = np.zeros(4), np.ones(4)
+        recharge, storage, _ = conservation.seasonal_benefits(
+            zero, one, zero, zero, dry, 0, 1000, years=2)
+        self.assertAlmostEqual(recharge, 2)       # 4 days x 1 m3 over 2 years
+        self.assertAlmostEqual(storage, 2)
 
 
 class Figure(unittest.TestCase):

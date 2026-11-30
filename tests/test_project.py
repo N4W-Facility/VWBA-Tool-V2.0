@@ -2,7 +2,8 @@
 
 The tests on a real project work on a temporary copy of ../Project_Dummy and are
 skipped if it is not there. Their expected values come from
-tests/matlab/generate_project_reference.m.
+tests/matlab/generate_project_reference.m (MATLAB functions with the approved
+corrections).
 """
 import json
 import shutil
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app.core import actions, raster
+from app.core import actions, portfolio, raster
 from app.core.indicators import INDICATORS
 from app.core.paths import BASE, CONFIG_DIR
 from app.core.project import Project, ProjectError
@@ -107,13 +108,24 @@ class SampleProject(unittest.TestCase):
         self.assertEqual(self.project.basin["biodiversity_areas_m2"][2], 55800000)
         self.assertNotIn("ProjectPath", json.dumps(self.project.data))
 
+    def test_2_saved_portfolios_with_the_stretched_pixel(self):
+        """With the pixel size of the file, the original app output is reproduced."""
+        base = self.project.raster("LULC")
+        literal = raster.read_raster(self.folder / "02-Biophysic" / "LULC.tif").cellsize
+        self.assertAlmostEqual(literal / base.cellsize, 36 / 35, places=12)
+        self.assertAlmostEqual(base.cellsize, 0.002777802042923228, places=12)
+        layers_ = [base.data] + [self.project.layer(n) for n in ("LULC_BaU", "P", "ETP", "CN")]
+        mask = np.where(np.isnan(base.data), np.nan, 1)
+        ap = portfolio.agricultural_portfolio(*layers_, mask, 579, literal)
+        cr = portfolio.conservation_portfolio(
+            *layers_, 249, literal, self.project.basin["area_m2"])
+        np.testing.assert_array_equal(
+            ap.portfolio == 1, np.array(self.ref["saved_portfolio_ap"], float) == 1)
+        np.testing.assert_array_equal(
+            cr.portfolio, np.nan_to_num(np.array(self.ref["saved_portfolio_cr"], float)))
+
     def test_2_portfolios(self):
-        """Pixel by pixel against MATLAB, including the files saved by the original app."""
-        self.portfolios()
-        mine_ap = self.project.portfolio_layer(actions.AGRICULTURAL_PORTFOLIO)
-        mine_cr = self.project.portfolio_layer(actions.CONSERVATION_PORTFOLIO)
-        np.testing.assert_array_equal(mine_ap == 1, np.array(self.ref["saved_portfolio_ap"], float) == 1)
-        np.testing.assert_array_equal(mine_cr, np.nan_to_num(np.array(self.ref["saved_portfolio_cr"], float)))
+        """Pixel by pixel against MATLAB with the corrections applied."""
         for ap, cr in zip(self.ref["portfolio_ap"], self.ref["portfolio_cr"]):
             a, c = self.portfolios(ap["area"], cr["area"])
             np.testing.assert_array_equal(a.portfolio == 1, np.array(ap["Z"], float) == 1)
@@ -160,14 +172,16 @@ class SampleProject(unittest.TestCase):
             reopened, DATABASE, included=[k in reopened.results for k in INDICATORS],
             include_metrics=True, selected_metrics=(True,) * 4,
             include_biodiversity=True, include_carbon=True).read_text(encoding="utf-8")
-        for text in ("31.29", "49.16", "522.56", "7725.69", "17.64", "4783.50", "9868"):
+        # The basin only has 25 pixels for conservation: 249 ha are limited to 235 ha
+        self.assertEqual(reopened.portfolio["area_conservation_ha"], 235)
+        for text in ("117.50", "522.56", "7725.69", "17.64", "4783.50", "9868"):
             self.assertIn(text, html)
 
     def test_5_portfolio_keeps_georeference(self):
         self.portfolios()
-        base = self.project.raster("LULC")
+        base = raster.read_raster(self.folder / "02-Biophysic" / "LULC.tif")
         written = raster.read_raster(self.project.portfolio_path(actions.CONSERVATION_PORTFOLIO))
-        self.assertEqual(written.cellsize, base.cellsize)
+        self.assertEqual(raster.clipped_cellsize(written), self.project.raster("LULC").cellsize)
         self.assertEqual(written.geotags, base.geotags)
 
 

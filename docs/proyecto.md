@@ -17,6 +17,12 @@ Al abrir una carpeta sin `project.json`, la app lo crea a partir de `Project.mat
 
 ⚠️ La app **sobrescribe** los mismos archivos que MATLAB cuando se piden: portafolios, `CS.csv` (botón *Database* del dosel), `TS_SWY.csv`, `SPI.png`, el reporte HTML y `Report.csv`.
 
+## Tamaño del píxel
+
+Los proyectos recortados con MATLAB declaran un píxel más ancho que el real. La app recupera el real al leerlos (`raster.clipped_cellsize`) sin modificar los archivos. Los portafolios que cree la app conservan la misma georreferencia que las demás capas.
+
+Los portafolios creados con MATLAB usaron el píxel ancho: **volver a crearlos en la app** antes de calcular.
+
 ## `project.json`
 
 ```json

@@ -17,7 +17,7 @@ Se abre el proyecto de una cuenca, se elige una pestaña y una actividad, se lle
 
 Las fórmulas están en [docs/metodos.md](docs/metodos.md). Las cuencas **todavía se crean con la herramienta MATLAB**.
 
-> **Antes de usar resultados reales:** la app calcula igual que MATLAB, salvo una corrección en el SPI; quedan posibles errores sin corregir. Revisar [docs/estado.md](docs/estado.md).
+> **Antes de usar resultados reales:** la app corrige varios errores de MATLAB, así que sus resultados difieren; quedan otros por decidir. Revisar [docs/estado.md](docs/estado.md).
 
 ## Carpetas
 

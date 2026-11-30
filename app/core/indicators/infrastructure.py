@@ -19,7 +19,7 @@ def ggi2_volume_treated(annual_volume_m3, fractions_improved) -> float:
         raise ValueError("At least one fraction is required")
     if (fractions > 1).any() or (fractions < 0).any():
         raise ValueError("The fraction improved must be between 0 and 1")
-    if np.isnan(fractions).sum() > 1:
+    if np.isnan(fractions).any():     # corrected: MATLAB accepts a single NaN
         raise ValueError("The fraction improved must have values different from NaN")
     return float(annual_volume_m3 * fractions.mean())
 
