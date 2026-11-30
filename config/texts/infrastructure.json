@@ -1,0 +1,117 @@
+{
+  "view_title": "Green and Grey Infrastructure",
+  "view_description": "Green and grey infrastructure practices include engineered systems and nature-based solutions that manage stormwater, reduce runoff, improve water quality, and increase local water availability.",
+  "subactivities": {
+    "ggi1_volume_captured": {
+      "label": "GGI1 – Volume Captured",
+      "inputs": [
+        {"key": "annual_precip_mm",    "label": "Annual precipitation",   "unit": "mm",  "default": 800},
+        {"key": "area_ha",             "label": "Catchment area",         "unit": "ha",  "default": 0},
+        {"key": "runoff_coefficient",  "label": "Runoff coefficient",     "unit": "Ad",  "default": 0},
+        {"key": "capture_factor",      "label": "Capture / efficiency factor", "unit": "Ad","default": 1}
+      ],
+      "method": {
+        "title": "Volume Captured Method",
+        "body": "Estimates the volume of stormwater captured by green or grey infrastructure (e.g., green roofs, rain gardens, detention basins).\n\nVWB = precip_mm/1000 × area_ha × 10,000 × runoff_coeff × capture_factor",
+        "links": [
+          {"label": "GGI Reference", "url": ""}
+        ]
+      }
+    },
+    "ggi2_nonpoint_table": {
+      "label": "GGI2 – Nonpoint Source (Fraction Table)",
+      "inputs": [
+        {"key": "post_project_volume_m3",  "label": "Post-project volume", "unit": "m³", "default": 0},
+        {"key": "mean_fraction_improved",  "label": "Mean fraction improved (from table)", "unit": "Ad","default": 0}
+      ],
+      "method": {
+        "title": "Appendix A-13: Nonpoint Source – Fraction Improved",
+        "body": "The volume of water improved is estimated using the post-project runoff/recharge volume weighted by the mean fraction of improvement achieved across all applicable pollution categories.\n\nVWB = Q_post × mean(fraction_improved)",
+        "links": [
+          {"label": "Appendix A-13 Reference", "url": ""}
+        ]
+      }
+    },
+    "ggi3_population": {
+      "label": "GGI3 – Population Served",
+      "inputs": [
+        {"key": "population",     "label": "Population served",       "unit": "people","default": 0},
+        {"key": "consumption_lpd","label": "Per-capita consumption",  "unit": "L/p/d", "default": 0},
+        {"key": "duration_days",  "label": "Duration",                "unit": "days",  "default": 365}
+      ],
+      "method": {
+        "title": "Population-Based Volume Method",
+        "body": "Estimates the volume benefit based on the number of people gaining access to improved water supply and their per-capita daily consumption.\n\nVWB = population × consumption (L/p/d) / 1,000 × duration (days)",
+        "links": [
+          {"label": "GGI Reference", "url": ""}
+        ]
+      }
+    },
+    "ggi4_flow_reduction": {
+      "label": "GGI4 – Flow Rate Reduction",
+      "inputs": [
+        {"key": "q_before_ls",   "label": "Flow before project",  "unit": "L/s", "default": 0},
+        {"key": "q_after_ls",    "label": "Flow after project",   "unit": "L/s", "default": 0},
+        {"key": "duration_days", "label": "Duration",             "unit": "days","default": 365}
+      ],
+      "method": {
+        "title": "Flow Reduction Method",
+        "body": "Estimates the volumetric reduction in peak or average flow delivered to treatment or supply infrastructure by green/grey interventions.\n\nVWB = (Q_before – Q_after) L/s × duration (d) × 86,400 / 1,000",
+        "links": [
+          {"label": "GGI Reference", "url": ""}
+        ]
+      }
+    },
+    "ggi5_et_reduction": {
+      "label": "GGI5 – ET Reduction (Land Cover Change)",
+      "inputs": [
+        {"key": "area_ha",      "label": "Area",                "unit": "ha", "default": 0},
+        {"key": "et_before_m",  "label": "ET before project",  "unit": "m",  "default": 0},
+        {"key": "et_after_m",   "label": "ET after project",   "unit": "m",  "default": 0}
+      ],
+      "method": {
+        "title": "ET Reduction from Infrastructure",
+        "body": "Some infrastructure interventions (e.g., impervious cover removal, shade structures) change the evapotranspiration of the affected area. The benefit is the reduction in ET volume.\n\nVWB = area_ha × 10,000 × (ET_before – ET_after) m",
+        "links": [
+          {"label": "GGI Reference", "url": ""}
+        ]
+      }
+    },
+    "ggi6_nonpoint": {
+      "label": "GGI6 – Nonpoint Source Reduction (A-13)",
+      "inputs": [
+        {"key": "post_project_volume_m3", "label": "Post-project volume",              "unit": "m³", "default": 0},
+        {"key": "iia_pct",               "label": "Incremental improvement by activity","unit": "%", "default": 0},
+        {"key": "tin_pct",               "label": "Total improvement needed",           "unit": "%", "default": 100},
+        {"key": "na_challenges",         "label": "WQ challenges addressed",            "unit": "Ad","default": 1},
+        {"key": "nl_challenges",         "label": "WQ challenges from land use",        "unit": "Ad","default": 1}
+      ],
+      "method": {
+        "title": "Appendix A-13: Nonpoint Source Reduction",
+        "body": "This method applies to infrastructure interventions that improve water quality by reducing nonpoint source pollution loads, such as constructed wetlands or bioretention systems.\n\nVI = Q × (IIA/TIN) × (NA/NL)",
+        "links": [
+          {"label": "Appendix A-13 Reference", "url": ""}
+        ]
+      }
+    },
+    "ggi7_infiltration": {
+      "label": "GGI7 – Infiltration / Recharge Volume",
+      "inputs": [
+        {"key": "annual_precip_mm",  "label": "Annual precipitation",    "unit": "mm", "default": 800},
+        {"key": "area_ha",           "label": "Infiltration area",       "unit": "ha", "default": 0},
+        {"key": "runoff_coefficient","label": "Runoff / capture coeff.", "unit": "Ad", "default": 0},
+        {"key": "evap_losses_mm",    "label": "Evaporation losses",      "unit": "mm", "default": 0},
+        {"key": "other_losses_m3",   "label": "Other losses",            "unit": "m³", "default": 0},
+        {"key": "max_storage_m3",    "label": "Max storage capacity",    "unit": "m³", "default": 0},
+        {"key": "porosity",          "label": "Effective porosity",      "unit": "Ad", "default": 0}
+      ],
+      "method": {
+        "title": "Infiltration / Recharge Volume Method",
+        "body": "Estimates the net recharge volume for infiltration-based infrastructure (e.g., infiltration basins, permeable pavement). The volume is limited by available supply and storage potential.\n\nAS = precip/1000 × area × RC\nSP = max_storage × porosity\nVC = min(AS, SP)\nVWB = VC – evap_losses – other_losses",
+        "links": [
+          {"label": "GGI7 Reference", "url": ""}
+        ]
+      }
+    }
+  }
+}

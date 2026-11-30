@@ -1,0 +1,11 @@
+name: meta
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy>=1.24.0
+  - pillow>=10.0.0
+  - pyinstaller
+  - pip
+  - pip:
+      - customtkinter>=6.0.0,<7

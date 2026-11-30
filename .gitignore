@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+
+# Compilación (PyInstaller)
+build/
+dist/
+
+# Configuración local de cada PC
+.idea/
+.claude/settings.local.json
+
+# Temporales de MATLAB
+*.asv

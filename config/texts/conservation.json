@@ -1,0 +1,23 @@
+{
+  "view_title": "Land Conservation and Restoration",
+  "view_description": "Land conservation and restoration activities protect or restore natural land cover — forests, wetlands, grasslands — that provide hydrologic functions including runoff reduction, increased infiltration, and baseflow support.",
+  "subactivities": {
+    "cr1_curve_number": {
+      "label": "CR1 – Curve Number Method",
+      "inputs": [
+        {"key": "cn_historical",        "label": "CN baseline (current land use)",  "unit": "Ad",   "default": 80},
+        {"key": "cn_future",            "label": "CN with conservation/restoration","unit": "Ad",   "default": 60},
+        {"key": "mean_annual_precip_mm","label": "Mean annual precipitation",       "unit": "mm/yr","default": 1000},
+        {"key": "basin_area_ha",        "label": "Basin / project area",            "unit": "ha",   "default": 500}
+      ],
+      "method": {
+        "title": "Appendix A-1: Curve Number Method (Conservation)",
+        "body": "Protecting or restoring natural land cover (forests, wetlands) lowers the watershed Curve Number, reducing surface runoff and increasing infiltration and baseflow.\n\nThe volumetric benefit is the difference in annual runoff between baseline land use and with-conservation land use, multiplied by the basin area.\n\nΔQ = [Q(CN_baseline) − Q(CN_future)] / 1,000 × Area_m²",
+        "links": [
+          {"label": "Appendix A-1 Reference", "url": ""},
+          {"label": "Land Cover CN Tables (TR-55)", "url": ""}
+        ]
+      }
+    }
+  }
+}

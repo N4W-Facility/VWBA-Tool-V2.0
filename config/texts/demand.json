@@ -1,0 +1,82 @@
+{
+  "view_title": "Demand Management",
+  "view_description": "Demand management activities reduce the total volume of water withdrawn or consumed by municipal, industrial, or agricultural users through efficiency programs, pricing strategies, or behavioral changes.",
+  "subactivities": {
+    "wcn1_withdrawal": {
+      "label": "WCN1 – Withdrawal Volume Reduction",
+      "inputs": [
+        {"key": "flow_rate_ls",   "label": "Flow rate reduced",  "unit": "L/s", "default": 0},
+        {"key": "duration_days",  "label": "Duration",           "unit": "days","default": 365}
+      ],
+      "method": {
+        "title": "Appendix A-2: Withdrawal Method",
+        "body": "Estimates the total volume of water no longer withdrawn from the source due to the activity (e.g., pipeline repair, meter installation).\n\nVWB = flow_rate (L/s) × duration (d) × 86,400 / 1,000",
+        "links": [
+          {"label": "Appendix A-2 Reference", "url": ""}
+        ]
+      }
+    },
+    "wcn2_use_reduction": {
+      "label": "WCN2 – Water Use Reduction",
+      "inputs": [
+        {"key": "q_without_ls",  "label": "Flow without project",  "unit": "L/s", "default": 0},
+        {"key": "q_with_ls",     "label": "Flow with project",     "unit": "L/s", "default": 0},
+        {"key": "duration_days", "label": "Duration",              "unit": "days","default": 365}
+      ],
+      "method": {
+        "title": "Appendix A-2: Water Use Reduction",
+        "body": "Estimates the volumetric reduction in total water use between baseline and with-project scenarios.\n\nVWB = (Q_without – Q_with) L/s × duration (d) × 86,400 / 1,000",
+        "links": [
+          {"label": "Appendix A-2 Reference", "url": ""}
+        ]
+      }
+    },
+    "wcn3_nrw": {
+      "label": "WCN3 – Non-Revenue Water Reduction",
+      "inputs": [
+        {"key": "q_without_ls",  "label": "NRW flow without project", "unit": "L/s", "default": 0},
+        {"key": "q_with_ls",     "label": "NRW flow with project",    "unit": "L/s", "default": 0},
+        {"key": "duration_days", "label": "Duration",                 "unit": "days","default": 365}
+      ],
+      "method": {
+        "title": "Appendix A-2: Non-Revenue Water",
+        "body": "Non-revenue water (NRW) losses include leakage, meter inaccuracies, and unauthorized connections. The reduction in NRW directly reduces the volume withdrawn from the source.\n\nVWB = (NRW_without – NRW_with) L/s × duration × 86,400 / 1,000",
+        "links": [
+          {"label": "Appendix A-2 Reference", "url": ""}
+        ]
+      }
+    },
+    "wcn4_consumed": {
+      "label": "WCN4 – Consumed Volume Reduction",
+      "inputs": [
+        {"key": "q_without_ls",         "label": "Flow without project",    "unit": "L/s", "default": 0},
+        {"key": "q_with_ls",            "label": "Flow with project",       "unit": "L/s", "default": 0},
+        {"key": "duration_days",        "label": "Duration",                "unit": "days","default": 365},
+        {"key": "return_flow_fraction", "label": "Return flow fraction",    "unit": "Ad",  "default": 0}
+      ],
+      "method": {
+        "title": "Appendix A-2: Consumption Method",
+        "body": "Accounts for the fraction of withdrawn water that is consumed (i.e., not returned to the source). The consumptive use reduction = withdrawal reduction × (1 – return flow fraction).\n\nVWB = (Q_without – Q_with) × duration × 86,400 / 1,000 × (1 – RFF)",
+        "links": [
+          {"label": "Appendix A-2 Reference", "url": ""}
+        ]
+      }
+    },
+    "wcn5_et": {
+      "label": "WCN5 – ET-Based Irrigation Reduction",
+      "inputs": [
+        {"key": "et_without_mm",  "label": "ET without project",  "unit": "mm",  "default": 0},
+        {"key": "et_with_mm",     "label": "ET with project",     "unit": "mm",  "default": 0},
+        {"key": "area_ha",        "label": "Irrigated area",      "unit": "ha",  "default": 0},
+        {"key": "scale_factor",   "label": "Scale factor (0 = ignore)", "unit": "Ad","default": 0}
+      ],
+      "method": {
+        "title": "Appendix A-2: ET-Based Method",
+        "body": "Irrigation efficiency improvements reduce the total evapotranspiration (ET) applied to the field. The volumetric benefit is the difference in ET multiplied by the irrigated area.\n\nVWB = (ET_without – ET_with) mm / 1,000 × area_ha × 10,000 [× scale_factor if ≠ 0]",
+        "links": [
+          {"label": "Appendix A-2 Reference", "url": ""}
+        ]
+      }
+    }
+  }
+}

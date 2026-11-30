@@ -1,0 +1,2 @@
+# Guardar los archivos tal cual: evita cambios falsos al usar git desde Windows y WSL.
+* -text
