@@ -27,6 +27,7 @@ Escrita en español, clara y entendible. Al cambiar algo, actualizar en el mismo
 - `docs/datos.md`: base de datos, formatos y cómo la usa MATLAB.
 - `docs/codigo.md`: módulos, equivalencia con MATLAB y alcance de las pruebas.
 - `docs/proyecto.md`: carpeta de proyecto y `project.json`.
+- `docs/cuencas.md`: delimitación, recorte, verificación contra MATLAB y rendimiento.
 - `docs/interfaz.md`: diseño de la interfaz web nueva, asistente y maqueta (`docs/maqueta/`).
 
 ## Entorno
@@ -78,6 +79,7 @@ Flujo: página (`app/web/static/`) → `app/web/api.py` → `app/core/actions.py
 - Las capas del proyecto se leen con Pillow; `Project.raster()` recupera el píxel real de los recortes de MATLAB.
 - `app/ui/` es la interfaz clásica (`VWBA_UI=classic`); `config/theme.json` es solo de ella. La web usa `static/estilos.css`.
 - El asistente describe los métodos con `assistant/knowledge.py`: actualizarlo si cambia un cálculo.
+- `core/basin/` crea proyectos desde la base (GDAL, pygeoprocessing). Trabaja por bloques: no cargar capas regionales completas. Mantener vivo el *dataset* de GDAL mientras se usan sus bandas. `tests/test_basin.py` compara con `Project_Dummy`.
 
 ### Contratos entre archivos
 

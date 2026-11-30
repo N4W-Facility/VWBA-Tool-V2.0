@@ -77,6 +77,21 @@ La versión con customtkinter se conserva como respaldo (`VWBA_UI=classic`). Usa
 
 Las correcciones respecto a MATLAB están en [estado.md](estado.md#errores-de-matlab-corregidos-en-python).
 
+## Creación de cuencas (`app/core/basin/`)
+
+| Archivo | Qué hace | MATLAB |
+|---|---|---|
+| `database.py` | Capas de la base y región de un punto | `AllocateRegion` |
+| `delineate.py` | Ajuste al río y delimitación con pygeoprocessing | `snap2stream`, `drainagebasins` |
+| `grid.py` | Mallas y lectura por bloques | `resample`, `crop` |
+| `utm.py` | Malla UTM de 300 m para áreas y personas | `reproject2utm` |
+| `build.py` | Capas, cifras y archivos del proyecto | `ClipInfo.m` |
+| `series.py` | Series desde `P.mat` y `ETP.mat` | `Processing_TS_*.m` |
+| `figure.py` | `Basin.png` | `PlotBasin` |
+| `picker.py` | Países, relieve y ríos del mapa para elegir el punto | — |
+
+Detalle, diferencias y rendimiento en [cuencas.md](cuencas.md). GDAL en Python: mantener una referencia al *dataset* mientras se usa una banda o capa.
+
 ## Convenciones
 
 - Una capa es una matriz 2D con `NaN` fuera de la cuenca, en `float32` (MATLAB trabaja en precisión simple).
@@ -124,7 +139,5 @@ La referencia del proyecto real la genera `tests/matlab/generate_project_referen
 
 ## Lo que no está programado
 
-- Lectura y recorte de la base de datos: remuestreo, recorte, pendiente, reproyección a UTM y rasterización de polígonos (`ClipInfo.m`).
-- Delimitación y creación de cuencas (`App_3_CreateBasins`).
 - `Method_A5.m`: en MATLAB usa variables que no define y nadie la llama.
 - `Smax.m`, `CalBulkDensity.m`, `HydraulicConductibity.m`, `PWA_Avg.m`, `Object_BF.m`: la herramienta MATLAB no las llama.

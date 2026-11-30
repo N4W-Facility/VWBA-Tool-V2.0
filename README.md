@@ -18,7 +18,7 @@ Se abre el proyecto de una cuenca, se entra a un bloque temático, se elige una 
 | Report | Indicadores y secciones a incluir; exportar HTML o PDF |
 | Assistant | Chat con Ollama: explica, resume y, con aprobación, calcula |
 
-Las fórmulas están en [docs/metodos.md](docs/metodos.md). Las cuencas **todavía se crean con la herramienta MATLAB**.
+Las fórmulas están en [docs/metodos.md](docs/metodos.md). La app también **delimita cuencas y crea proyectos** desde la base de datos ([docs/cuencas.md](docs/cuencas.md)).
 
 > **Antes de usar resultados reales:** la app corrige varios errores de MATLAB, así que sus resultados difieren; quedan otros por decidir. Revisar [docs/estado.md](docs/estado.md).
 
@@ -73,7 +73,7 @@ PY=/mnt/c/Users/jonathan.nogales/micromamba/envs/meta/python.exe
 
 En la aplicación:
 
-1. **Open project folder…**: elegir la carpeta de un proyecto creado con la herramienta MATLAB ([detalle](docs/proyecto.md)).
+1. **New basin project**: datos del proyecto y carpeta vacía; en el mapa, acercarse hasta ver los ríos, hacer clic donde termina la cuenca, **Delineate basin**, revisar el área y confirmar. O **Open project folder…** para abrir uno existente, también de MATLAB ([detalle](docs/proyecto.md)).
 2. En *Agricultural practices* y *Land conservation*, elegir el área con el control o escribirla. El mapa muestra los píxeles sin guardar nada.
 3. En cada pestaña, revisar los datos (los de la base llegan llenos; se pueden editar o recuperar con *⟳ Database*) y pulsar **Calculate**. Se guarda el portafolio y el resultado.
 4. En **Report**, elegir qué incluir y pulsar **Export HTML** o **Export PDF**.
@@ -156,6 +156,6 @@ git log --oneline               # ver el historial
 | La app abre con la interfaz antigua | La ventana web no pudo iniciar: revisar `%LOCALAPPDATA%\\MetaVWBA\\app.log` y que `pywebview` esté instalado. |
 | *Assistant unavailable* | Abrir Ollama y comprobar que el modelo elegido en *Settings* está instalado. |
 | `ModuleNotFoundError: customtkinter` | Se está usando el Python de WSL. Usar `"$PY"`. |
-| `No module named scipy`, `matplotlib` o `webview` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base pywebview`. |
+| `No module named scipy`, `webview`, `osgeo`, `pygeoprocessing` o `h5py` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base pywebview pygeoprocessing h5py`. |
 | *Database not found* en rojo | En **Settings**, elegir la carpeta que contiene `CN.csv` y `FactorCO2Eq.csv`. |
 | `"$PY": command not found` o ruta vacía | Volver a definir `PY=...` en esa terminal. |

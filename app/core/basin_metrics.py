@@ -51,15 +51,25 @@ def points_in_polygon(x, y, polygon_x, polygon_y) -> np.ndarray:
     py = np.asarray(polygon_y, dtype=float)
     inside = np.zeros(x.shape, dtype=bool)
     breaks = np.flatnonzero(np.isnan(px))
+    # Points sorted by latitude: each edge only tests those at its own latitudes
+    flat_x, flat_y = x.ravel(), y.ravel()
+    order = np.argsort(flat_y, kind="stable")
+    sx, sy = flat_x[order], flat_y[order]
+    odd = np.zeros(sx.size, dtype=bool)
     for start, end in zip(np.r_[0, breaks + 1], np.r_[breaks, px.size]):
         rx, ry = px[start:end], py[start:end]
         if rx.size < 3:
             continue
-        for x1, y1, x2, y2 in zip(rx, ry, np.roll(rx, -1), np.roll(ry, -1)):
-            if y1 == y2:
-                continue
-            crosses = (y1 > y) != (y2 > y)
-            inside ^= crosses & (x < x1 + (y - y1) * (x2 - x1) / (y2 - y1))
+        x_next, y_next = np.roll(rx, -1), np.roll(ry, -1)
+        first = np.searchsorted(sy, np.minimum(ry, y_next), side="left")
+        last = np.searchsorted(sy, np.maximum(ry, y_next), side="left")
+        for i in np.flatnonzero(last > first):          # horizontal edges give nothing
+            low, high = first[i], last[i]
+            edge = rx[i] + (sy[low:high] - ry[i]) * (x_next[i] - rx[i]) / (y_next[i] - ry[i])
+            odd[low:high] ^= sx[low:high] < edge
+    result = np.empty(sx.size, dtype=bool)
+    result[order] = odd
+    inside ^= result.reshape(x.shape)
     return inside
 
 
@@ -76,16 +86,24 @@ def filter_rivers_by_coverage(lines, polygon_x, polygon_y,
     px = np.asarray(polygon_x, dtype=float)
     py = np.asarray(polygon_y, dtype=float)
     box = (np.nanmin(px), np.nanmin(py), np.nanmax(px), np.nanmax(py))
-    selected, best, best_percent = [], None, -1.0
+    near = []
     for i, (lx, ly) in enumerate(lines):
         lx = np.asarray(lx, dtype=float)
         ly = np.asarray(ly, dtype=float)
         keep = ~np.isnan(lx)
         lx, ly = lx[keep], ly[keep]
-        if lx.size == 0 or (lx.max() < box[0] or lx.min() > box[2]
+        if lx.size and not (lx.max() < box[0] or lx.min() > box[2]
                             or ly.max() < box[1] or ly.min() > box[3]):
-            continue
-        percent = points_in_polygon(lx, ly, px, py).mean() * 100
+            near.append((i, lx, ly))
+    if not near:
+        return []
+    # All the vertices are tested at once: fast even with thousands of reaches
+    inside = points_in_polygon(np.concatenate([item[1] for item in near]),
+                               np.concatenate([item[2] for item in near]), px, py)
+    selected, best, best_percent = [], None, -1.0
+    ends = np.cumsum([item[1].size for item in near])
+    for (i, _, _), part in zip(near, np.split(inside, ends[:-1])):
+        percent = part.mean() * 100
         if percent >= threshold_percent:
             selected.append(i)
         if percent > best_percent:

@@ -45,15 +45,23 @@ def soil_carbon_layer(lulc, lulc_utm, soil_group, table, utm_pixel_area_m2) -> n
         utm_pixel_area_m2 -- Area of one UTM pixel (m2).
     """
     lulc = np.asarray(lulc)
+    values = soil_carbon_values(class_counts(lulc), class_counts(lulc_utm), table, utm_pixel_area_m2)
     soc = np.array(soil_group, dtype=np.float32)
-    for i in LULC_CLASSES:
-        pixels = lulc == i
-        count = pixels.sum()
-        if count == 0:
-            continue
-        area = (np.asarray(lulc_utm) == i).sum() * utm_pixel_area_m2
-        soc[pixels] = table[i, SOC_COLUMN] * ((area / count) / 10000)
+    for i, value in values.items():
+        soc[lulc == i] = value
     return soc
+
+
+def class_counts(lulc) -> np.ndarray:
+    """Pixels of each land cover class (the counts of several blocks can be added)."""
+    lulc = np.asarray(lulc)
+    return np.array([(lulc == i).sum() for i in LULC_CLASSES], dtype=np.int64)
+
+
+def soil_carbon_values(counts, utm_counts, table, utm_pixel_area_m2) -> dict:
+    """{class: ton per pixel} of the classes present, from the pixel counts."""
+    return {i: table[i, SOC_COLUMN] * (((utm_counts[i] * utm_pixel_area_m2) / counts[i]) / 10000)
+            for i in LULC_CLASSES if counts[i]}
 
 
 def canopy_storage_layer(lulc, soil_group, table) -> np.ndarray:

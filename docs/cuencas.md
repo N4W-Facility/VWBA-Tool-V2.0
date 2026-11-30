@@ -1,0 +1,81 @@
+# Creación de cuencas
+
+Módulo `app/core/basin/`. Reemplaza a `App_3_CreateBasins` y `ClipInfo.m` de MATLAB.
+
+## Proceso
+
+| Paso | Qué hace |
+|---|---|
+| 1. Región | Busca en `Basin/Basin_WGS84.shp` el polígono que contiene el punto (campo `Label`) y comprueba que estén todas sus capas |
+| 2. Ajuste al río | Lleva el punto a la celda de río más cercana, como `snap2stream` |
+| 3. Delimitación | `pygeoprocessing` toma las celdas que drenan a esa celda, con las direcciones de flujo originales de HydroSHEDS |
+| 4. Recorte | Pone cada capa en la malla de la cobertura (vecino más cercano), la recorta a la cuenca y la escribe por bloques |
+| 5. Cifras | Área, bosque, ríos, humedales, biodiversidad y personas |
+| 6. Series | `P.csv` y `ETP.csv` desde `P.mat` y `ETP.mat` (solo las celdas de la cuenca), y `CS.csv` |
+| 7. Archivos | `01-Basins/`, `02-Biophysic/`, `04-Report/Basin.png` y `project.json` |
+
+El proyecto se arma en una subcarpeta temporal: si algo falla o se cancela, la carpeta elegida queda como estaba. Solo se aceptan carpetas nuevas o vacías.
+
+## Verificación contra MATLAB
+
+Se recortó la base con **la misma cuenca** de `Project_Dummy` y se comparó con lo que generó MATLAB (`tests/test_basin.py`):
+
+| Elemento | Resultado |
+|---|---|
+| 19 de las 21 capas | Iguales píxel por píxel |
+| `Countries` | Igual salvo 9 píxeles del borde de la malla, que MATLAB deja vacíos |
+| `Slope` | Distinta a propósito (ver abajo) |
+| Área, bosque, ríos, humedales, biodiversidad y personas | Iguales |
+| Tramos de río | Los mismos tres |
+| Series `P`, `ETP` y `CS` | Iguales (CS: diferencia de 0.000001) |
+
+La malla UTM de 300 m reproduce la de TopoToolbox `reproject2utm` píxel por píxel.
+
+La delimitación se comprobó con un recorrido aguas arriba independiente: mismas celdas.
+
+## Diferencias con MATLAB
+
+| Tema | MATLAB | App |
+|---|---|---|
+| Direcciones de flujo | Calculadas por TopoToolbox a partir del DEM | Originales de HydroSHEDS (decisión del usuario) |
+| Ríos para ajustar el punto | `Stream.mat` | Acumulación ≥ 20 celdas (ver abajo) |
+| `Slope.tif` | Mezcla grados y metros (promedio cercano a 88°) | Calculada en metros. Ningún cálculo la usa |
+| Malla de las capas | Cada una se recortaba por separado | Todas comparten la malla de la cuenca |
+| Tamaño del píxel | Declarado más ancho que el real | Real |
+| Mapa `Basin.png` | Mapa base en línea | Relieve del DEM, sin internet |
+
+### La cuenca puede cambiar respecto a MATLAB
+
+Las redes de drenaje son distintas. En el punto de `Project_Dummy` (105.782259, 28.745236):
+
+| | Área | Referencia |
+|---|---|---|
+| MATLAB | 77 km² | — |
+| App (HydroSHEDS) | 17 km² | El tramo de HydroRIVERS en ese punto drena 17.1 km² |
+
+En HydroSHEDS la parte sur de la cuenca antigua drena hacia el oeste. Marcando el punto en (105.7708, 28.6875) la app delimita 59 km² (HydroRIVERS: 60.3 km²).
+
+Siempre revisar el área y la forma antes de confirmar.
+
+### Ríos para ajustar el punto
+
+`Stream/Stream_<región>.tif` está en **World Mercator**, en otra malla que las direcciones de flujo; usarlo tal cual dejaría el punto una celda fuera del río. Se usa `FlowAcc ≥ 20` celdas, que coincide con ese raster en más del 90 %. Si se reemplaza `Stream` por uno en la misma malla que `FlowDir`, la app lo usa automáticamente. El umbral está en `delineate.py` (`STREAM_THRESHOLD`).
+
+## Rendimiento (región AS_2, este PC)
+
+| Cuenca | Delimitar | Crear el proyecto | Memoria máxima |
+|---|---|---|---|
+| 17 km² | 3 s (la primera vez de cada región) | 3 s | 0.2 GB |
+| 18 760 km² | 3 s | 5 s | 0.3 GB |
+| 2.2 millones de km² | 4 s | 2.5 min | 0.9 GB |
+
+- La primera delimitación de una región convierte sus direcciones de flujo y las guarda en `%LOCALAPPDATA%\MetaVWBA\cache`.
+- En la cuenca más grande, **calcular portafolios** usa unos 3 GB, porque los cálculos leen las capas completas.
+- El mapa dibuja imágenes reducidas y solo los ríos principales cuando la cuenca es grande.
+
+## Datos de la base
+
+- `SI_6` no tiene capa `MSA`: en esa región no se puede crear la cuenca.
+- El polígono de regiones tiene un registro sin nombre, que se ignora.
+- Los humedales (`Lakes`) siguen en duda: ver [estado.md](estado.md#posibles-errores-en-matlab-pendientes-de-decisión).
+- Las regiones que cruzan el meridiano 180 (`NA_9`, `SI_5`, `AU_6`) no se han probado.

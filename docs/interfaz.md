@@ -58,7 +58,7 @@ Archivos: `index.html`, `estilos.css`, `app.js` (pantallas), `componentes.js` (m
 | 1. Maqueta aprobada | Hecho |
 | 2. Prototipo (ventana, mapa, AP1 y asistente) | Hecho dentro de la app. Falta probar en el PC de un colega |
 | 3. Pantallas con los cálculos reales | Hecho ([código](codigo.md)) |
-| 4. Creación de cuencas | Pendiente: FlowDir en raster y `pygeoprocessing` |
+| 4. Creación de cuencas | Hecho ([cuencas.md](cuencas.md)) |
 
 ## Prueba del asistente (2026-11-30, `qwen3:8b`, copia de `Project_Dummy`)
 

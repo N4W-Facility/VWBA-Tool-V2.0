@@ -27,6 +27,12 @@ LAYERS = {
 }
 PORTFOLIO_COLORS = {"agricultural": "#c2255c", "conservation": "#0891b2"}
 MAX_HOVER_CELLS = 250_000      # larger grids do not send their values to the map
+MAX_IMAGE_SIDE = 2048          # larger layers are drawn with one pixel of every few
+
+
+def _thinned(data: np.ndarray) -> np.ndarray:
+    step = max(1, math.ceil(max(data.shape) / MAX_IMAGE_SIDE))
+    return data[::step, ::step]
 
 
 def _rgb(color: str):
@@ -51,14 +57,15 @@ def bounds(raster: Raster) -> list[float]:
 
 def data_url(rgba: np.ndarray) -> str:
     stream = io.BytesIO()
-    Image.fromarray(rgba, "RGBA").save(stream, "PNG", optimize=True)
+    Image.fromarray(rgba, "RGBA").save(stream, "PNG", optimize=rgba.size < 1_000_000)
     return "data:image/png;base64," + base64.b64encode(stream.getvalue()).decode("ascii")
 
 
 def layer_image(name: str, data) -> dict:
     """Image, legend and (for small grids) values of a layer."""
     label, ramp = LAYERS[name]
-    data = np.asarray(data, dtype=float)
+    full = np.asarray(data)
+    data = np.asarray(_thinned(full), dtype=float)
     valid = np.isfinite(data)
     rgba = np.zeros((*data.shape, 4), np.uint8)
     if ramp is None:
@@ -76,7 +83,7 @@ def layer_image(name: str, data) -> dict:
         rgba[..., 3] = np.where(valid, 255, 0)
         result = {"ramp": list(ramp), "min": low, "max": high}
     values = None
-    if data.size <= MAX_HOVER_CELLS:
+    if full.size <= MAX_HOVER_CELLS:
         values = [round(v, 2) if math.isfinite(v) else None for v in data.ravel().tolist()]
     return {"name": name, "label": label, "image": data_url(rgba), "legend": result,
             "values": values}
@@ -84,14 +91,21 @@ def layer_image(name: str, data) -> dict:
 
 def portfolio_image(kind: str, chosen) -> str:
     """Pixels of a portfolio (values > 0) in the colour of its kind."""
-    chosen = np.asarray(chosen, dtype=float)
+    chosen = np.asarray(_thinned(np.asarray(chosen)), dtype=float)
     rgba = np.zeros((*chosen.shape, 4), np.uint8)
     rgba[np.nan_to_num(chosen) > 0] = [*_rgb(PORTFOLIO_COLORS[kind]), 255]
     return data_url(rgba)
 
 
+MAX_RIVER_VERTICES = 40_000      # more than this cannot be told apart on screen
+MAX_BASIN_VERTICES = 8_000
+
+
 def project_vectors(folder) -> dict:
-    """Basin polygon, rivers and outlet of 01-Basins (missing files give empty lists)."""
+    """Basin polygon, rivers and outlet of 01-Basins (missing files give empty lists).
+
+    Only to draw: large basins lose their smallest rivers and boundary detail.
+    """
     basins = folder / "01-Basins"
 
     def parts(name):
@@ -99,44 +113,89 @@ def project_vectors(folder) -> dict:
         return [p for shape in read_shapes(path) for p in shape] if path.is_file() else []
 
     outlet = parts("Point")
-    return {"basin": parts("Basin"), "rivers": parts("Rivers"),
-            "outlet": outlet[0][0] if outlet else None}
+    basin, rivers = parts("Basin"), parts("Rivers")
+    step = math.ceil(sum(map(len, basin)) / MAX_BASIN_VERTICES) if basin else 1
+    if step > 1:
+        basin = [ring[::step] + [ring[-1]] for ring in basin if len(ring) > step]
+    if sum(map(len, rivers)) > MAX_RIVER_VERTICES:
+        rivers = _main_rivers(basins / "Rivers.shp", rivers)
+    return {"basin": basin, "rivers": rivers, "outlet": outlet[0][0] if outlet else None}
 
 
-def relief(dem_path, center, half: float = 0.3, scale: int = 8) -> dict | None:
-    """Shaded relief around a point, from a regional DEM of the database."""
-    if not dem_path.is_file():
-        return None
-    limit = Image.MAX_IMAGE_PIXELS
-    Image.MAX_IMAGE_PIXELS = None          # regional layers of the app's own database
+def _main_rivers(path, rivers) -> list:
+    """The reaches that drain the largest areas, up to MAX_RIVER_VERTICES."""
+    size = [len(r) for r in rivers]
+    order = range(len(rivers))
     try:
-        with Image.open(dem_path) as image:
-            res = float(image.tag_v2[_PIXEL_SCALE][0])
-            tie = image.tag_v2[_TIEPOINT]
-            left, top = tie[3] - tie[0] * res, tie[4] + tie[1] * res
-            col = int((center[0] - half - left) / res)
-            row = int((top - (center[1] + half)) / res)
-            size = max(2, round(2 * half / res))
-            dem = np.array(image.crop((col, row, col + size, row + size)), dtype=np.float32)
-    finally:
-        Image.MAX_IMAGE_PIXELS = limit
-    dem[dem < -1000] = np.nan
-    if not np.isfinite(dem).any():
-        return None
-    dem = np.nan_to_num(dem, nan=float(np.nanmin(dem)))
-    big = np.array(Image.fromarray(dem).resize((size * scale,) * 2, Image.BICUBIC))
-    gy, gx = np.gradient(big, res / scale * 110567)
+        from osgeo import ogr
+
+        source = ogr.Open(str(path))
+        upland = [feature.GetField("UPLAND_SKM") for feature in source.GetLayer()]
+        if len(upland) == len(rivers):
+            order = sorted(order, key=lambda i: -upland[i])
+    except (ImportError, KeyError, RuntimeError):
+        order = sorted(order, key=lambda i: -size[i])
+    kept, total = [], 0
+    for i in order:
+        total += size[i]
+        if total > MAX_RIVER_VERTICES:
+            break
+        kept.append(rivers[i])
+    return kept
+
+
+def shade(dem, cell_m: float) -> np.ndarray:
+    """RGB shaded relief of an elevation array (m); pixel size in metres."""
+    dem = np.asarray(dem, dtype=np.float32)
+    dem = np.where(dem < -1000, np.nan, dem)
+    dem = np.nan_to_num(dem, nan=float(np.nanmin(dem)) if np.isfinite(dem).any() else 0.0)
+    if min(dem.shape) > 1:
+        gy, gx = np.gradient(dem, cell_m)
+    else:
+        gy = gx = np.zeros(dem.shape)
     slope = np.arctan(np.hypot(gx, gy) * 2.2)
     aspect = np.arctan2(gy, -gx)
     azimuth, altitude = math.radians(135), math.radians(45)
-    shade = np.clip(math.sin(altitude) * np.cos(slope)
+    light = np.clip(math.sin(altitude) * np.cos(slope)
                     + math.cos(altitude) * np.sin(slope) * np.cos(azimuth - aspect), 0, 1)
-    t = (big - big.min()) / (np.ptp(big) or 1)
+    t = (dem - dem.min()) / (np.ptp(dem) or 1)
     stops = [0, .35, .65, 1]
     tint = np.array([[196, 214, 190], [226, 224, 196], [205, 186, 160], [236, 232, 226]])
     rgb = np.stack([np.interp(t, stops, tint[:, i]) for i in range(3)], axis=-1)
-    rgba = np.full((*big.shape, 4), 255, np.uint8)
-    rgba[..., :3] = np.clip(rgb * (0.55 + 0.62 * shade[..., None]), 0, 255).astype(np.uint8)
-    west, north = left + col * res, top - row * res
+    return np.clip(rgb * (0.55 + 0.62 * light[..., None]), 0, 255).astype(np.uint8)
+
+
+def relief(dem_path, bounds, pixels: int = 1200) -> dict | None:
+    """Shaded relief of a box [west, south, east, north] from a regional DEM.
+
+    Only the window is read, with at most `pixels` per side, so any size is fast.
+    """
+    if not dem_path.is_file():
+        return None
+    from osgeo import gdal
+
+    gdal.UseExceptions()
+    dataset = gdal.Open(str(dem_path))
+    x0, dx, _, y0, _, dy = dataset.GetGeoTransform()
+    col0 = max(0, int((bounds[0] - x0) / dx))
+    row0 = max(0, int((bounds[3] - y0) / dy))
+    cols = min(dataset.RasterXSize, math.ceil((bounds[2] - x0) / dx)) - col0
+    rows = min(dataset.RasterYSize, math.ceil((bounds[1] - y0) / dy)) - row0
+    if cols < 2 or rows < 2:
+        return None
+    # Large windows are reduced (GDAL uses the overviews); small ones are smoothed up
+    factor = max(cols, rows) / pixels
+    factor = factor if factor > 1 else max(factor, 1 / 8)
+    width, height = max(2, round(cols / factor)), max(2, round(rows / factor))
+    dem = dataset.GetRasterBand(1).ReadAsArray(
+        col0, row0, cols, rows, buf_xsize=width, buf_ysize=height,
+        buf_type=gdal.GDT_Float32,
+        resample_alg=gdal.GRIORA_Cubic if factor < 1 else gdal.GRIORA_Average)
+    dem[dem < -1000] = np.nan
+    if not np.isfinite(dem).any():
+        return None
+    rgba = np.full((height, width, 4), 255, np.uint8)
+    rgba[..., :3] = shade(dem, dx * cols / width * 110567)
+    west, north = x0 + col0 * dx, y0 + row0 * dy
     return {"image": data_url(rgba),
-            "bounds": [west, north - size * res, west + size * res, north]}
+            "bounds": [west, north + rows * dy, west + cols * dx, north]}

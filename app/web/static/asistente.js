@@ -22,6 +22,7 @@ const assistant = (() => {
 
   const SUGGEST = {
     home: ["What can you help me with?"],
+    new: ["Where should I place the outlet?"],
     basin: ["Summarize this basin", "What is still missing?"],
     summary: ["Which indicators are calculated?", "¿Qué significa cada resultado calculado?"],
     report: ["Write an executive summary draft", "What is still missing?"],
@@ -37,7 +38,7 @@ const assistant = (() => {
     screen = name;
     const open = S.project?.folder ?? null;
     if (open !== folder) { folder = open; log.replaceChildren(); }
-    const title = C.blocks[name]?.title ?? { home: "Home", basin: "Basin", summary: "Summary", report: "Report" }[name];
+    const title = C.blocks[name]?.title ?? { home: "Home", new: "New basin", basin: "Basin", summary: "Summary", report: "Report" }[name];
     where.textContent = `Looking at: ${title}${S.project ? ` · ${S.project.name}` : ""}`;
     chips.replaceChildren(...(SUGGEST[name] ?? []).map(q => el("button", { type: "button", onclick: () => { if (!working) ask(q); } }, q)));
   }

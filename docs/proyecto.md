@@ -1,6 +1,6 @@
 # Proyectos
 
-Un proyecto es una carpeta con las capas de una cuenca ya recortadas. La app **todavía no crea cuencas**: se usan proyectos creados con la herramienta MATLAB.
+Un proyecto es una carpeta con las capas de una cuenca ya recortadas. La app los crea (**New basin project**, [cuencas.md](cuencas.md)) y también abre los de la herramienta MATLAB.
 
 ## Contenido
 
@@ -40,6 +40,7 @@ Los portafolios creados con MATLAB usaron el píxel ancho: **volver a crearlos e
   },
   "portfolio": {"area_agricultural_ha": 579, "area_conservation_ha": 249, "conservation_percent": 50},
   "inputs": {"ap1": {"cn_without": "83.62", "precipitation": "02-Biophysic/P.csv"}},
+  "delineation": {"point": [105.78, 28.74], "outlet": [105.779, 28.746], "stream_threshold_cells": 20},
   "edited": {"ap1": []},
   "result_areas": {"ap1": 579},
   "results": {"ap1": 126363.33},

@@ -80,6 +80,19 @@ def mean_annual_total(dates, values) -> float:
     return float(np.mean(totals))
 
 
+def cells_around(coords, low, high, step: float = 0.05) -> np.ndarray:
+    """Indices of the coordinates between low and high, widened until there is one."""
+    coords = np.asarray(coords).ravel()
+    margin = 0.0
+    while True:
+        idx = np.flatnonzero((coords > low - margin) & (coords < high + margin))
+        if idx.size:
+            return idx
+        margin += step
+        if margin > 360:
+            raise ValueError("The basin does not overlap the data grid")
+
+
 def basin_mean_series(lon, lat, data, bbox, step: float = 0.05) -> np.ndarray:
     """Mean series of the grid cells inside the basin bounding box.
 
@@ -90,19 +103,8 @@ def basin_mean_series(lon, lat, data, bbox, step: float = 0.05) -> np.ndarray:
         bbox     -- (min_lon, min_lat, max_lon, max_lat) of the basin.
         step     -- Margin added until at least one cell falls inside.
     """
-    def select(coords, low, high):
-        coords = np.asarray(coords).ravel()
-        margin = 0.0
-        while True:
-            idx = np.flatnonzero((coords > low - margin) & (coords < high + margin))
-            if idx.size:
-                return idx
-            margin += step
-            if margin > 360:
-                raise ValueError("The basin does not overlap the data grid")
-
-    ix = select(lon, bbox[0], bbox[2])
-    iy = select(lat, bbox[1], bbox[3])
+    ix = cells_around(lon, bbox[0], bbox[2], step)
+    iy = cells_around(lat, bbox[1], bbox[3], step)
     cube = np.asarray(data)[np.ix_(iy, ix)]
     valid = ~np.isnan(cube)
     with np.errstate(invalid="ignore", divide="ignore"):

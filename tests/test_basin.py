@@ -1,0 +1,195 @@
+"""Basin delineation and creation of projects from the database.
+
+The reference is ../Project_Dummy, created with the MATLAB tool: clipping the
+database to its basin must give the same layers and figures. The tests are
+skipped without the sample project or the database.
+"""
+import shutil
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from app.core import basin_metrics
+from app.core.paths import BASE
+from app.core.project import Project
+from app.core.raster import read_raster
+from app.core.settings import Settings
+from app.web.api import Api
+
+SAMPLE = BASE.parent / "Project_Dummy"
+DATABASE = BASE.parent / "datos" / "DATABASE"
+OUTLET = (105.782259, 28.745236)          # the outlet point of the sample project
+AVAILABLE = (SAMPLE / "Project.mat").is_file() and (DATABASE / "FlowDir").is_dir() \
+    and (DATABASE / "FlowDir" / "FlowDir_AS_2.tif").is_file()
+
+
+class PointsInPolygon(unittest.TestCase):
+    def test_square_with_hole_and_horizontal_edges(self):
+        outer = ([0, 4, 4, 0], [0, 0, 4, 4])
+        hole = ([1, 3, 3, 1], [1, 1, 3, 3])
+        px = np.array([*outer[0], np.nan, *hole[0]], float)
+        py = np.array([*outer[1], np.nan, *hole[1]], float)
+        x = np.array([[0.5, 2.0, 3.5], [5.0, 2.0, -1.0]])
+        y = np.array([[0.5, 2.0, 3.5], [2.0, 0.5, 2.0]])
+        np.testing.assert_array_equal(
+            basin_metrics.points_in_polygon(x, y, px, py),
+            [[True, False, True], [False, True, False]])
+
+
+@unittest.skipUnless(AVAILABLE, "sample project or flow directions not available")
+class Basin(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from app.core import basin
+
+        cls.basin = basin
+        cls.db = basin.BasinDatabase(DATABASE)
+        cls._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.work = Path(cls._tmp.name)
+        cls.cache = cls.work / "cache"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_1_region(self):
+        self.assertEqual(self.db.region_at(*OUTLET), "AS_2")
+        self.assertEqual(self.db.missing("AS_2"), [])
+        with self.assertRaises(self.basin.BasinError):
+            self.db.region_at(-140.0, 0.0)                       # open ocean
+
+    def test_2_same_layers_as_matlab(self):
+        """The basin of the sample project, clipped again from the database."""
+        from osgeo import ogr
+
+        reference = self.work / "reference"
+        shutil.copytree(SAMPLE, reference, ignore=shutil.ignore_patterns("project.json"))
+        old = Project.open(reference)
+        source = ogr.Open(str(reference / "01-Basins" / "Basin.shp"))
+        layer = source.GetLayer()
+        feature = layer.GetNextFeature()
+        geometry = feature.GetGeometryRef().Clone()
+        steps = []
+        new = self.basin.create_basin(
+            self.db, "AS_2", geometry, OUTLET, self.work / "copy", {"name": "Copy"},
+            lambda i, n, label: steps.append(i))
+        self.assertEqual(steps, list(range(len(self.basin.STEPS))))
+        for path in sorted((reference / "02-Biophysic").glob("*.tif")):
+            with self.subTest(path.stem):
+                expected = read_raster(path).data
+                result = read_raster(new.folder / "02-Biophysic" / path.name).data
+                self.assertEqual(result.shape, expected.shape)
+                if path.stem == "Slope":
+                    continue        # corrected: MATLAB mixes degrees and metres
+                if path.stem == "Countries":
+                    # MATLAB leaves some pixels of the border of the grid empty
+                    expected = np.where(np.isnan(expected), result, expected)
+                np.testing.assert_allclose(result, expected, rtol=1e-6, equal_nan=True)
+        for key in ("area_m2", "forest_area_m2", "river_length_km", "lakes_area_m2",
+                    "biodiversity_areas_m2", "people"):
+            np.testing.assert_allclose(new.basin[key], old.basin[key], rtol=1e-6, err_msg=key)
+        for name in ("P", "ETP", "CS"):
+            expected = np.loadtxt(old.series_path(name), delimiter=",", skiprows=1)
+            result = np.loadtxt(new.series_path(name), delimiter=",", skiprows=1)
+            np.testing.assert_allclose(result, expected, atol=2e-6, err_msg=name)
+        self.assertTrue((new.folder / "04-Report" / "Basin.png").is_file())
+        self.assertLess(read_raster(new.folder / "02-Biophysic" / "Slope.tif").data[
+            ~np.isnan(read_raster(reference / "02-Biophysic" / "Slope.tif").data)].max(), 70)
+        self.assertFalse((new.folder / "_creating").exists())
+
+    def test_3_delineation(self):
+        """pygeoprocessing gives the cells that drain to the outlet, and no others."""
+        from osgeo import gdal, ogr
+
+        result = self.basin.delineate(self.db, *OUTLET, self.cache)
+        self.assertEqual((result.region, result.upstream_cells), ("AS_2", 20))
+        # HydroRIVERS gives 17.1 km2 for the reach at this point
+        self.assertAlmostEqual(result.area_km2, 17.0, delta=0.2)
+        dataset = gdal.Open(str(self.db.path("FlowDir", "AS_2")))
+        transform = dataset.GetGeoTransform()
+        col = int((result.outlet[0] - transform[0]) / transform[1])
+        row = int((result.outlet[1] - transform[3]) / transform[5])
+        c0, r0, size = col - 60, row - 60, 120
+        flow = dataset.GetRasterBand(1).ReadAsArray(c0, r0, size, size)
+        steps = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1), 16: (0, -1), 32: (-1, -1),
+                 64: (-1, 0), 128: (-1, 1)}
+        cells, stack = {(row - r0, col - c0)}, [(row - r0, col - c0)]
+        while stack:                              # independent trace upstream
+            r, c = stack.pop()
+            for code, (dr, dc) in steps.items():
+                q = (r - dr, c - dc)
+                if 0 <= q[0] < size and 0 <= q[1] < size and q not in cells and flow[q] == code:
+                    cells.add(q)
+                    stack.append(q)
+        mask = gdal.GetDriverByName("MEM").Create("", size, size, 1, gdal.GDT_Byte)
+        mask.SetGeoTransform((transform[0] + c0 * transform[1], transform[1], 0,
+                              transform[3] + r0 * transform[5], 0, transform[5]))
+        mask.SetSpatialRef(dataset.GetSpatialRef())
+        source = ogr.GetDriverByName("MEM").CreateDataSource("")
+        layer = source.CreateLayer("basin", dataset.GetSpatialRef(), ogr.wkbMultiPolygon)
+        feature = ogr.Feature(layer.GetLayerDefn())
+        feature.SetGeometry(result.geometry)
+        layer.CreateFeature(feature)
+        gdal.RasterizeLayer(mask, [1], layer, burn_values=[1])
+        drawn = {tuple(map(int, p)) for p in np.argwhere(mask.GetRasterBand(1).ReadAsArray())}
+        self.assertEqual(drawn, cells)
+
+    def test_4_errors_leave_nothing(self):
+        result = self.basin.delineate(self.db, *OUTLET, self.cache)
+        used = self.work / "used"
+        used.mkdir()
+        (used / "mine.txt").write_text("keep", encoding="utf-8")
+        for folder, name in ((used, "x"), (self.work / "noname", " ")):
+            with self.assertRaises(self.basin.BasinError):
+                self.basin.create_basin(self.db, result.region, result.geometry, OUTLET,
+                                        folder, {"name": name})
+        self.assertEqual([p.name for p in used.iterdir()], ["mine.txt"])
+        cancel = threading.Event()
+        target = self.work / "cancelled"
+        with self.assertRaises(self.basin.BasinError):
+            self.basin.create_basin(self.db, result.region, result.geometry, OUTLET, target,
+                                    {"name": "x"}, lambda i, n, label: i == 4 and cancel.set(),
+                                    cancel)
+        self.assertFalse(target.exists())
+        with self.assertRaises(self.basin.BasinError):
+            self.basin.delineate(self.db, 200, 0, self.cache)
+
+    def test_5_from_the_interface(self):
+        settings = Settings(database_path=str(DATABASE))
+        settings.save = lambda: None
+        api = Api(settings, open_file=lambda path: None)
+        api._cache_folder = self.cache
+        self.assertFalse(api.create_basin({"name": "x"}, str(self.work / "x"))["ok"])
+        self.assertGreater(len(api.picker_countries()["data"]), 100)
+        view = [OUTLET[0] - .2, OUTLET[1] - .2, OUTLET[0] + .2, OUTLET[1] + .2]
+        detail = api.picker_detail(view)["data"]
+        self.assertEqual(detail["region"], "AS_2")
+        self.assertTrue(detail["rivers"] and detail["relief"])
+        self.assertEqual(api.picker_detail([-170, -55, 180, 75])["data"]["rivers"], [])
+        preview = api.delineate_basin(str(OUTLET[1]), str(OUTLET[0]))["data"]
+        self.assertEqual(preview["cells"], 20)
+        self.assertFalse(api.delineate_basin("a", "b")["ok"])
+        folder = self.work / "from_interface"
+        info = {"name": "New basin", "company": "TNC", "year": "2026"}
+        self.assertTrue(api.create_basin(info, str(folder))["ok"])
+        limit = time.time() + 120
+        while not (job := api.basin_progress()["data"])["done"] and time.time() < limit:
+            time.sleep(0.2)
+        self.assertEqual(job["error"], "")
+        self.assertEqual(job["state"]["project"]["name"], "New basin")
+        for key, area, raw in (("ap1", 100, {}), ("cr_runoff", 50, {}),
+                               ("cr_seasonal", 50, {})):
+            answer = api.calculate(key, raw, [], area)
+            self.assertTrue(answer["ok"], answer.get("error"))
+        self.assertTrue(api.map_data()["ok"] and api.layer("DEM")["ok"] and api.relief()["ok"])
+        options = {"include": {"ap1": True}, "metrics": True, "metric": [True] * 4,
+                   "endowment": "150", "own_total": False, "bio": True, "carbon": True}
+        self.assertTrue(api.report(options, "html")["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

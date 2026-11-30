@@ -26,6 +26,7 @@ def read_raster(path) -> Raster:
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"The file {path.name} is not in the folder {path.parent}")
+    Image.MAX_IMAGE_PIXELS = None        # layers of large basins are legitimate
     with Image.open(path) as image:
         tags = image.tag_v2
         if _PIXEL_SCALE not in tags:

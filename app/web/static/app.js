@@ -3,7 +3,7 @@
 
 let C = null;                    // catalog (api boot)
 let S = null;                    // state of the app and the open project
-const UI = { tab: {}, area: {}, draft: {}, report: null, status: null, map: null, layers: {}, relief: undefined, token: 0 };
+const UI = { tab: {}, area: {}, draft: {}, report: null, status: null, map: null, layers: {}, relief: undefined, token: 0, wizard: null };
 const AREA_KEY = { agricultural: "area_agricultural_ha", conservation: "area_conservation_ha" };
 
 const activity = key => C.activities[key];
@@ -120,9 +120,120 @@ function home() {
     el("div", { class: "tiles" },
       el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
         el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of the MATLAB tool.")),
-      tile("New basin (coming next)", "Basin delineation is not available yet: create the basin in MATLAB and open its folder.", null, true)),
+      tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); })),
     recent ? el("h2", {}, "Recent") : null,
     recent ? el("div", { class: "tiles" }, tile(recent.split(/[\\/]/).filter(Boolean).pop(), recent, open("open_project", recent))) : null);
+}
+
+/* ---------- new basin project ---------- */
+const WORLD = [-170, -55, 180, 75];
+function newWizard() {
+  UI.wizard = { step: 0, info: { name: "", author: "", company: "", year: String(new Date().getFullYear()), description: "" },
+    folder: "", lat: "", lon: "", result: null, view: null, countries: null, detail: null, request: 0, job: null };
+}
+function newProject() {
+  if (!UI.wizard) newWizard();
+  const w = UI.wizard;
+  const stepper = el("div", { class: "stepper" }, ["1  Project", "2  Outlet and basin", "3  Prepare data"].map((n, i) => el("span", { class: i === w.step ? "on" : "" }, n)));
+  const body = [wizardInfo, wizardOutlet, wizardProgress][w.step](w);
+  return el("div", {}, head("New basin project", "From a point on a river to a project ready to calculate.",
+    w.step < 2 ? button("Close", () => go(S.project ? "basin" : "home")) : null), stepper, body);
+}
+function wizardInfo(w) {
+  const input = (key, label, props = {}) => field(label, textInput(w.info[key], { name: key, ...props, oninput: e => { w.info[key] = e.target.value; } }));
+  const description = el("textarea", { rows: 3, oninput: e => { w.info.description = e.target.value; } });
+  description.value = w.info.description;
+  const folder = el("input", { name: "folder", value: w.folder, placeholder: "C:\\Users\\…\\My basin", oninput: e => { w.folder = e.target.value.trim(); } });
+  return el("div", { class: "card stack", style: "max-width:660px" }, input("name", "Project name *"), input("author", "Author"), input("company", "Organization"),
+    input("year", "Accounting year (report only)", { type: "number" }), field("Description", el("div", { class: "input" }, description)),
+    field("Project folder * (new or empty)", el("div", { class: "row" }, el("div", { class: "input", style: "flex:1" }, folder),
+      button("Browse…", e => busy(e.target, "…", async () => { const chosen = await api("choose_new_folder", w.info.name); if (chosen) { w.folder = chosen; folder.value = chosen; } })))),
+    el("div", { class: "row" }, button("Continue", () => {
+      if (!w.info.name.trim()) return toast("Write a project name.");
+      if (!w.folder) return toast("Choose the folder of the project.");
+      w.step = 1; return render();
+    }, true, { id: "wizard-next" })));
+}
+function wizardOutlet(w) {
+  const summary = el("div", { class: "stack" });
+  const note = el("span", { class: "note" }, "Zoom in until the rivers appear, then click on the river where the basin ends.");
+  const coordinate = (key, label) => field(label, textInput(w[key], { name: key, type: "number", step: "any", oninput: e => { w[key] = e.target.value; w.result = null; paint(); } }, "°"));
+  const lat = coordinate("lat", "Latitude"), lon = coordinate("lon", "Longitude");
+  const data = { bounds: w.result?.bounds ?? WORLD, basin: [], rivers: [], countries: w.countries ?? undefined };
+  const map = new MapView({ data,
+    onClick: (x, y) => { w.lat = y.toFixed(5); w.lon = x.toFixed(5); w.result = null; lat.querySelector("input").value = w.lat; lon.querySelector("input").value = w.lon; paint(); },
+    onView: async bounds => {
+      w.view = bounds;
+      const mine = ++w.request;
+      try {
+        const detail = await api("picker_detail", bounds);
+        if (mine !== w.request) return;
+        w.detail = detail;
+        note.textContent = detail.rivers.length ? `Region ${detail.region}. Click on the river where the basin ends.` : "Zoom in until the rivers appear.";
+        paint();
+      } catch (error) { report_error(error); }
+    } });
+  const has = () => w.lat !== "" && w.lon !== "";
+  const delineate = button("Delineate basin", e => busy(e.target, "Delineating…", async () => {
+    w.result = await api("delineate_basin", w.lat, w.lon);
+    paint();
+    const [x0, y0, x1, y1] = w.result.bounds, margin = Math.max(x1 - x0, y1 - y0) * .25 + .01;
+    map.fit([x0 - margin, y0 - margin, x1 + margin, y1 + margin]);
+  }), true, { id: "delineate" });
+  function paint() {
+    data.rivers = w.detail?.rivers ?? [];
+    data.basin = w.result?.basin ?? [];
+    data.marker = has() ? [Number(w.lon), Number(w.lat)] : null;
+    data.outlet = w.result?.outlet ?? null;
+    map.set({ relief: w.detail?.relief ?? null });
+    delineate.disabled = !has();
+    const r = w.result;
+    summary.replaceChildren(...(r ? [
+      el("div", { class: "stats" }, stat("Basin area", fmt(r.area_km2, r.area_km2 < 100 ? 1 : 0), "km²"), stat("Region", r.region)),
+      el("p", { class: "note" }, `The outlet (black) is the river cell closest to your point (pink): ${fmt(r.moved_m)} m away.`),
+      el("p", { class: "note" }, "If this is not the basin you expect, click on the river further downstream or upstream and delineate again."),
+      button("Confirm and prepare data", e => busy(e.target, "Starting…", async () => {
+        await api("create_basin", w.info, w.folder);
+        w.job = null; w.step = 2; render();
+      }), true, { id: "create" }),
+    ] : []));
+  }
+  paint();
+  const goTo = button("Show on map", () => { if (has()) { const x = Number(w.lon), y = Number(w.lat); map.fit([x - .25, y - .25, x + .25, y + .25]); } });
+  if (w.countries === null) {
+    w.countries = [];
+    api("picker_countries").then(lines => { w.countries = lines; data.countries = lines; map.draw(); }).catch(report_error);
+  }
+  requestAnimationFrame(() => map.fit(w.result?.bounds ?? w.view ?? (has() ? [Number(w.lon) - .25, Number(w.lat) - .25, Number(w.lon) + .25, Number(w.lat) + .25] : WORLD)));
+  UI.currentMap = map;
+  return el("div", { class: "split left" }, el("div", { class: "card stack" }, el("h2", {}, "Outlet (WGS 84)"), lat, lon,
+    el("div", { class: "row" }, delineate, goTo), note, summary, button("← Back", () => { w.step = 0; render(); })), map.node);
+}
+function wizardProgress(w) {
+  const bar = el("i"), list = el("div", { class: "tasks" }), message = el("p", { class: "note" }, "Clipping every layer of the database to the basin.");
+  const cancel = button("Cancel", e => busy(e.target, "Cancelling…", () => api("cancel_basin")));
+  const back = button("← Back to the basin", () => { w.step = 1; w.job = null; render(); }, false, { hidden: true });
+  const token = UI.token;
+  const paint = job => {
+    list.replaceChildren(...C.basin_steps.map((label, i) => {
+      const done = job.done && !job.error ? true : i < job.step;
+      return el("div", { class: `task ${done ? "done" : ""}` }, el("span", {}, label), el("span", {}, done ? "✓ done" : i === job.step && !job.done ? "working…" : "waiting"));
+    }));
+    bar.style.width = `${(job.done && !job.error ? 1 : job.step / job.total) * 100}%`;
+  };
+  paint(w.job ?? { step: 0, total: C.basin_steps.length, done: false });
+  (async () => {
+    while (token === UI.token) {
+      const job = await api("basin_progress");
+      w.job = job; paint(job);
+      if (job.done) {
+        if (job.error) { message.className = "warn"; message.textContent = job.error; cancel.hidden = true; back.hidden = false; return; }
+        UI.wizard = null; setState(job.state); toast("Basin project created."); go("basin"); return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 400));
+    }
+  })().catch(report_error);
+  return el("div", { class: "card stack", style: "max-width:660px" }, el("h2", {}, "Preparing the basin data"), el("div", { class: "progress" }, bar), list, message, el("div", { class: "row" }, cancel, back));
 }
 
 /* ---------- maps ---------- */
@@ -372,11 +483,11 @@ function report() {
 }
 
 /* ---------- start ---------- */
-const SCREENS = { home, basin: basinScreen, summary, report };
+const SCREENS = { home, new: newProject, basin: basinScreen, summary, report };
 function render() {
   let name = route();
   const isBlock = Boolean(C.blocks[name]);
-  if ((!SCREENS[name] && !isBlock) || !S.project) name = "home";
+  if ((!SCREENS[name] && !isBlock) || (!S.project && name !== "new")) name = "home";
   const main = document.getElementById("main");
   const scroll = main.dataset.route === name ? main.scrollTop : 0;
   UI.token += 1;

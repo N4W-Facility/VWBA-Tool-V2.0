@@ -39,6 +39,17 @@ Archivos sueltos: `Basin.mat`, `CN.csv`, `FactorCO2Eq.csv`, `SOC.csv`, `Inter.cs
 3. `Processing_TS_P.m` y `Processing_TS_ETP.m`: extraen de los `.mat` la serie promedio de la cuenca y la guardan en CSV.
 4. Los métodos de cálculo leen los archivos del proyecto.
 
+## Capas para delimitar cuencas (2026-11-30)
+
+| Carpeta | Uso en la app |
+|---|---|
+| `FlowDir/FlowDir_<región>.tif` | Direcciones D8 originales de HydroSHEDS (1, 2, 4 … 128; 255 sin dato) |
+| `FlowAcc/FlowAccum_<región>.tif` | Acumulación en celdas; define los ríos para ajustar el punto |
+| `Stream/Stream_<región>.tif` | En World Mercator, otra malla: hoy no se usa ([cuencas.md](cuencas.md)) |
+| `Basin/Basin_WGS84.shp` | Polígonos de las regiones |
+
+Los `.mat` de `FlowDir` y `Stream` ya no se necesitan.
+
 ## Consideraciones para Python
 
 | Tema | Detalle |

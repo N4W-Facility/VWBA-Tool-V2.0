@@ -49,6 +49,12 @@ def _plain(value):
     return value
 
 
+def _basin_steps():
+    from ..core.basin.build import STEPS
+
+    return STEPS
+
+
 def endpoint(function):
     @functools.wraps(function)
     def wrapper(*args):
@@ -74,6 +80,9 @@ class Api:
         self._blocks = load_blocks()
         self._activities = load_activities()
         self._assistant = Assistant(_AssistantHost(self), self._client)
+        self._delineation = None                 # last basin delineated on screen
+        self._job: dict | None = None            # creation of a basin in progress
+        self._cache_folder = None                # None = %LOCALAPPDATA%/MetaVWBA/cache
 
     # ------------------------------------------------------------------ start
 
@@ -104,6 +113,7 @@ class Api:
             "layers": {name: label for name, (label, _) in maps.LAYERS.items()},
             "colors": maps.PORTFOLIO_COLORS,
             "recent": last if last and Path(last).is_dir() else "",
+            "basin_steps": list(_basin_steps()),
             "state": self._state(),
         }
 
@@ -170,6 +180,111 @@ class Api:
             project.save()
         return self._state()
 
+    # ------------------------------------------------------------- new basin
+
+    @endpoint
+    def picker_countries(self):
+        from ..core.basin import picker
+
+        database = self._basin_database()
+        return self._cached(("countries",), lambda: picker.countries(database))
+
+    @endpoint
+    def picker_detail(self, bounds):
+        """Relief and rivers of the view where the outlet is being chosen."""
+        from ..core.basin import picker
+
+        if not isinstance(bounds, list) or len(bounds) != 4:
+            raise actions.ActionError("The map view is not valid")
+        return picker.detail(self._basin_database(), [float(v) for v in bounds])
+
+    @endpoint
+    def delineate_basin(self, lat, lon):
+        from ..core import basin
+        from ..core.basin import picker
+
+        database = self._basin_database()
+        try:
+            lat, lon = float(lat), float(lon)
+        except (TypeError, ValueError) as exc:
+            raise actions.ActionError("Write the latitude and longitude as numbers") from exc
+        with self._lock:
+            try:
+                result = basin.delineate(database, lon, lat, self._cache_path())
+            except basin.BasinError as exc:
+                raise actions.ActionError(str(exc)) from exc
+            self._delineation = result
+        geometry = result.geometry
+        west, east, south, north = geometry.GetEnvelope()
+        return {"region": result.region, "area_km2": result.area_km2,
+                "cells": result.upstream_cells, "moved_m": result.moved_m,
+                "point": list(result.point), "outlet": list(result.outlet),
+                "basin": picker.outline(geometry), "bounds": [west, south, east, north]}
+
+    @endpoint
+    def choose_new_folder(self, name):
+        """Folder for a new project: a subfolder with the project name."""
+        parent = self._ask_folder()
+        if not parent:
+            return ""
+        clean = "".join(c if c.isalnum() or c in " -_" else "_" for c in str(name)).strip()
+        chosen = Path(parent)
+        if any(chosen.iterdir()):
+            chosen = chosen / (clean or "VWBA_project")
+        return str(chosen)
+
+    @endpoint
+    def create_basin(self, info, folder):
+        """Start creating the project of the delineated basin (see basin_progress)."""
+        from ..core import basin
+
+        database, result = self._basin_database(), self._delineation
+        if result is None:
+            raise actions.ActionError("Delineate the basin first")
+        if self._job and not self._job["done"]:
+            raise actions.ActionError("A basin is already being created")
+        if not str(info.get("name", "")).strip():
+            raise actions.ActionError("Write a project name")
+        if not str(folder).strip() or not Path(folder).is_absolute():
+            raise actions.ActionError("Choose the folder of the project")
+        job = {"step": 0, "total": len(basin.STEPS), "label": basin.STEPS[0], "done": False,
+               "error": "", "folder": str(folder), "cancel": threading.Event()}
+
+        def progress(step, total, label):
+            job.update(step=step, total=total, label=label)
+
+        def work():
+            try:
+                basin.create_basin(database, result.region, result.geometry, result.point,
+                                   folder, info, progress, job["cancel"], result.outlet)
+            except basin.BasinError as exc:
+                job["error"] = str(exc)
+            except Exception as exc:
+                log.exception("The basin could not be created")
+                job["error"] = f"The basin could not be created: {exc}"
+            job["done"] = True
+
+        self._job = job
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    @endpoint
+    def basin_progress(self):
+        """State of the creation; when it ends well the project is opened."""
+        job = self._job
+        if job is None:
+            raise actions.ActionError("No basin is being created")
+        answer = {k: job[k] for k in ("step", "total", "label", "done", "error", "folder")}
+        if job["done"] and not job["error"]:
+            answer["state"] = self._open(job["folder"])
+            self._delineation = None
+        return answer
+
+    @endpoint
+    def cancel_basin(self):
+        if self._job:
+            self._job["cancel"].set()
+
     # ------------------------------------------------------------------- map
 
     @endpoint
@@ -199,9 +314,9 @@ class Api:
 
         def build():
             west, south, east, north = maps.bounds(project.raster("LULC"))
-            half = max(0.3, east - west, north - south)
+            margin = max(0.25, 0.5 * max(east - west, north - south))
             return maps.relief(database / "DEM" / f"DEM_{region}.tif",
-                               ((west + east) / 2, (south + north) / 2), half)
+                               (west - margin, south - margin, east + margin, north + margin))
         return self._cached(("relief",), build)
 
     # ------------------------------------------------------------ portfolios
@@ -339,6 +454,21 @@ class Api:
         if self._project is None:
             raise actions.ActionError("Open a project first")
         return self._project
+
+    def _basin_database(self):
+        from ..core.basin import BasinDatabase
+
+        database = self._settings.database()
+        if database is None:
+            raise actions.ActionError("The global database was not found: choose it in Settings")
+        return BasinDatabase(database)
+
+    def _cache_path(self) -> Path:
+        if self._cache_folder is None:
+            from . import data_folder
+
+            return data_folder() / "cache"
+        return Path(self._cache_folder)
 
     def _model(self) -> str:
         return self._settings.model or DEFAULT_MODEL

@@ -17,3 +17,9 @@ def _add_conda_dll_folder() -> None:
 
 
 _add_conda_dll_folder()
+
+# The same for the data folders of GDAL and PROJ (set when the environment is activated)
+for _variable, _folder in (("GDAL_DATA", "gdal"), ("PROJ_DATA", "proj")):
+    _data = os.path.join(sys.prefix, "Library", "share", _folder)
+    if not os.environ.get(_variable) and os.path.isdir(_data):
+        os.environ[_variable] = _data

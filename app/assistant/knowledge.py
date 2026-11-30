@@ -12,6 +12,9 @@ NOTES = """HOW THE APP WORKS
 - Screens: Basin (map and basin figures), five thematic blocks with one tab per \
 activity, Summary (table of the 20 indicators) and Report (choose indicators and \
 sections, export HTML or PDF).
+- New basin project (from the Home screen): project data and an empty folder; on \
+the map zoom until the rivers appear and click where the basin ends; the point moves \
+to the closest river cell (HydroSHEDS flow directions); check the area and confirm.
 - Agriculture and conservation need a portfolio: the area chosen in the bar at the \
 top of the block. It is not the current land use of the basin.
 - Pixels of a portfolio: candidates are ranked by high precipitation, low potential \
