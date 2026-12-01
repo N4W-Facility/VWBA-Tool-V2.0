@@ -28,7 +28,7 @@ Esta carpeta (`02-Python/`) contiene la aplicación y es la única con git.
 
 | Carpeta | Contenido |
 |---|---|
-| `app/` | Código: cálculos (`core/`), interfaz web (`web/`), asistente (`assistant/`) e interfaz clásica (`ui/`) |
+| `app/` | Código: cálculos (`core/`), interfaz web (`web/`), y asistente (`assistant/`) |
 | `config/` | Textos, parámetros y estilo |
 | `docs/` | Estado del proyecto y métodos de cálculo |
 
@@ -80,12 +80,6 @@ En la aplicación:
 
 La carpeta de la base de datos, el modelo del asistente y el tema se cambian en **Settings**.
 
-La interfaz anterior (customtkinter) se abre con `VWBA_UI=classic`, o sola si la ventana web no puede iniciar:
-
-```bash
-VWBA_UI=classic WSLENV=VWBA_UI "$PY" -X utf8 main.py
-```
-
 > La app **escribe en la carpeta del proyecto**. Para probar, trabajar sobre una copia:
 > `cp -r ../Project_Dummy /mnt/c/Users/jonathan.nogales/Documents/Proyecto_prueba`
 
@@ -128,7 +122,7 @@ El resultado queda en `dist/MetaVWBA.exe` (unos 216 MB).
 |---|---|
 | Nombres de bloques y pestañas, subactividades, objetivos | `config/blocks.json` |
 | Campos, límites, método, valores de la base | `config/texts/*.json` |
-| Colores y estilo de la interfaz web | `app/web/static/estilos.css` (la clásica: `config/theme.json`) |
+| Colores y estilo de la interfaz web | `app/web/static/estilos.css` |
 | Una fórmula | `app/core/` ([mapa](docs/codigo.md)) |
 | Qué hace un botón | `app/core/actions.py` |
 | La disposición de la pantalla | `app/web/static/` |
@@ -153,9 +147,9 @@ git log --oneline               # ver el historial
 
 | Síntoma | Solución |
 |---|---|
-| La app abre con la interfaz antigua | La ventana web no pudo iniciar: revisar `%LOCALAPPDATA%\\MetaVWBA\\app.log` y que `pywebview` esté instalado. |
+| Mensaje *The application window could not be opened* | La ventana no pudo iniciar: revisar `%LOCALAPPDATA%\\MetaVWBA\\app.log`, que `pywebview` esté instalado y que Windows tenga *Microsoft Edge WebView2 Runtime*. |
 | *Assistant unavailable* | Abrir Ollama y comprobar que el modelo elegido en *Settings* está instalado. |
-| `ModuleNotFoundError: customtkinter` | Se está usando el Python de WSL. Usar `"$PY"`. |
+| `ModuleNotFoundError` (`webview`, `numpy`…) | Se está usando el Python de WSL. Usar `"$PY"`. |
 | `No module named scipy`, `webview`, `osgeo`, `pygeoprocessing` o `h5py` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base pywebview pygeoprocessing h5py`. |
 | *Database not found* en rojo | En **Settings**, elegir la carpeta que contiene `CN.csv` y `FactorCO2Eq.csv`. |
 | `"$PY": command not found` o ruta vacía | Volver a definir `PY=...` en esa terminal. |

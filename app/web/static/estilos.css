@@ -1,4 +1,4 @@
-/* Colores claros de config/theme.json; el tema oscuro es de la interfaz web. */
+/* Colores de la interfaz (temas claro y oscuro). */
 :root {
   --bg: #f7f7f5; --panel: #ffffff; --soft: #f2f2f0; --active: #edf4f5;
   --accent: #0b5e6e; --accent-hover: #084a57; --on-accent: #ffffff;

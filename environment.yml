@@ -11,6 +11,3 @@ dependencies:
   - pygeoprocessing
   - h5py
   - pyinstaller
-  - pip
-  - pip:
-      - customtkinter>=6.0.0,<7

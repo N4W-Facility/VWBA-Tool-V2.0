@@ -1,10 +1,8 @@
 """Entry point for the Water Benefit Accounting application.
 
-The web interface is used by default. The classic one (customtkinter) opens if
-the web window cannot start, or with the variable VWBA_UI=classic.
+The interface is a web page in a native window (pywebview + WebView2).
 """
 import ctypes
-import os
 import sys
 from pathlib import Path
 
@@ -23,23 +21,25 @@ def _enable_dpi_awareness() -> None:
             pass
 
 
-def _run_classic() -> None:
-    from app.ui.app_window import AppWindow
-
-    AppWindow().mainloop()
+def _show_error(text: str) -> None:
+    """Tell the user why the window did not open (pythonw has no console)."""
+    if sys.platform == "win32":
+        ctypes.windll.user32.MessageBoxW(None, text, "Volumetric Water Benefit Accounting", 0x10)
+    else:
+        print(text, file=sys.stderr)
 
 
 def main() -> None:
     _enable_dpi_awareness()
-    if os.environ.get("VWBA_UI", "").lower() == "classic":
-        _run_classic()
-        return
     from app import web
 
     try:
         web.run()
     except web.WebUnavailable:
-        _run_classic()
+        _show_error("The application window could not be opened.\n\n"
+                    "Check that Microsoft Edge WebView2 Runtime is installed.\n"
+                    f"Details: {web.data_folder() / 'app.log'}")
+        sys.exit(1)
 
 
 # python main.py

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Homologación a Python (`pywebview`, `numpy`, `scipy`, `matplotlib`; `customtkinter` como interfaz de respaldo) de una app MATLAB AppDesigner: *Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation* (The Nature Conservancy / Nature for Water Facility; autor MATLAB: Jonathan Nogales Pimentel).
+Homologación a Python (`pywebview`, `numpy`, `scipy`, `matplotlib`) de una app MATLAB AppDesigner: *Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation* (The Nature Conservancy / Nature for Water Facility; autor MATLAB: Jonathan Nogales Pimentel).
 
 **Objetivo:** traducir a Python la herramienta ya existente en `../01-Matlab/`.
 
@@ -77,7 +77,7 @@ Flujo: página (`app/web/static/`) → `app/web/api.py` → `app/core/actions.py
 - `app/core/` no depende de la UI. Resultados en m³, como en MATLAB.
 - `methods/`, `indicators/`, `parameters/`, `portfolio.py`, `spi.py` y `report/` reproducen MATLAB. Los posibles errores de MATLAB se reproducen y se listan en `docs/estado.md`; no corregirlos sin confirmación. Las correcciones aprobadas se listan allí y se replican en `tests/matlab/use_corrections.m`, para que las referencias de MATLAB las incluyan.
 - Las capas del proyecto se leen con Pillow; `Project.raster()` recupera el píxel real de los recortes de MATLAB.
-- `app/ui/` es la interfaz clásica (`VWBA_UI=classic`); `config/theme.json` es solo de ella. La web usa `static/estilos.css`.
+- Los estilos de la interfaz están en `static/estilos.css`. La interfaz clásica (customtkinter) se retiró; queda en el historial de git.
 - El asistente describe los métodos con `assistant/knowledge.py`: actualizarlo si cambia un cálculo.
 - `core/basin/` crea proyectos desde la base (GDAL, pygeoprocessing). Trabaja por bloques: no cargar capas regionales completas. Mantener vivo el *dataset* de GDAL mientras se usan sus bandas. `tests/test_basin.py` compara con `Project_Dummy`.
 

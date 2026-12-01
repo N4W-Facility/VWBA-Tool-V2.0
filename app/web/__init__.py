@@ -10,7 +10,7 @@ TITLE = "Volumetric Water Benefit Accounting"
 
 
 class WebUnavailable(Exception):
-    """The window could not be opened: the classic interface can be used."""
+    """The window could not be opened (details in app.log)."""
 
 
 def data_folder() -> Path:

@@ -71,9 +71,9 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 
 El modelo no calcula: las cifras salen de la app. Si la respuesta trae un número que no está en los datos, se muestra un aviso. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
 
-## Interfaz clásica (`app/ui/`)
+## Interfaz clásica (retirada)
 
-La versión con customtkinter se conserva como respaldo (`VWBA_UI=classic`). Usa los mismos `actions.py` y JSON. Sus lecturas corren en un hilo aparte (`AppWindow._run`) con el recolector de basura apagado, porque Tkinter no puede liberarse desde otro hilo.
+La versión con customtkinter (`app/ui/`) se retiró el 2026-12-01, cuando se aceptó la interfaz web. Queda en el historial de git (commit `a80c1d0` y anteriores).
 
 Las correcciones respecto a MATLAB están en [estado.md](estado.md#errores-de-matlab-corregidos-en-python).
 

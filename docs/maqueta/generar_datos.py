@@ -26,7 +26,7 @@ import app  # noqa: F401  (antes de numpy)
 import numpy as np
 from app.core import actions, portfolio
 from app.core.indicators import INDICATORS
-from app.core.paths import CONFIG_DIR, THEME
+from app.core.paths import CONFIG_DIR
 from app.core.project import Project
 from app.core.report import indicator_info
 from PIL import Image
@@ -122,7 +122,7 @@ def load_views():
 
 
 def screen_activities():
-    from app.ui.views.base_view import load_view
+    from app.core.catalog import load_view
 
     return {k: a for v in load_views() for k, a in load_view(v)[1].items()}
 
@@ -275,7 +275,6 @@ def main():
         auto = {k: auto_values(project, a) for k, a in screens.items()}
         data = {
             "project": {**project.info, "name": project.name, **project.basin},
-            "theme": THEME["colors"],
             "views": load_views(),
             "indicators": [{"key": k, **row} for k, row in zip(INDICATORS, indicator_info())],
             "auto": auto,

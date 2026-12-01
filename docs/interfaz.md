@@ -6,7 +6,7 @@ La app reemplazará por completo a la herramienta MATLAB: empieza en la delimita
 
 | Tema | Decisión |
 |---|---|
-| Interfaz | Web (HTML, CSS, JavaScript) en una ventana nativa con `pywebview`. Es la interfaz por defecto; `customtkinter` queda como respaldo |
+| Interfaz | Web (HTML, CSS, JavaScript) en una ventana nativa con `pywebview`. Es la única interfaz (la clásica con `customtkinter` se retiró) |
 | Cálculos | Los de MATLAB (anexos A, guía VWBA 2019). La guía 2.0 es para un trabajo posterior sobre calidad del agua |
 | Asistente | Obligatorio. Modelo local con Ollama. Las cifras siempre salen de la app |
 | Equipos | Colegas con un PC igual (GPU NVIDIA de 8 GB, 64 GB de RAM) |

@@ -9,7 +9,7 @@ Actualizado: 2026-11-30
 - Proyectos en `project.json`, convertidos desde `Project.mat` ([proyecto.md](proyecto.md)).
 - Verificado con un proyecto real (copia de `Project_Dummy`): portafolios idénticos píxel por píxel y AP1, AP2, CR (3 indicadores) con diferencias de 0.001 % o menos frente a MATLAB (con las mismas correcciones en ambos).
 - Recorrido completo de la interfaz en Windows, con capturas.
-- Entorno `meta` (Python 3.11, numpy, scipy, matplotlib, pywebview, customtkinter, PyInstaller) y repositorio git local.
+- Entorno `meta` (Python 3.11, numpy, scipy, matplotlib, pywebview, PyInstaller) y repositorio git local.
 - **Interfaz web** (por defecto): cuenca con mapa, bloques temáticos de MATLAB, portafolio en vivo, resumen, configuración del reporte con salida HTML y PDF, editar proyecto y ajustes ([interfaz.md](interfaz.md)).
 - **Asistente** local con Ollama: explica, resume y calcula con aprobación.
 - **Creación de cuencas** desde la base: región, delimitación con HydroSHEDS, recorte por bloques, cifras, series y mapa ([cuencas.md](cuencas.md)). Capas y cifras iguales a las de MATLAB para la misma cuenca.
@@ -82,7 +82,6 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Instalador para colegas (`.bat`) en lugar del `.exe`; compilar y probar el `.exe` si TI lo permite.
 - Crear una copia remota del repositorio (GitHub u otra).
 - Logos TNC / Nature for Water en la interfaz.
-- Cuando la interfaz web esté aceptada: retirar la clásica (`app/ui/`).
 
 ## Limitaciones del asistente
 
@@ -92,5 +91,5 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 
 ## Notas
 
-- `docs/PLAN_UI_REDESIGN.md` describe el rediseño anterior con `customtkinter`; lo reemplaza `docs/interfaz.md`.
+- La interfaz clásica (customtkinter) se retiró el 2026-12-01; está en el historial de git.
 - `docs/CLAUDE_anterior.md` es la copia del CLAUDE.md previo.

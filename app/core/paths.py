@@ -16,7 +16,6 @@ def _base() -> Path:
 
 
 BASE       = _base()
-THEME_FILE = BASE / "config" / "theme.json"
 CONFIG_DIR = BASE / "config" / "texts"
 
 
@@ -24,5 +23,3 @@ def load_json(path: Path) -> dict:
     """Lee un archivo JSON con codificación UTF-8 (necesario en Windows)."""
     return json.loads(path.read_text(encoding="utf-8"))
 
-
-THEME = load_json(THEME_FILE)

@@ -6,11 +6,10 @@ a = Analysis(
     pathex=["."],
     binaries=[],
     datas=[
-        ("config", "config"),          # theme.json, blocks.json, texts/ y report/
+        ("config", "config"),          # blocks.json, texts/ y report/
         ("app/web/static", "app/web/static"),   # interfaz web
     ],
     hiddenimports=[
-        "customtkinter",
         "webview.platforms.edgechromium",
         "clr",
         "pygeoprocessing.routing",
