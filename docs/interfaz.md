@@ -81,6 +81,20 @@ Diez preguntas en español e inglés: resumen, indicadores calculados y faltante
 - Se corrigió dándole los métodos y la actividad en pantalla desde el inicio, calculando en Python el único total del reporte y fijando el idioma.
 - En la última ronda las respuestas fueron correctas salvo detalles de redacción. Es un modelo pequeño: el resultado puede variar y los textos para entregar deben revisarse.
 
+## Batería del asistente (2026-12-01, `qwen3:4b`, copia de `Project_Dummy`)
+
+19 preguntas de `tests/data/assistant_questions.json` (métodos, interpretación, análisis, datos y trampas), con `tests/eval_assistant.py` sobre una copia con 7 actividades calculadas.
+
+| Corrida | Aprobadas | Mediana | Cambio |
+|---|---|---|---|
+| 1 | 8/19 | 42 s | Prompt con alcance, documentos de referencia, `read_guide` y `analyze_results` |
+| 2 | 15/19 | 50 s | Orden de usar la herramienta según la pregunta, reintento si el razonamiento agota los tokens, cifras con formato |
+| 3 | 17/19 | 37 s | Solo la herramienta necesaria en el primer turno, CN con 2 decimales |
+
+- Sin *thinking* aprobó 9/19, pero el razonamiento salía como respuesta: no es una opción con este modelo.
+- Pasan las cinco trampas: tema ajeno, código, sumar indicadores, dato inexistente (caudal) y cálculo sin datos.
+- Fallos pendientes en [estado.md](estado.md#limitaciones-del-asistente).
+
 ## Probar la interfaz sin ventana
 
 `tests/web_bridge.py` publica la misma página en `127.0.0.1` y la conecta con un `Api` real, para recorrerla con un navegador. La app normal no abre puertos.

@@ -84,8 +84,13 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 ## Limitaciones del asistente
 
 - Usa un modelo pequeño (`qwen3:4b` por defecto desde el 2026-12-01; antes `qwen3:8b`): puede redactar con errores o confundir detalles. Las explicaciones deben contrastarse con el método de la pestaña.
+- `qwen3:4b` siempre razona antes de responder: con `think` apagado, el razonamiento aparece como respuesta. Por eso el modo *thinking* va activado.
+- Responde en 15–130 s en este PC (mediana 37 s en la batería de 19 preguntas); la primera respuesta tarda más porque carga el modelo.
 - La revisión de cifras detecta números que no están en los datos, no errores de interpretación.
-- Con `qwen3:8b` respondía en 8–25 segundos en este PC (con `qwen3:4b` no se ha medido); la primera respuesta tarda más porque carga el modelo.
+- Fallos conocidos (batería del 2026-12-01, 17/19):
+  - A veces no llama a la herramienta aunque sea la única disponible: explicó cómo se eligió el CN con prácticas sin leer el 24.5 % de `tool/parameters.md`.
+  - A veces resta cifras por su cuenta (cambio del CN) en lugar de usar `analyze_results`; la revisión de cifras lo avisa.
+  - Puede atribuir una frase al autor equivocado (los 15 cm de raíces a Haberle & Svoboda, que dan 68 cm).
 
 ## Notas
 
