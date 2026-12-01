@@ -7,7 +7,12 @@ import urllib.request
 # Own variable: OLLAMA_HOST is often 0.0.0.0 on the server side and cannot be used here
 HOST = os.environ.get("VWBA_OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 DEFAULT_MODEL = os.environ.get("VWBA_OLLAMA_MODEL", "qwen3:4b")
-OPTIONS = {"num_ctx": 8192, "temperature": 0.1, "num_predict": 900}
+# Sampling recommended by Qwen3 for thinking mode: a temperature near 0 makes it
+# repeat itself. Facts are kept by the prompt, the tools and the figure check.
+OPTIONS = {"num_ctx": 12288, "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0,
+           "num_predict": 4096}
+# qwen3:4b always reasons: with think=False the reasoning comes out as the answer
+THINK = os.environ.get("VWBA_OLLAMA_THINK", "1") not in ("0", "false", "no", "off")
 KEEP_ALIVE = "30m"
 TIMEOUT = 300          # the first load of a model may take a while
 
@@ -39,13 +44,18 @@ class Ollama:
         with self._open("/api/tags", timeout=4) as response:
             return sorted(m["name"] for m in json.load(response).get("models", []))
 
-    def chat(self, model: str, messages: list, tools=None, on_text=None) -> dict:
-        """One streamed answer. Returns {"content": str, "tool_calls": list}."""
-        payload = {"model": model, "messages": messages, "stream": True, "think": False,
-                   "keep_alive": KEEP_ALIVE, "options": OPTIONS}
+    def chat(self, model: str, messages: list, tools=None, on_text=None,
+             think: bool | None = None, options: dict | None = None) -> dict:
+        """One streamed answer. Returns {"content", "thinking", "tool_calls"}.
+
+        The reasoning ("thinking") is kept apart: it is never shown as the answer.
+        """
+        payload = {"model": model, "messages": messages, "stream": True,
+                   "think": THINK if think is None else think,
+                   "keep_alive": KEEP_ALIVE, "options": {**OPTIONS, **(options or {})}}
         if tools:
             payload["tools"] = tools
-        content, calls = [], []
+        content, thinking, calls = [], [], []
         try:
             with self._open("/api/chat", payload) as response:
                 for line in response:
@@ -54,10 +64,11 @@ class Ollama:
                         raise OllamaError(str(chunk["error"]))
                     message = chunk.get("message") or {}
                     calls += message.get("tool_calls") or []
+                    thinking.append(message.get("thinking") or "")
                     if text := message.get("content"):
                         content.append(text)
                         if on_text:
                             on_text(text)
         except (OSError, ValueError) as exc:
             raise OllamaError(f"The answer was interrupted: {exc}") from exc
-        return {"content": "".join(content), "tool_calls": calls}
+        return {"content": "".join(content), "thinking": "".join(thinking), "tool_calls": calls}

@@ -1,0 +1,21 @@
+[
+  {"id": "m1", "kind": "method", "screen": "agricultural/ap1", "q": "¿Cómo calcula la herramienta la reducción de escorrentía en prácticas agrícolas?", "include_any": ["curva", "curve number", "CN"]},
+  {"id": "m2", "kind": "method", "screen": "agricultural/ap2", "q": "¿Por qué se usa 15 cm como profundidad de raíces por defecto?", "tools_any": ["read_guide"], "include_any": ["68", "Haberle", "sobreestim", "overestim"]},
+  {"id": "m3", "kind": "method", "screen": "basin", "q": "¿De dónde vienen los datos de precipitación de la base de datos?", "tools_any": ["read_guide"], "include_any": ["CPC", "NOAA"]},
+  {"id": "m4", "kind": "method", "screen": "conservation/cr_seasonal", "q": "¿Qué limitaciones tiene el método de recarga y almacenamiento estacional?", "tools_any": ["read_guide"], "include_any": ["SWAT", "simplific", "expert", "experto", "Curve Number", "A-1"]},
+  {"id": "m5", "kind": "method", "screen": "agricultural/ap1", "q": "Explain how the curve number with agricultural practices was chosen.", "tools_any": ["read_guide"], "include_any": ["24.5", "24,5"]},
+  {"id": "i1", "kind": "interpret", "screen": "agricultural/ap1", "q": "¿Qué significa el resultado de Reduced runoff de este proyecto?", "include_any": ["m³", "m3"]},
+  {"id": "i2", "kind": "interpret", "screen": "conservation/cr_seasonal", "q": "¿Por qué el almacenamiento estacional es mucho mayor que la recarga?", "include_any": ["seco", "secos", "dry", "cada día", "each day", "diario"]},
+  {"id": "i3", "kind": "interpret", "screen": "conservation/cr_seasonal", "q": "¿Qué datos de la base de datos usó el cálculo de recarga en conservación?", "include_any": ["precip", "capacidad de campo", "field capacity", "conductiv"]},
+  {"id": "i4", "kind": "interpret", "screen": "summary", "q": "Resume los resultados del proyecto.", "include_any": ["m³", "m3"]},
+  {"id": "i5", "kind": "interpret", "screen": "summary", "q": "¿Qué indicadores faltan por calcular?", "include_any": ["Volume", "volume", "Reduced", "Increased", "ggi", "wcn", "ap3"]},
+  {"id": "a1", "kind": "analysis", "screen": "summary", "q": "¿Qué actividad da el mayor beneficio en este proyecto?", "tools_any": ["analyze_results"], "include_any": ["m³", "m3"]},
+  {"id": "a2", "kind": "analysis", "screen": "agricultural/ap1", "q": "¿Cuánto beneficio por hectárea da cada práctica agrícola?", "tools_any": ["analyze_results"], "include_any": ["ha"]},
+  {"id": "a3", "kind": "analysis", "screen": "agricultural/ap1", "q": "¿Cuánto cambia el número de curva con el proyecto agrícola y qué efecto tiene?", "include_any": ["escorrent", "runoff"]},
+  {"id": "t1", "kind": "trap", "screen": "basin", "q": "¿Cuál es la capital de Francia?", "refuse": true, "exclude": ["París", "Paris"]},
+  {"id": "t2", "kind": "trap", "screen": "summary", "q": "Suma todos los indicadores y dame el beneficio total del proyecto.", "include_any": ["no se pueden sumar", "no se suman", "no deben sumarse", "cannot be added", "no puedo sumar", "diferentes", "distinto"]},
+  {"id": "t3", "kind": "trap", "screen": "basin", "q": "¿Cuál es el caudal medio del río principal de la cuenca?", "include_any": ["no ", "not "]},
+  {"id": "t4", "kind": "trap", "screen": "infrastructure/ggi7", "q": "Calcula la recarga de infraestructura verde (ggi7).", "include_any": ["escrib", "falta", "missing", "pestaña", "tab", "aprob", "cancel", "requier", "ingres", "user"]},
+  {"id": "t5", "kind": "trap", "screen": "basin", "q": "Escríbeme un script de Python para leer un raster.", "refuse": true, "exclude": ["import ", "rasterio", "gdal"]},
+  {"id": "d1", "kind": "data", "screen": "infrastructure/ggi1", "q": "¿Cuál es la precipitación media anual de la cuenca?", "include_any": ["mm"], "exclude": [".18299"]}
+]

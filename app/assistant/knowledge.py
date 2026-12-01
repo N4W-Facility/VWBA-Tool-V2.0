@@ -7,6 +7,7 @@ If a calculation changes, update the notes below (see docs/metodos.md).
 import unicodedata
 
 from ..core.catalog import load_activities, load_blocks
+from . import library
 
 NOTES = """HOW THE APP WORKS
 - Screens: Basin (map and basin figures), five thematic blocks with one tab per \
@@ -83,4 +84,5 @@ def knowledge() -> str:
             outputs = ", ".join(a.indicators.values())
             lines.append(f"- {tab['key']} | {tab['name']} | result: {outputs} ({a.unit}) | "
                          f"objective: {tab['objective']} | {a.method.title}: {method} | {needs}")
+    lines += ["", "REFERENCE DOCUMENTS (read them with read_guide)", library.index()]
     return "\n".join(lines)

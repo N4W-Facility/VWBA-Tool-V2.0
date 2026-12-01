@@ -66,11 +66,37 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 
 | Archivo | Qué hace |
 |---|---|
-| `knowledge.py` | Texto fijo con el funcionamiento y los métodos, y frases que nombran una actividad |
-| `agent.py` | Conversación: contexto, dos herramientas (leer actividad, calcular con aprobación), idioma y revisión de cifras |
-| `ollama.py` | Cliente de la API local (`qwen3:4b` por defecto, 8192 de contexto, sin pasar por el proxy) |
+| `knowledge.py` | Texto fijo con el funcionamiento, los métodos y el índice de documentos, y frases que nombran una actividad |
+| `library.py` | Lee los documentos de `config/knowledge/` y devuelve las secciones que más se parecen a la pregunta |
+| `agent.py` | Conversación: reglas y alcance, cuatro herramientas, idioma y revisión de cifras |
+| `ollama.py` | Cliente de la API local (`qwen3:4b` por defecto, sin pasar por el proxy) y parámetros del modelo |
 
-El modelo no calcula: las cifras salen de la app. Si la respuesta trae un número que no está en los datos, se muestra un aviso. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
+Herramientas del modelo:
+
+| Herramienta | Qué devuelve |
+|---|---|
+| `get_indicator` | Método, entradas, resultados y apéndice de una actividad |
+| `read_guide` | Secciones de los apéndices VWBA o de los documentos de la base y los parámetros |
+| `analyze_results` | Ranking, valor por hectárea, % del mayor y cambio de las entradas sin/con proyecto, ya calculados en Python (`_AssistantHost.analysis`) |
+| `run_calculation` | Calcula una actividad tras la aprobación del usuario |
+
+El modelo no calcula: las cifras salen de la app, y para comparar usa `analyze_results`. Si la respuesta trae un número que no está en los datos, se muestra un aviso. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
+
+**Documentos de referencia** (`config/knowledge/`, en inglés, se pueden editar a mano):
+
+| Carpeta | Contenido | Origen |
+|---|---|---|
+| `vwba/A-*.md` | Apéndices de la guía VWBA (un método cada uno) | `../References/Appendix A*.docx` |
+| `tool/database.md` | Capas de la base, unidades y fuentes de datos | `../References/DataBase.xlsx`, hoja *DataBase* |
+| `tool/landcover.md` | CN y almacenamiento en el dosel por cobertura | hoja *Params_LULC* |
+| `tool/soil.md` | Contenido de saturación, Ks, densidad aparente y SOC por textura | hoja *Params_Soil* |
+| `tool/parameters.md` | Cómo se eligieron los valores por defecto de los métodos | hoja *Params_Methods* |
+
+Las secciones se separan por encabezados `##`/`###`: el modelo recibe solo las que necesita (hasta ~4500 caracteres por consulta). Las figuras de los Word y del Excel no se convirtieron.
+
+**Parámetros del modelo** (`ollama.py`): modo *thinking* activado (`VWBA_OLLAMA_THINK=0` lo apaga), `temperature 0.6`, `top_p 0.95`, `top_k 20`, `min_p 0` (los que recomienda Qwen3 para ese modo; una temperatura cercana a 0 lo hace repetirse), 12 288 de contexto y hasta 2500 tokens por respuesta (incluye el razonamiento).
+
+**Batería de preguntas**: `tests/eval_assistant.py` hace las preguntas de `tests/data/assistant_questions.json` (métodos, interpretación, análisis, datos y trampas) al modelo real sobre una copia de `Project_Dummy`, cancela todo cálculo y escribe un informe con respuestas, herramientas usadas, tiempo y comprobaciones. No forma parte de las pruebas unitarias: necesita Ollama y tarda minutos.
 
 ## Interfaz clásica (retirada)
 

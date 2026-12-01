@@ -156,6 +156,7 @@ El resultado queda en `dist/MetaVWBA.exe` (unos 216 MB).
 | Qué hace un botón | `app/core/actions.py` |
 | La disposición de la pantalla | `app/web/static/` |
 | Lo que sabe e instruye el asistente | `app/assistant/knowledge.py` y `agent.py` |
+| Los documentos que consulta el asistente (apéndices, base, parámetros) | `config/knowledge/*/*.md` |
 
 Para añadir una actividad: añadirla en el JSON de su vista y en `config/blocks.json`, registrarla en `_ACTIVITIES` de `actions.py` (la `key` de cada campo es el nombre del parámetro de la función), documentarla en `docs/metodos.md` y ejecutar las pruebas.
 

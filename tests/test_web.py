@@ -13,14 +13,20 @@ from pathlib import Path
 
 import numpy as np
 
-from app.assistant import Assistant
-from app.assistant.agent import language_of, unverified_figures
+from app.assistant import Assistant, library
+from app.assistant.agent import (
+    MAX_TOOL_CALLS,
+    language_of,
+    tool_hints,
+    unverified_figures,
+)
 from app.assistant.knowledge import knowledge, named_activity
 from app.core import actions, maps, raster
 from app.core.catalog import load_activities, load_blocks
 from app.core.indicators import INDICATORS
 from app.core.paths import BASE
 from app.core.project import Project
+from app.core.report import indicator_info
 from app.core.report.pdf import find_edge
 from app.core.settings import Settings
 from app.core.vector import read_shapes
@@ -56,6 +62,27 @@ class Knowledge(unittest.TestCase):
         for key in actions.ACTIVITY_KEYS:
             self.assertIn(f"- {key} |", text)
         self.assertLess(len(text), 20_000)          # it must fit in the context
+
+    def test_reference_documents(self):
+        for row in indicator_info():                 # every method has its appendix
+            self.assertIn(library.topic_key(row["Anexo"]), library.documents(), row["Anexo"])
+        for topic in library.TOOL_TOPICS:
+            self.assertIn(topic, library.documents())
+        self.assertIn("A-14", knowledge())          # the index goes to the model
+        for topic, about, title in (("", "root zone depth default value", "Root zone depth"),
+                                    ("", "data source of precipitation", "Precipitation"),
+                                    ("A-15", "recharge indicator", "Increased recharge indicator"),
+                                    ("a1", "", "Objectives and indicators")):
+            sections = library.read(topic, about)["sections"]
+            self.assertIn(title, [s["title"] for s in sections], (topic, about))
+            self.assertLessEqual(sum(len(s["text"]) for s in sections), library.MAX_CHARS)
+        self.assertIn("error", library.read("A-99", "x"))
+
+    def test_questions_that_need_a_tool(self):
+        self.assertEqual(list(tool_hints("¿Por qué se usa 15 cm por defecto?")), ["read_guide"])
+        self.assertEqual(list(tool_hints("Which activity gives the largest benefit?")),
+                         ["analyze_results"])
+        self.assertEqual(tool_hints("Resume los resultados"), {})
 
     def test_named_activity(self):
         self.assertEqual(named_activity("Calcula la reducción de escorrentía con 300 ha"), "ap1")
@@ -144,7 +171,7 @@ class Conversation(unittest.TestCase):
         _, _, events = self.run_agent(True, ("It is 555,000.", []))
         self.assertIn("555,000", next(e["text"] for e in events if e["type"] == "warning"))
         loop = ("", [("get_indicator", {"activity": "nope"})])
-        _, model, events = self.run_agent(True, *[loop] * 4, ("Done.", []))
+        _, model, events = self.run_agent(True, *[loop] * MAX_TOOL_CALLS, ("Done.", []))
         self.assertIsNone(model.seen[-1][1])          # no more tools after the limit
         self.assertEqual(events[-1]["type"], "done")
 

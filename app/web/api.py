@@ -694,6 +694,42 @@ def _monthly_series(path) -> list:
             for (y, m), v in sorted(months.items())]
 
 
+# Inputs of an activity that hold the same quantity without and with the project
+_SCENARIO_PAIRS = (("cn_without", "cn_with"), ("co2e_baseline", "co2e_with"),
+                   ("flow_without_ls", "flow_with_ls"), ("et_without_mm", "et_with_mm"),
+                   ("depth_without_m", "depth_with_m"))
+
+
+def _number(text):
+    try:
+        value = float(str(text).replace(",", ""))
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _fmt(value):
+    """Figures as the model must copy them: rounded, with thousands separators."""
+    if isinstance(value, dict):
+        return {k: _fmt(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fmt(v) for v in value]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    if isinstance(value, int):
+        return f"{value:,}"
+    if 0 < abs(value) < 1:
+        return f"{value:.3g}"
+    digits = 0 if abs(value) >= 100 else 2
+    return f"{value:,.{digits}f}"
+
+
+def _fmt_text(text):
+    """A typed or database value as the model must copy it; series paths as they are."""
+    value = _number(text)
+    return text if value is None else _fmt(value)
+
+
 class _AssistantHost:
     """What the assistant can read and do (see app/assistant/agent.py)."""
 
@@ -771,7 +807,7 @@ class _AssistantHost:
             "method": {"title": activity.method.title,
                        "text": method_in_words(activity.method.body),
                        "formula": "shown in the tab"},
-            "inputs": [{"name": f.label, "unit": f.unit, "value": values[f.key]["value"] or "missing",
+            "inputs": [{"name": f.label, "unit": f.unit, "value": _fmt_text(values[f.key]["value"]) or "missing",
                         "from": values[f.key]["origin"]} for f in activity.inputs],
             "results": [{"indicator": name, "unit": activity.unit,
                          "value": "not calculated" if state[k]["value"] is None
@@ -779,7 +815,63 @@ class _AssistantHost:
         }
         if key in actions.PORTFOLIO_ACTIVITIES:
             result["portfolio_rule"] = PORTFOLIO_RULE
+        info = indicator_info()
+        result["guide_document"] = ", ".join(sorted(
+            {info[INDICATORS.index(k)]["Anexo"] for k in activity.indicators}))
         return result
+
+    def analysis(self):
+        """Figures the model may compare, computed here so that it never does arithmetic."""
+        api = self._api
+        with api._lock:
+            project = api._require()
+            state = api._state()["project"]
+            fields = {key: {f["key"]: f["value"] for f in api._activity(project, key)["fields"]}
+                      for key in api._activities}
+        names = self.activity_names()
+        rows = []
+        for key, activity in api._activities.items():
+            kind = actions.PORTFOLIO_ACTIVITIES.get(key)
+            area = state["portfolio"][actions.PORTFOLIOS[kind][1]] if kind else None
+            for indicator, name in activity.indicators.items():
+                item = state["indicators"][indicator]
+                if item["value"] is None:
+                    continue
+                row = {"activity": names[key], "indicator": name, "value": item["value"],
+                       "unit": activity.unit}
+                if area:
+                    row["portfolio_area_ha"] = area
+                    row["per_hectare"] = item["value"] / area
+                if item["stale"]:
+                    row["outdated"] = "the portfolio area changed after this result"
+                changes = []
+                for old, new in _SCENARIO_PAIRS:
+                    before, after = _number(fields[key].get(old)), _number(fields[key].get(new))
+                    if before is None or after is None:
+                        continue
+                    labels = {f.key: f.label for f in activity.inputs}
+                    change = {"inputs": f"{labels[old]} / {labels[new]}",
+                              "without_project": before, "with_project": after,
+                              "difference": after - before}
+                    if before:
+                        change["change_percent"] = 100 * (after - before) / abs(before)
+                    changes.append(change)
+                if changes:
+                    row["scenario_inputs"] = changes
+                rows.append(row)
+        rows.sort(key=lambda r: -r["value"])
+        largest = rows[0]["value"] if rows else 0
+        for rank, row in enumerate(rows, 1):
+            row["rank"] = rank
+            if largest > 0:
+                row["percent_of_largest"] = 100 * row["value"] / largest
+        basin_ha = project.basin["area_m2"] / 1e4
+        return {"rule": "Each indicator measures a different benefit: compare them, never add them.",
+                "basin_area_ha": _fmt(basin_ha),
+                "calculated": [{k: _fmt(v) for k, v in row.items()} for row in rows],
+                "not_calculated": [f"{names[k]}: {n}" for k, a in api._activities.items()
+                                   for i, n in a.indicators.items()
+                                   if state["indicators"][i]["value"] is None]}
 
     def proposal(self, key, area):
         api = self._api
