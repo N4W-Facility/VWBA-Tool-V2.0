@@ -12,6 +12,7 @@ La app reemplazará por completo a la herramienta MATLAB: empieza en la delimita
 | Equipos | Colegas con un PC igual (GPU NVIDIA de 8 GB, 64 GB de RAM) |
 | Año contable | Solo es un dato del reporte |
 | Reporte | Se reutiliza `config/report/Template_Report.html`. La plantilla no tiene organización ni año: hay que añadirlos |
+| Logos | TNC y Nature for Water al pie de la barra lateral, sobre fondo blanco en ambos temas. Archivos en `app/web/static/img/` (originales en `../logos/`) |
 | Idioma | Interfaz en inglés (por confirmar); el asistente responde en español, inglés o portugués según la pregunta |
 
 ## Flujo

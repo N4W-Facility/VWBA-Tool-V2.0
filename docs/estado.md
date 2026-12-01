@@ -81,7 +81,6 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Decidir los posibles errores de MATLAB de la tabla anterior.
 - Instalador para colegas (`.bat`) en lugar del `.exe`; compilar y probar el `.exe` si TI lo permite.
 - Crear una copia remota del repositorio (GitHub u otra).
-- Logos TNC / Nature for Water en la interfaz.
 
 ## Limitaciones del asistente
 

@@ -38,6 +38,9 @@ a { color: var(--accent); }
 .nav:disabled { opacity: .45; cursor: default; background: none; }
 .nav .num { width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; display: grid; place-items: center; font-size: 11px; flex: none; }
 .rail-foot { margin-top: auto; display: grid; gap: 6px; padding: 0 8px; font-size: 12px; color: var(--muted); }
+/* fondo blanco fijo: el texto de los logos es oscuro y debe leerse también en el tema oscuro */
+.logos { margin-top: 8px; padding: 10px; background: #ffffff; border: 1px solid var(--border); border-radius: 8px; display: grid; gap: 10px; justify-items: center; }
+.logos img { width: 100%; max-width: 150px; height: auto; }
 .dot::before { content: "●"; margin-right: 6px; color: var(--muted); }
 .dot.ok::before { color: var(--ok); }
 .dot.off::before { color: var(--error); }

@@ -81,7 +81,10 @@ function rail() {
     el("div", { class: "rail-foot" },
       dot("db-dot", db ? (db.ok ? "Database connected" : "Database not found") : "Database…", db),
       dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : "Assistant unavailable") : "Assistant…", bot),
-      button("Settings", settings)));
+      button("Settings", settings),
+      el("div", { class: "logos" },
+        el("img", { src: "img/logo_tnc.png", alt: "The Nature Conservancy" }),
+        el("img", { src: "img/logo_n4w.png", alt: "Nature for Water Facility" }))));
 }
 async function loadStatus() {
   try { UI.status = await api("status"); } catch (error) { report_error(error); }
