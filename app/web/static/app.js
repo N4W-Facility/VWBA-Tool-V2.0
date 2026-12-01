@@ -15,7 +15,8 @@ const openTab = key => { const view = activity(key).view; UI.tab[view] = key; go
 
 /* ---------- state ---------- */
 function setState(state) {
-  const changed = S?.project?.folder !== state.project?.folder;
+  // Another project, or the same one opened again (e.g. after Edit basin): drop what the page cached
+  const changed = S?.project?.folder !== state.project?.folder || S?.project?.revision !== state.project?.revision;
   const before = S?.project?.portfolio;
   S = state;
   document.documentElement.dataset.theme = S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -74,32 +75,62 @@ function rail() {
       el("span", { class: "step-num", "aria-hidden": "true" }, state === "done" ? "✓" : number),
       el("b", {}, title), note ? el("span", { class: "step-note" }, note) : null),
     el("div", { class: "step-body" }, ...children));
-  const basinState = open ? "done" : "now";
+  const basinState = open ? "done" : "locked";
   const indicatorsState = !open ? "locked" : n.ok === n.total ? "done" : "now";
   const resultsState = calculated ? (indicatorsState === "done" ? "done" : "now") : "locked";
-  const dot = (id, label, info) => el("span", { class: `dot ${info ? (info.ok ? "ok" : "off") : ""}`, id, title: info?.message || info?.path || "" }, label);
-  const db = UI.status?.database, bot = UI.status?.assistant;
+  const dot = (id, label, info, onclick) => el(onclick ? "button" : "span", { class: `dot ${info ? (info.ok ? "ok" : "off") : ""} ${onclick ? "linkish" : ""}`, id, type: onclick ? "button" : undefined, onclick, title: info?.message || info?.path || "" }, label);
+  const bot = UI.status?.assistant;
+  // The project holds the basin, indicators and results: shown apart from the steps.
+  const project = open
+    ? el("section", { class: "project-card", title: S.project.folder },
+        el("span", { class: "project-kicker" }, "Project"),
+        el("b", { class: "project-name" }, S.project.name),
+        el("span", { class: "project-meta" }, [S.project.basin?.region, S.project.info.year].filter(Boolean).join(" · ") || "\u00a0"),
+        el("div", { class: "project-actions" },
+          el("button", { class: "nav small", type: "button", "aria-current": current === "home" ? "page" : undefined, onclick: () => go("home") }, el("span", { class: "label" }, "Change…")),
+          el("button", { class: "nav small", type: "button", onclick: editProject }, el("span", { class: "label" }, "Info…"))))
+    : el("section", { class: "project-card empty" },
+        el("span", { class: "project-kicker" }, "Project"),
+        el("b", { class: "project-name" }, "No project open"),
+        button("Create or open…", () => go("home"), true));
   document.getElementById("rail").replaceChildren(
     el("div", { class: "brand" }, "VWBA", el("small", {}, "Volumetric Water Benefits")),
+    project,
     el("div", { class: "steps" },
       step(1, "Basin", basinState, null,
-        open ? item("basin", S.project.name, null, false)
-             : el("p", { class: "step-hint" }, "Start here: create a basin or open a project."),
-        el("button", { class: "nav small", type: "button", "aria-current": current === "home" ? "page" : undefined, onclick: () => go("home") },
-          el("span", { class: "label" }, open ? "Change project…" : "Create or open…"))),
+        open ? item("basin", "Map and data", null, false) : el("p", { class: "step-hint" }, "Needs a project.")),
       step(2, "Indicators", indicatorsState, open ? `${n.ok}/${n.total}` : null,
         ...Object.entries(C.blocks).map(([view, b]) => item(view, b.title, open ? el("span", { class: "count" }, `${counts(view).ok}/${counts(view).total}`) : null, !open)),
-        open ? null : el("p", { class: "step-hint" }, "Needs a basin (step 1).")),
+        ),
       step(3, "Results", resultsState, null,
         item("summary", "Summary", null, !calculated), item("report", "Report", null, !calculated),
-        calculated ? null : el("p", { class: "step-hint" }, open ? "Calculate at least one indicator (step 2)." : "Needs calculated indicators (step 2)."))),
+        calculated || !open ? null : el("p", { class: "step-hint" }, "Calculate at least one indicator (step 2)."))),
     el("div", { class: "rail-foot" },
-      dot("db-dot", db ? (db.ok ? "Database connected" : "Database not found") : "Database…", db),
+      dot("db-dot", databaseReady() ? "Database connected" : S.database ? "Database incomplete" : "Database not found",
+        { ok: databaseReady(), path: S.database }, databaseReady() ? null : () => go("home")),
       dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : "Assistant unavailable") : "Assistant…", bot),
       button("Settings", settings),
       el("div", { class: "logos" },
         el("img", { src: "img/logo_tnc.png", alt: "The Nature Conservancy" }),
         el("img", { src: "img/logo_n4w.png", alt: "Nature for Water Facility" }))));
+}
+// The global database is required to create basin projects
+const databaseReady = () => Boolean(S.database) && !S.database_missing?.length;
+async function chooseDatabase() {
+  setState(await api("choose_database"));
+  render(); loadStatus();
+}
+function databaseCard() {
+  const ready = databaseReady(), found = Boolean(S.database);
+  return el("section", { class: `card db-card ${ready ? "ok" : "off"}` },
+    el("div", { class: "row between" },
+      el("b", {}, "Global database"),
+      el("span", { class: `dot ${ready ? "ok" : "off"}` }, ready ? "Connected" : found ? "Incomplete" : "Not connected")),
+    ready ? el("p", { class: "note" }, S.database)
+      : el("p", { class: "note" }, found
+          ? `The folder ${S.database} lacks: ${S.database_missing.join(", ")}.`
+          : "Required to create basin projects. Choose the DATABASE folder of the tool (about 30 GB, with CN.csv, DEM, Rivers…)."),
+    el("div", { class: "row" }, button(ready ? "Change…" : "Choose database folder…", e => busy(e.target, "Choosing…", chooseDatabase), !ready)));
 }
 async function loadStatus() {
   try { UI.status = await api("status"); } catch (error) { report_error(error); }
@@ -116,7 +147,7 @@ function settings() {
   const path = el("span", { class: "note" }, S.database || "Not found");
   const body = el("div", { class: "stack" },
     field("Global database folder", el("div", { class: "row between" }, path,
-      button("Choose…", e => busy(e.target, "Choosing…", async () => { setState(await api("choose_database")); path.textContent = S.database || "Not found"; loadStatus(); })))),
+      button("Choose…", e => busy(e.target, "Choosing…", async () => { await chooseDatabase(); path.textContent = S.database || "Not found"; })))),
     field("Assistant model (Ollama)", model, null, bot && !bot.ok ? el("span", { class: "hint" }, bot.message) : null),
     field("Theme", theme));
   modal("Settings", body, close => button("Save", e => busy(e.target, "Saving…", async () => {
@@ -131,14 +162,15 @@ function home() {
     const state = await api(name, ...args);
     if (state) { setState(state); go("basin"); }
   });
-  const tile = (title, text, action, disabled) => el("button", { class: "card tile", type: "button", disabled, onclick: action }, el("b", {}, title), el("span", { class: "note" }, text));
+  const tile = (title, text, action, disabled, hint) => el("button", { class: "card tile", type: "button", disabled, onclick: action }, el("b", {}, title), el("span", { class: "note" }, text), hint ? el("span", { class: "hint" }, hint) : null);
   const recent = S.project?.folder ?? C.recent;
   return el("div", { class: "home" },
     el("div", {}, el("h1", {}, "Volumetric Water Benefit Accounting"), el("p", { class: "sub" }, "Open a basin project to calculate its volumetric water benefits.")),
+    databaseCard(),
     el("div", { class: "tiles" },
       el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
         el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of the MATLAB tool.")),
-      tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); })),
+      tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); }, !databaseReady(), databaseReady() ? null : "Needs the global database (above).")),
     recent ? el("h2", {}, "Recent") : null,
     recent ? el("div", { class: "tiles" }, tile(recent.split(/[\\/]/).filter(Boolean).pop(), recent, open("open_project", recent))) : null);
 }
@@ -196,13 +228,16 @@ function wizardOutlet(w) {
     onView: async bounds => {
       w.view = bounds;
       const mine = ++w.request;
+      // The first view of a region builds its river index (a few seconds, once per PC)
+      const slow = setTimeout(() => { if (mine === w.request) note.textContent = "Loading rivers… The first time in a region takes a few seconds."; }, 700);
       try {
         const detail = await api("picker_detail", bounds);
+        clearTimeout(slow);
         if (mine !== w.request) return;
         w.detail = detail;
         note.textContent = detail.rivers.length ? `Region ${detail.region}. Click on the river where the basin ends.` : "Zoom in until the rivers appear.";
         paint();
-      } catch (error) { report_error(error); }
+      } catch (error) { clearTimeout(slow); report_error(error); }
     } });
   const has = () => w.lat !== "" && w.lon !== "";
   const delineate = button("Delineate basin", e => busy(e.target, "Delineating…", async () => {
@@ -293,11 +328,11 @@ function wizardProgress(w) {
 
 /* ---------- maps ---------- */
 async function projectMap(options) {
-  const folder = S.project.folder;
+  const revision = S.project.revision;
   UI.map ??= await api("map_data");
   if (UI.relief === undefined) {
     UI.relief = null;
-    api("relief").then(relief => { if (S.project?.folder === folder && relief) { UI.relief = relief; UI.currentMap?.set({ relief }); } }).catch(report_error);
+    api("relief").then(relief => { if (S.project?.revision === revision && relief) { UI.relief = relief; UI.currentMap?.set({ relief }); } }).catch(report_error);
   }
   const view = new MapView({ data: UI.map, layers: C.layers, layer: "LULC", relief: UI.relief,
     loadLayer: async name => UI.layers[name] ??= await api("layer", name), ...options });

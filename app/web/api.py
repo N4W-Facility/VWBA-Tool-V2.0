@@ -25,7 +25,7 @@ from ..core.numeric import pixel_area_deg
 from ..core.project import Project, ProjectError
 from ..core.report import METRIC_LABELS, indicator_info
 from ..core.report.pdf import html_to_pdf
-from ..core.settings import Settings, is_database
+from ..core.settings import Settings, database_missing, is_database
 from ..core.timeseries import read_time_series
 
 log = logging.getLogger("vwba")
@@ -77,6 +77,7 @@ class Api:
         self._window = None                      # set by app.web.run()
         self._lock = threading.RLock()           # one change of the project at a time
         self._project: Project | None = None
+        self._revision = 0                       # +1 each time a project is (re)opened
         self._cache: dict = {}
         self._blocks = load_blocks()
         self._activities = load_activities()
@@ -134,7 +135,8 @@ class Api:
                 assistant["message"] = f"The model {assistant['model']} is not installed"
         except OllamaError as exc:
             assistant["message"] = str(exc)
-        return {"database": {"ok": database is not None, "path": str(database or "")},
+        ok = database is not None and not database_missing(database)
+        return {"database": {"ok": ok, "path": str(database or "")},
                 "assistant": assistant}
 
     @endpoint
@@ -150,9 +152,12 @@ class Api:
     def choose_database(self):
         folder = self._ask_folder()
         if folder:
-            if not is_database(folder):
+            missing = database_missing(folder)
+            if missing:
+                listed = ", ".join(missing[:6]) + (f" and {len(missing) - 6} more" if len(missing) > 6 else "")
                 raise actions.ActionError(
-                    "That folder is not the global database (CN.csv and FactorCO2Eq.csv are missing)")
+                    ("That folder is not the global database" if not is_database(folder)
+                     else "The global database is incomplete") + f". Missing: {listed}")
             self._settings.database_path = folder
             self._save_settings()
             self._cache.clear()
@@ -197,7 +202,7 @@ class Api:
 
         if not isinstance(bounds, list) or len(bounds) != 4:
             raise actions.ActionError("The map view is not valid")
-        return picker.detail(self._basin_database(), [float(v) for v in bounds])
+        return picker.detail(self._basin_database(), [float(v) for v in bounds], self._cache_path())
 
     @endpoint
     def delineate_basin(self, lat, lon):
@@ -494,7 +499,10 @@ class Api:
 
         database = self._settings.database()
         if database is None:
-            raise actions.ActionError("The global database was not found: choose it in Settings")
+            raise actions.ActionError("Connect the global database first (Home or Settings)")
+        missing = database_missing(database)
+        if missing:
+            raise actions.ActionError("The global database is incomplete. Missing: " + ", ".join(missing))
         return BasinDatabase(database)
 
     def _cache_path(self) -> Path:
@@ -543,6 +551,7 @@ class Api:
             raise actions.ActionError(f"The project could not be opened: {exc}") from exc
         with self._lock:
             self._project = project
+            self._revision += 1                  # the page drops its maps and layers
             self._cache.clear()
         self._assistant.reset()
         self._settings.last_project = str(project.folder)
@@ -554,7 +563,9 @@ class Api:
 
     def _state(self):
         database = self._settings.database()
-        state = {"database": str(database or ""), "theme": self._settings.theme,
+        state = {"database": str(database or ""),
+                 "database_missing": database_missing(database) if database else [],
+                 "theme": self._settings.theme,
                  "model": self._model(), "project": None}
         project = self._project
         if project is None:
@@ -569,7 +580,7 @@ class Api:
                 and abs(areas[activity] - project.portfolio[actions.PORTFOLIOS[kind][1]]) > 0.01)
             indicators[key] = {"value": project.results.get(key), "stale": stale}
         state["project"] = {
-            "folder": str(project.folder), "name": project.name,
+            "folder": str(project.folder), "name": project.name, "revision": self._revision,
             "info": {**{k: "" for k in ("author", "company", "description", "year")},
                      **project.info, "name": project.name},
             "basin": project.basin, "portfolio": project.portfolio,

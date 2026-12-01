@@ -75,6 +75,28 @@ Siempre revisar el área y la forma antes de confirmar.
 - En la cuenca más grande, **calcular portafolios** usa unos 3 GB, porque los cálculos leen las capas completas.
 - El mapa dibuja imágenes reducidas y solo los ríos principales cuando la cuenca es grande.
 
+### Mapa para elegir el punto (ríos y región)
+
+Cada vista del mapa pide el relieve, la región y los ríos visibles. Medido en `AS_2`:
+
+| Parte | Antes | Ahora | Cómo |
+|---|---|---|---|
+| Ríos | ~2.2 s por vista | ~0.02 s | Los shapefiles de la base no tienen índice espacial: cada vista recorría la región entera (313 000 tramos). La primera vez que se mira una región se copia a un **GeoPackage con índice** en `%LOCALAPPDATA%\MetaVWBA\cache\rivers\` (~4 s y ~70 MB por región, solo las regiones usadas). Su nombre lleva el tamaño y la fecha del shapefile: si la base cambia, se rehace sola. Si no se puede escribir, se usa el shapefile como antes. |
+| Región | ~0.5 s por vista | ~1 ms | Los polígonos de las regiones son enormes (0.3–0.5 s cada uno). Ahora cada uno se lee una sola vez y queda en memoria; los candidatos salen de las cajas de los encabezados del `.shp`. Mismo resultado y mismo orden que antes (300 puntos al azar sin diferencias; lo verifica `tests/test_basin.py`). |
+| Relieve | ~0.2 s | igual | — |
+
+Total: de ~3 s a ~0.2–0.3 s por vista; la primera vista de cada región, ~4 s, con el aviso *Loading rivers…* en la página.
+
+**Niveles de detalle** (`RIVER_SIZES` en `picker.py`): en vistas amplias solo se dibujan los ríos principales y al acercarse aparecen los menores, para no saturar el mapa:
+
+| Ancho de la vista | Ríos dibujados |
+|---|---|
+| > 6° | Ninguno (solo países) |
+| 3–6° | Área aguas arriba ≥ 1000 km² |
+| 1.5–3° | ≥ 200 km² |
+| 0.7–1.5° | ≥ 40 km² |
+| < 0.7° | Todos |
+
 ## Datos de la base
 
 - `SI_6` no tiene capa `MSA`: en esa región no se puede crear la cuenca.

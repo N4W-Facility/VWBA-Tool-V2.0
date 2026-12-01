@@ -43,7 +43,7 @@ Las siguientes aperturas solo comprueban cada paso. Si Ollama o el modelo no se 
 
 - **No hay actualizaciones automáticas.** Para instalar una versión nueva del código, repetir los pasos 1–3: reemplaza la app y conserva los ajustes. Si cambió `environment.yml`, el entorno se recrea solo.
 - **Desinstalar:** desde *Aplicaciones instaladas* (o `%LOCALAPPDATA%\MetaVWBA\app\uninstall.bat`). Pregunta si borrar también los ajustes; no toca las carpetas de proyecto ni Ollama.
-- La base de datos global (~30 GB) no viene con la app: se elige su carpeta en **Settings**.
+- La base de datos global (~30 GB) no viene con la app. **Es obligatoria para crear proyectos**: al abrir la app, la pantalla de inicio pide su carpeta (*Choose database folder…*) y *New basin project* queda bloqueado hasta conectarla. También se cambia en **Settings**.
 - Archivos del instalador: `install.bat` y `installer/` (lanzador, desinstalador e icono). Son `.bat` con finales de línea CRLF: editarlos sin cambiar eso.
 
 ## Carpetas
@@ -180,5 +180,6 @@ git log --oneline               # ver el historial
 | *Assistant unavailable* | Abrir Ollama y comprobar que el modelo elegido en *Settings* está instalado. |
 | `ModuleNotFoundError` (`webview`, `numpy`…) | Se está usando el Python de WSL. Usar `"$PY"`. |
 | `No module named scipy`, `webview`, `osgeo`, `pygeoprocessing` o `h5py` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base pywebview pygeoprocessing h5py`. |
-| *Database not found* en rojo | En **Settings**, elegir la carpeta que contiene `CN.csv` y `FactorCO2Eq.csv`. |
+| El mapa tarda unos segundos la primera vez en una región | Normal: prepara un índice de los ríos de esa región en `%LOCALAPPDATA%\MetaVWBA\cache\rivers` (una vez por PC). Se puede borrar esa carpeta sin riesgo; se rehace sola. |
+| *Database not found* o *incomplete* en rojo | Pulsar el aviso (lleva al inicio) y elegir la carpeta `DATABASE`. Si falta algo, el mensaje dice qué (por ejemplo `DEM/`); la lista completa está en `BASIN_FILES` y `BASIN_FOLDERS` de `app/core/settings.py`. |
 | `"$PY": command not found` o ruta vacía | Volver a definir `PY=...` en esa terminal. |

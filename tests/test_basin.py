@@ -27,6 +27,99 @@ AVAILABLE = (SAMPLE / "Project.mat").is_file() and (DATABASE / "FlowDir").is_dir
     and (DATABASE / "FlowDir" / "FlowDir_AS_2.tif").is_file()
 
 
+class DatabaseCheck(unittest.TestCase):
+    """The global database is required to create basins; an incomplete folder says what it lacks."""
+
+    def test_lists_follow_the_basin_layers(self):
+        from app.core import settings
+        from app.core.basin import database
+        self.assertEqual({p.split("/")[0] for p in database.LAYERS.values()}, set(settings.BASIN_FOLDERS))
+        self.assertEqual(set(database.COMMON) | {database.REGIONS_FILE},
+                         set(settings.BASIN_FILES) | {"CN.csv"})
+
+    def test_incomplete_folder_is_rejected(self):
+        from app.core.settings import BASIN_FOLDERS, database_missing
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("CN.csv", "FactorCO2Eq.csv"):
+                (root / name).write_text("x")
+            missing = database_missing(root)
+            self.assertIn("DEM/", missing)
+            self.assertIn("Basin/Basin_WGS84.shp", missing)
+            settings = Settings(database_path=str(root))
+            settings.save = lambda: None
+            api = Api(settings, None, lambda *_: None)
+            api._ask_folder = lambda *_: str(root)
+            answer = api.choose_database()
+            self.assertFalse(answer["ok"])
+            self.assertIn("incomplete", answer["error"])
+            state = api.state()["data"]
+            self.assertTrue(state["database_missing"])
+            self.assertFalse(api.picker_countries()["ok"])     # no basin without a full database
+            for name in BASIN_FOLDERS:
+                (root / name).mkdir()
+            for name in ("Basin/Basin_WGS84.shp", "Countries/Countries.shp", "P/P.mat", "ETP/ETP.mat"):
+                (root / name).parent.mkdir(exist_ok=True)
+                (root / name).write_text("x")
+            self.assertEqual(database_missing(root), [])
+            self.assertTrue(api.choose_database()["ok"])
+
+
+@unittest.skipUnless((DATABASE / "Rivers" / "Rivers_AS_2.shp").is_file(), "database not available")
+class RiverIndex(unittest.TestCase):
+    """The cached GeoPackage gives the same rivers as the shapefile, at every level of detail."""
+
+    def test_same_rivers_and_faster(self):
+        from app.core.basin import BasinDatabase, picker
+        database = BasinDatabase(DATABASE)
+        lon, lat = OUTLET
+        with tempfile.TemporaryDirectory() as cache:
+            for widest, _ in picker.RIVER_SIZES:
+                span = widest * 0.9
+                bounds = [lon - span / 2, lat - span / 3, lon + span / 2, lat + span / 3]
+                plain = picker.detail(database, bounds)
+                indexed = picker.detail(database, bounds, Path(cache))
+                self.assertEqual(indexed["region"], "AS_2")
+                self.assertTrue(plain["rivers"])
+                self.assertEqual(sorted(map(str, indexed["rivers"])), sorted(map(str, plain["rivers"])))
+            self.assertEqual(len(list(Path(cache, "rivers").glob("*.gpkg"))), 1)
+            start = time.perf_counter()
+            picker.detail(database, bounds, Path(cache))
+            self.assertLess(time.perf_counter() - start, 1.0)
+
+
+@unittest.skipUnless((DATABASE / "Basin" / "Basin_WGS84.shp").is_file(), "database not available")
+class RegionLookup(unittest.TestCase):
+    def test_same_region_as_the_spatial_filter(self):
+        """The cached lookup gives the region the OGR spatial filter gives (first match, as MATLAB)."""
+        import random
+
+        from osgeo import ogr
+
+        from app.core.basin import BasinDatabase, BasinError
+        database = BasinDatabase(DATABASE)
+        source = ogr.Open(str(DATABASE / "Basin" / "Basin_WGS84.shp"))
+        layer = source.GetLayer()
+
+        def by_filter(lon, lat):
+            point = ogr.Geometry(ogr.wkbPoint)
+            point.AddPoint_2D(lon, lat)
+            layer.SetSpatialFilter(point)
+            return next((f.GetField("Label") for f in layer
+                         if f.GetField("Label") and f.GetGeometryRef().Contains(point)), None)
+
+        def cached(lon, lat):
+            try:
+                return database.region_at(lon, lat)
+            except BasinError:
+                return None
+
+        random.seed(7)
+        points = [OUTLET] + [(random.uniform(-120, 150), random.uniform(-40, 60)) for _ in range(12)]
+        for lon, lat in points:
+            self.assertEqual(cached(lon, lat), by_filter(lon, lat), (lon, lat))
+
+
 class PointsInPolygon(unittest.TestCase):
     def test_square_with_hole_and_horizontal_edges(self):
         outer = ([0, 4, 4, 0], [0, 0, 4, 4])
@@ -203,8 +296,10 @@ class Basin(unittest.TestCase):
         np.testing.assert_allclose(saved["point"], OUTLET, atol=1e-6)
         calculated = lambda state: [k for k, v in state["indicators"].items() if v["value"] is not None]
         self.assertTrue(calculated(api.state()["data"]["project"]))
+        before = api.state()["data"]["project"]["revision"], api.map_data()["data"], api.layer("LULC")["data"]
         self.assertFalse(api.replace_basin()["ok"])             # nothing delineated yet
-        api.delineate_basin(str(OUTLET[1] - .01), str(OUTLET[0]))
+        # 3 km upstream: another basin (56 km2); 1 km snaps back to the same outlet
+        api.delineate_basin(str(OUTLET[1] - .03), str(OUTLET[0]))
         self.assertEqual(sorted(p.name for p in folder.iterdir())[:1], ["01-Basins"])
         self.assertTrue(api.replace_basin()["ok"])
         limit = time.time() + 120
@@ -217,6 +312,10 @@ class Basin(unittest.TestCase):
         self.assertEqual(calculated(state), [])
         self.assertFalse((folder / "_creating").exists() or (folder / "_replacing").exists())
         self.assertNotEqual(api.saved_basin()["data"]["point"], saved["point"])
+        # The page drops its cached map and layers when the revision changes (setState in app.js)
+        self.assertGreater(state["revision"], before[0])
+        self.assertNotEqual(api.map_data()["data"]["bounds"], before[1]["bounds"])
+        self.assertNotEqual(api.layer("LULC")["data"]["image"], before[2]["image"])
 
     def test_6_replace_failure_keeps_the_basin(self):
         """If the new basin cannot be built, the saved one is not touched."""

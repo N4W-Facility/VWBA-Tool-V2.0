@@ -7,6 +7,11 @@ from pathlib import Path
 from .paths import BASE
 
 DATABASE_FILES = ("CN.csv", "FactorCO2Eq.csv")    # needed to work with a project
+# Needed to create basin projects (the files of each region are checked when the basin is made).
+# Kept in step with LAYERS, COMMON and REGIONS_FILE of core/basin/database.py (tests/test_basin.py).
+BASIN_FILES = ("Basin/Basin_WGS84.shp", "Countries/Countries.shp", "P/P.mat", "ETP/ETP.mat")
+BASIN_FOLDERS = ("BD", "Bio", "CC", "DEM", "ETP", "FlowAcc", "FlowDir", "Ks", "Lakes", "LULC",
+                 "MSA", "P", "People", "PMP", "Rivers", "SG", "Smax", "Soil_Depth")
 
 
 def settings_path() -> Path:
@@ -44,3 +49,10 @@ class Settings:
 
 def is_database(folder) -> bool:
     return all((Path(folder) / name).is_file() for name in DATABASE_FILES)
+
+
+def database_missing(folder) -> list[str]:
+    """What the folder lacks to work as the global database and create basins (empty = complete)."""
+    root = Path(folder)
+    files = [n for n in DATABASE_FILES + BASIN_FILES if not (root / n).is_file()]
+    return files + [n + "/" for n in BASIN_FOLDERS if not (root / n).is_dir()]

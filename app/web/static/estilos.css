@@ -212,3 +212,20 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .linkish { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 11px; font-weight: 600; padding: 0; }
 .loading { color: var(--muted); padding: 20px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- project card (rail) ---------- */
+.project-card { margin-top: 14px; padding: 10px 10px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--soft); display: grid; gap: 2px; }
+.project-kicker { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.project-name { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.project-meta { font-size: 12px; color: var(--muted); }
+.project-actions { display: flex; gap: 2px; margin: 4px 0 0 -8px; }
+.project-card.empty .btn { margin-top: 6px; }
+
+/* ---------- global database (home) ---------- */
+.db-card { display: grid; gap: 6px; }
+.db-card.off { border-color: var(--busy); }
+.db-card .note { overflow-wrap: anywhere; }
+.tile .hint { display: block; margin-top: 6px; font-size: 12px; color: var(--busy); }
+.tile:disabled { cursor: not-allowed; opacity: .6; }
+.tile:disabled:hover { border-color: var(--border); }
+.rail-foot .dot.linkish { color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; }

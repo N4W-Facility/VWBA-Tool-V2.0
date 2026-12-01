@@ -31,7 +31,7 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `numeric.py` | — | Redondeo, promedios y áreas como en MATLAB |
 | `actions.py` | callbacks de `App_1_VWBA_Tools` | Lo que hace cada botón: *Database*, calcular, portafolio y reporte |
 | `project.py`, `raster.py` | — | Carpeta del proyecto, `project.json` y GeoTIFF (con Pillow) |
-| `settings.py` | — | Carpeta de la base de datos y último proyecto |
+| `settings.py` | — | Carpeta de la base de datos y último proyecto. `database_missing()` dice qué le falta a la base para crear cuencas (sin GDAL, rápido); sus listas siguen a `basin/database.py` (lo verifica `tests/test_basin.py`) |
 
 La plantilla del reporte está en `config/report/`.
 
