@@ -77,5 +77,20 @@ Siempre revisar el área y la forma antes de confirmar.
 
 - `SI_6` no tiene capa `MSA`: en esa región no se puede crear la cuenca.
 - El polígono de regiones tiene un registro sin nombre, que se ignora.
+- En 11 regiones (`AF_3`, `AF_4`, `AF_6`, `AF_8`, `AS_3`, `AU_5`, `EU_3`, `GR_1`, `NA_7`, `NA_9`, `SA_2`) `FlowAcc` cubre una extensión distinta a `FlowDir` (una fila o columna; más en `GR_1` y `NA_9`, en el Ártico). La app la lee por coordenadas: las celdas coinciden con las direcciones de flujo (comprobado en una ventana de cada región).
 - Los humedales (`Lakes`) siguen en duda: ver [estado.md](estado.md#posibles-errores-en-matlab-pendientes-de-decisión).
-- Las regiones que cruzan el meridiano 180 (`NA_9`, `SI_5`, `AU_6`) no se han probado.
+- Las regiones que cruzan el meridiano 180 (`NA_9`, `SI_5`, `AU_6`) crean cuencas, pero no se ha probado un punto junto al meridiano.
+
+## Prueba en todas las regiones (2026-11-30)
+
+Se creó una cuenca de prueba en cada región (carpetas temporales) y se calcularon AP1, AP2 y los dos de conservación. Crearon la cuenca 54 de 56: `SI_6` no tiene `MSA` y en `AU_5` el script de prueba no encontró un punto.
+
+| Resultado | Cuencas de prueba | Qué significa |
+|---|---|---|
+| Sin portafolio agrícola | 18 | Ningún píxel es agrícola hoy **y** en BaU (así lo exige MATLAB) |
+| Sin portafolio de conservación | 2 (`AU_6`, `GR_1`) | No hay cobertura que el portafolio pueda cambiar |
+| Evapotranspiración con días vacíos | 25; en `AU_1`, `AU_6`, `EU_7` y `EU_8` faltan los 10 años (no se contaron todas) | `ETP.mat` no tiene datos ahí. Los cálculos los cuentan como cero (como MATLAB) y la app avisa |
+| Precipitación con días vacíos | 3 (`AF_1`, `AU_4`, `AU_7`), pocos días | Igual que arriba |
+| Sin `CN` o sin cobertura | `EU_7`, `GR_1` | La base no tiene datos: no se puede calcular conservación |
+
+El resultado es de un punto por región: otra cuenca de la misma región puede tener datos completos.

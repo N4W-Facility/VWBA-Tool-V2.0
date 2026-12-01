@@ -228,7 +228,7 @@ function wizardProgress(w) {
       w.job = job; paint(job);
       if (job.done) {
         if (job.error) { message.className = "warn"; message.textContent = job.error; cancel.hidden = true; back.hidden = false; return; }
-        UI.wizard = null; setState(job.state); toast("Basin project created."); go("basin"); return;
+        UI.wizard = null; setState(job.state); toast(["Basin project created.", ...job.warnings].join(" · ")); go("basin"); return;
       }
       await new Promise(resolve => setTimeout(resolve, 400));
     }

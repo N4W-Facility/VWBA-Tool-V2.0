@@ -61,6 +61,7 @@ La app los reproduce. Cada uno cambia un método y necesita confirmación.
 | 3 | `Index_SPI.m` (elección de distribución) | Con 10 datos por mes, la distribución de menor RMSE puede dar valores extremos. En `Project_Dummy`, enero de 2021 (44 mm, apenas sobre el segundo mayor, 43 mm) da SPI 6.2 con Pareto generalizada. | La gráfica y la clase de sequía pueden ser poco creíbles. |
 | 4 | `ClipInfo.m`, área de humedales (**reproducido en la creación de cuencas**) | En `Project_Dummy` da 4784 ha (62 % de la cuenca) aunque la cobertura solo tiene bosque y agricultura; en la cuenca de 17 km² de ese punto da **1944 ha, más que la propia cuenca**. La base guarda 127 en gran parte de esa zona (¿código sin dato?) y cada píxel original se suma 9 veces tras remuestrear. Falta confirmar las unidades de `Lakes`. | El reporte sobrestima los humedales. |
 | 5 | Recarga (A-15) | En la gráfica mensual de `Project_Dummy` la recarga es cero de 2013 a mediados de 2020 en ambos escenarios. Por revisar si es esperado. | Indicador de recarga. |
+| 6 | `CN_With_AgriPrac.m` en zonas muy secas | Un píxel del portafolio que no genera escorrentía con la lluvia del percentil 95 queda sin CN (`interp1` fuera de rango) y sale del promedio. En una cuenca de prueba de `SA_7` (percentil 95: 13.6 mm), 9 de 25 píxeles quedan fuera, el CN "con proyecto" supera al de "sin proyecto" y **AP1 da negativo**. | AP1 negativo o mal estimado en zonas áridas. |
 
 Dos detalles de formato del reporte sí se corrigieron porque no cambian resultados: las filas HTML se cierran con `</tr>`, y `Report.csv` ya no corre las columnas cuando no se incluye el carbono (quedan ceros).
 
@@ -70,6 +71,8 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Las tablas de fracciones (GGI2 y WASH) se escriben en un campo separado por `;`.
 - Los campos sin valor o fuera de los límites de MATLAB muestran un mensaje.
 - Se quitó el campo *TNC acres*, que no intervenía en ningún cálculo.
+- Si un portafolio no puede elegir ningún píxel (cuenca sin área disponible, o área menor que un píxel), se muestra un mensaje en lugar de calcular sobre un portafolio vacío.
+- Falta *Edit basin*: MATLAB permite volver a delimitar la cuenca de un proyecto existente; la app solo crea cuencas en carpetas nuevas.
 
 ## Pendiente
 

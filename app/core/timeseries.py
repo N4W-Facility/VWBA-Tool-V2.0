@@ -47,12 +47,11 @@ def read_time_series(path) -> TimeSeries:
 
     values = np.array([to_float(r[3]) for r in rows])
     warnings = []
-    if np.isnan(values).any():
-        warnings.append("There are null values in the series. They were replaced by zero.")
-        values[np.isnan(values)] = 0
-    if (values < 0).any():
-        warnings.append("There are negative values in the series. They were replaced by zero.")
-        values[values < 0] = 0
+    for wrong, what in ((np.isnan(values), "no value"), (values < 0, "a negative value")):
+        if wrong.any():
+            warnings.append(f"{Path(path).stem}: {wrong.sum()} of {values.size} days have {what}; "
+                            "they are counted as zero.")
+            values[wrong] = 0
     return TimeSeries(dates, values, warnings)
 
 

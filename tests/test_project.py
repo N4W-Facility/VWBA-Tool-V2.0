@@ -177,6 +177,11 @@ class SampleProject(unittest.TestCase):
         for text in ("117.50", "522.56", "7725.69", "17.64", "4783.50", "9868"):
             self.assertIn(text, html)
 
+    def test_5_portfolio_without_pixels(self):
+        for kind in actions.PORTFOLIOS:
+            with self.subTest(kind), self.assertRaisesRegex(actions.ActionError, "No pixel"):
+                actions.create_portfolio(kind, self.project, 0.001)
+
     def test_5_portfolio_keeps_georeference(self):
         self.portfolios()
         base = raster.read_raster(self.folder / "02-Biophysic" / "LULC.tif")

@@ -83,7 +83,9 @@ class SeriesBased(unittest.TestCase):
             path.write_text("Year,Month,day,Precipitation (mm)\n2001,1,1,5\n2001,1,2,-3\n2001,1,3,NaN\n")
             series = timeseries.read_time_series(path)
             np.testing.assert_array_equal(series.values, [5, 0, 0])
-            self.assertEqual(len(series.warnings), 2)
+            self.assertEqual(series.warnings, [
+                "P: 1 of 3 days have no value; they are counted as zero.",
+                "P: 1 of 3 days have a negative value; they are counted as zero."])
             timeseries.write_time_series(path, series.dates, series.values, "Precipitation (mm)")
             np.testing.assert_array_equal(timeseries.read_time_series(path).values, series.values)
             path.write_text("a,b\n1,2\n")

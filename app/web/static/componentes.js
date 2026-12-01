@@ -31,7 +31,7 @@ function toast(text) {
   box.textContent = text;
   box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { box.hidden = true; }, 5000);
+  toastTimer = setTimeout(() => { box.hidden = true; }, Math.max(5000, 60 * String(text).length));
 }
 const report_error = error => toast(error.message || String(error));
 function tip(event, text) {

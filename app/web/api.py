@@ -26,6 +26,7 @@ from ..core.project import Project, ProjectError
 from ..core.report import METRIC_LABELS, indicator_info
 from ..core.report.pdf import html_to_pdf
 from ..core.settings import Settings, is_database
+from ..core.timeseries import read_time_series
 
 log = logging.getLogger("vwba")
 
@@ -248,15 +249,18 @@ class Api:
         if not str(folder).strip() or not Path(folder).is_absolute():
             raise actions.ActionError("Choose the folder of the project")
         job = {"step": 0, "total": len(basin.STEPS), "label": basin.STEPS[0], "done": False,
-               "error": "", "folder": str(folder), "cancel": threading.Event()}
+               "error": "", "warnings": [], "folder": str(folder), "cancel": threading.Event()}
 
         def progress(step, total, label):
             job.update(step=step, total=total, label=label)
 
         def work():
             try:
-                basin.create_basin(database, result.region, result.geometry, result.point,
-                                   folder, info, progress, job["cancel"], result.outlet)
+                project = basin.create_basin(
+                    database, result.region, result.geometry, result.point, folder, info,
+                    progress, job["cancel"], result.outlet)
+                job["warnings"] = [text for name in ("P", "ETP") for text in
+                                   read_time_series(project.series_path(name)).warnings]
             except basin.BasinError as exc:
                 job["error"] = str(exc)
             except Exception as exc:
@@ -274,7 +278,8 @@ class Api:
         job = self._job
         if job is None:
             raise actions.ActionError("No basin is being created")
-        answer = {k: job[k] for k in ("step", "total", "label", "done", "error", "folder")}
+        answer = {k: job[k] for k in ("step", "total", "label", "done", "error",
+                                       "warnings", "folder")}
         if job["done"] and not job["error"]:
             answer["state"] = self._open(job["folder"])
             self._delineation = None

@@ -65,6 +65,31 @@ def pygeo_flow_direction(source: Path, cache: Path) -> Path:
     return target
 
 
+def read_on_grid(path: Path, grid: Grid, window) -> np.ndarray:
+    """A window of the flow direction grid, read from a layer of the same cells.
+
+    The layer may cover another extent (in some regions FlowAcc has a row or a
+    column more or less). Cells it does not cover are 0.
+    """
+    dataset = gdal.Open(str(path))
+    west, dx, _, north, _, dy = dataset.GetGeoTransform()
+    shift_col, shift_row = (grid.west - west) / dx, (north - grid.north) / -dy
+    if not (np.isclose(dx, grid.dx, rtol=1e-6) and np.isclose(-dy, grid.dy, rtol=1e-6)
+            and abs(shift_col - round(shift_col)) < 0.01
+            and abs(shift_row - round(shift_row)) < 0.01):
+        raise BasinError(f"{path.name} is not on the grid of the flow directions")
+    col, row, cols, rows = window
+    col, row = col + round(shift_col), row + round(shift_row)
+    c0, r0 = max(0, col), max(0, row)
+    c1 = min(dataset.RasterXSize, col + cols)
+    r1 = min(dataset.RasterYSize, row + rows)
+    out = np.zeros((rows, cols), np.int64)
+    if c1 > c0 and r1 > r0:
+        out[r0 - row:r1 - row, c0 - col:c1 - col] = \
+            dataset.GetRasterBand(1).ReadAsArray(c0, r0, c1 - c0, r1 - r0)
+    return out
+
+
 def stream_cells(database: BasinDatabase, region: str, grid: Grid, window) -> np.ndarray:
     """True where a window of the flow direction grid is a stream.
 
@@ -80,10 +105,8 @@ def stream_cells(database: BasinDatabase, region: str, grid: Grid, window) -> np
         if (dataset.RasterXSize, dataset.RasterYSize) == (grid.cols, grid.rows) \
                 and np.allclose(dataset.GetGeoTransform(), grid.transform, atol=grid.dx / 100):
             return flows & (dataset.GetRasterBand(1).ReadAsArray(*window) == 1)
-    dataset = gdal.Open(str(database.path("FlowAcc", region)))
-    if (dataset.RasterXSize, dataset.RasterYSize) != (grid.cols, grid.rows):
-        raise BasinError(f"Flow accumulation and flow direction of {region} differ in size")
-    return flows & (dataset.GetRasterBand(1).ReadAsArray(*window) >= STREAM_THRESHOLD)
+    accumulation = read_on_grid(database.path("FlowAcc", region), grid, window)
+    return flows & (accumulation >= STREAM_THRESHOLD)
 
 
 def snap_to_stream(database, region: str, grid: Grid, lon: float, lat: float):

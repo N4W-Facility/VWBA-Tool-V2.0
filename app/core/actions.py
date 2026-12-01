@@ -350,6 +350,11 @@ def build_portfolio(kind: str, project: Project | None, area_ha: float):
                 *data, area_ha, base.cellsize, project.basin["area_m2"])
     except (ProjectError, FileNotFoundError, ValueError, OSError) as exc:
         raise ActionError(str(exc)) from exc
+    if not np.any(np.nan_to_num(result.portfolio) > 0):        # conservation: stage codes
+        need = ("pixels that are agriculture in both the current and the BaU land cover"
+                if kind == "agricultural" else "land that the conservation portfolio can change")
+        raise ActionError(f"No pixel can be selected: the basin has no {need}, "
+                          "or the area is smaller than one pixel")
     return result, base
 
 

@@ -138,6 +138,13 @@ class Basin(unittest.TestCase):
         drawn = {tuple(map(int, p)) for p in np.argwhere(mask.GetRasterBand(1).ReadAsArray())}
         self.assertEqual(drawn, cells)
 
+    def test_3_flow_accumulation_of_another_extent(self):
+        """In EU_3 FlowAcc has one column more than FlowDir."""
+        result = self.basin.delineate(self.db, -3.80, 40.75, self.cache)
+        self.assertEqual(result.region, "EU_3")
+        self.assertGreaterEqual(result.upstream_cells, 20)
+        self.assertLess(result.moved_m, 10000)
+
     def test_4_errors_leave_nothing(self):
         result = self.basin.delineate(self.db, *OUTLET, self.cache)
         used = self.work / "used"
