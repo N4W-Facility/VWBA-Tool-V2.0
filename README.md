@@ -22,6 +22,30 @@ Las fórmulas están en [docs/metodos.md](docs/metodos.md). La app también **de
 
 > **Antes de usar resultados reales:** la app corrige varios errores de MATLAB, así que sus resultados difieren; quedan otros por decidir. Revisar [docs/estado.md](docs/estado.md).
 
+## Instalar (usuarios)
+
+No hace falta Python ni permisos de administrador. Se necesita internet la primera vez (unos 4 GB).
+
+1. Descargar el código: en GitHub, **Code → Download ZIP** (o la carpeta entregada).
+2. Descomprimirlo (*clic derecho → Extraer todo*).
+3. Doble clic en **`install.bat`**.
+
+El instalador copia la app a `%LOCALAPPDATA%\MetaVWBA\app`, crea los accesos directos *Volumetric Water Benefit Accounting* (Escritorio y Menú Inicio) y la registra en *Aplicaciones instaladas*. Luego la abre. La primera apertura tarda varios minutos, porque:
+
+| Paso | Qué hace | Dónde |
+|---|---|---|
+| 1 | Descarga micromamba (un `.exe` suelto) | `%LOCALAPPDATA%\MetaVWBA\micromamba.exe` |
+| 2 | Crea el entorno de Python de `environment.yml` | `%LOCALAPPDATA%\MetaVWBA\mamba` |
+| 3 | Instala Ollama si falta y descarga el modelo del asistente `qwen3:4b` (2.5 GB) | Ollama: `%LOCALAPPDATA%\Programs\Ollama` |
+| 4 | Abre la app sin consola | |
+
+Las siguientes aperturas solo comprueban cada paso. Si Ollama o el modelo no se pueden instalar, la app abre igual y solo el asistente queda no disponible.
+
+- **No hay actualizaciones automáticas.** Para instalar una versión nueva del código, repetir los pasos 1–3: reemplaza la app y conserva los ajustes. Si cambió `environment.yml`, el entorno se recrea solo.
+- **Desinstalar:** desde *Aplicaciones instaladas* (o `%LOCALAPPDATA%\MetaVWBA\app\uninstall.bat`). Pregunta si borrar también los ajustes; no toca las carpetas de proyecto ni Ollama.
+- La base de datos global (~30 GB) no viene con la app: se elige su carpeta en **Settings**.
+- Archivos del instalador: `install.bat` y `installer/` (lanzador, desinstalador e icono). Son `.bat` con finales de línea CRLF: editarlos sin cambiar eso.
+
 ## Carpetas
 
 Esta carpeta (`02-Python/`) contiene la aplicación y es la única con git.
@@ -44,7 +68,7 @@ Material del proyecto, junto a la aplicación y **sin versionar**:
 
 La aplicación corre en Windows. Los comandos se escriben en una terminal **WSL (bash)** y usan los programas de Windows. Si el usuario de Windows no es `jonathan.nogales`, cambiarlo en las rutas.
 
-Requisito: micromamba instalado en Windows.
+Requisito: micromamba instalado en Windows. (Para solo usar la app, ver [Instalar](#instalar-usuarios).)
 
 ```bash
 cd /mnt/c/WSL/Meta_VWBA/02-Python
@@ -57,7 +81,7 @@ MM=/mnt/c/Users/jonathan.nogales/AppData/Local/micromamba/micromamba.exe
 La ventana usa **Microsoft Edge WebView2** (incluido en Windows 11). El asistente necesita **Ollama** instalado y el modelo:
 
 ```bash
-/mnt/c/Users/jonathan.nogales/AppData/Local/Programs/Ollama/ollama.exe pull qwen3:8b
+/mnt/c/Users/jonathan.nogales/AppData/Local/Programs/Ollama/ollama.exe pull qwen3:4b
 ```
 
 Sin Ollama la app funciona igual; solo el asistente queda no disponible.
@@ -70,6 +94,8 @@ PY=/mnt/c/Users/jonathan.nogales/micromamba/envs/meta/python.exe
 
 "$PY" -X utf8 main.py                    # abrir la aplicación
 ```
+
+Desde Windows, doble clic en **`probar_app.bat`**: abre la app desde esta carpeta de código (sin instalar), con la consola visible para ver errores. Usa el entorno `meta` de desarrollo o, si no existe, el de la app instalada.
 
 En la aplicación:
 
@@ -107,8 +133,11 @@ Abrir `C:\WSL\Meta_VWBA\02-Python` y, en *Settings → Python → Interpreter �
 
 ## Generar el ejecutable
 
+PyInstaller no está en `environment.yml` (los usuarios no lo necesitan y sus rutas superan el límite de 260 caracteres de Windows al instalar). Instalarlo aparte, una vez:
+
 ```bash
 cd /mnt/c/WSL/Meta_VWBA/02-Python
+"$MM" install -y -n meta -c conda-forge pyinstaller
 "$PY" -m PyInstaller --noconfirm meta.spec
 ```
 

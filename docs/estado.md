@@ -79,14 +79,13 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Probar la app con proyectos propios y en el PC de un colega.
 - Confirmar el umbral de ríos y la diferencia de redes de drenaje ([cuencas.md](cuencas.md)). Las regiones ya se probaron todas, incluido el meridiano 180.
 - Decidir los posibles errores de MATLAB de la tabla anterior.
-- Instalador para colegas (`.bat`) en lugar del `.exe`; compilar y probar el `.exe` si TI lo permite.
-- Crear una copia remota del repositorio (GitHub u otra).
+- Probar `install.bat` en el PC de un colega (en este PC se probó en una carpeta aislada).
 
 ## Limitaciones del asistente
 
-- Usa un modelo pequeño (`qwen3:8b`): puede redactar con errores o confundir detalles. Las explicaciones deben contrastarse con el método de la pestaña.
+- Usa un modelo pequeño (`qwen3:4b` por defecto desde el 2026-12-01; antes `qwen3:8b`): puede redactar con errores o confundir detalles. Las explicaciones deben contrastarse con el método de la pestaña.
 - La revisión de cifras detecta números que no están en los datos, no errores de interpretación.
-- Responde en 8–25 segundos en este PC; la primera respuesta tarda más porque carga el modelo.
+- Con `qwen3:8b` respondía en 8–25 segundos en este PC (con `qwen3:4b` no se ha medido); la primera respuesta tarda más porque carga el modelo.
 
 ## Notas
 

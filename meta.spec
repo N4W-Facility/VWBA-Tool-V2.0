@@ -34,5 +34,5 @@ exe = EXE(
     name="MetaVWBA",
     debug=False,
     console=False,                     # sin ventana de consola
-    icon=None,                         # reemplazar con ruta al .ico cuando exista
+    icon="installer/icon.ico",
 )

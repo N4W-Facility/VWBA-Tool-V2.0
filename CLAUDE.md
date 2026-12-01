@@ -44,7 +44,7 @@ PY=/mnt/c/Users/jonathan.nogales/micromamba/envs/meta/python.exe
 "$PY" -X utf8 main.py                     # abrir la app
 ```
 
-Compilar (PyInstaller viene en `environment.yml`, no en `requirements.txt`):
+Compilar (PyInstaller se instala aparte: `"$MM" install -y -n meta -c conda-forge pyinstaller`):
 
 ```bash
 "$PY" -m PyInstaller --noconfirm meta.spec    # genera dist/MetaVWBA.exe
@@ -88,6 +88,8 @@ Flujo: página (`app/web/static/`) → `app/web/api.py` → `app/core/actions.py
 - Errores para el usuario: lanzar `actions.ActionError` con un mensaje claro.
 
 ### Rutas y empaquetado
+
+La entrega es el código con `install.bat` + `installer/` (lanzador con micromamba, Ollama y `qwen3:4b`; sin actualizaciones automáticas). Los `.bat` llevan CRLF. Ver README, *Instalar*.
 
 Los recursos de la app se resuelven con `app/core/paths.py` (`BASE`, `CONFIG_DIR`, `load_json`), que contempla `sys._MEIPASS` y fuerza UTF-8. Una carpeta nueva de recursos debe añadirse a `datas` en `meta.spec` (`config` y `app/web/static` ya están).
 

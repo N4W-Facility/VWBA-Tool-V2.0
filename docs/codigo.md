@@ -67,7 +67,7 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 |---|---|
 | `knowledge.py` | Texto fijo con el funcionamiento y los métodos, y frases que nombran una actividad |
 | `agent.py` | Conversación: contexto, dos herramientas (leer actividad, calcular con aprobación), idioma y revisión de cifras |
-| `ollama.py` | Cliente de la API local (`qwen3:8b`, 8192 de contexto, sin pasar por el proxy) |
+| `ollama.py` | Cliente de la API local (`qwen3:4b` por defecto, 8192 de contexto, sin pasar por el proxy) |
 
 El modelo no calcula: las cifras salen de la app. Si la respuesta trae un número que no está en los datos, se muestra un aviso. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
 

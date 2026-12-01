@@ -6,7 +6,7 @@ import urllib.request
 
 # Own variable: OLLAMA_HOST is often 0.0.0.0 on the server side and cannot be used here
 HOST = os.environ.get("VWBA_OLLAMA_HOST", "http://localhost:11434").rstrip("/")
-DEFAULT_MODEL = os.environ.get("VWBA_OLLAMA_MODEL", "qwen3:8b")
+DEFAULT_MODEL = os.environ.get("VWBA_OLLAMA_MODEL", "qwen3:4b")
 OPTIONS = {"num_ctx": 8192, "temperature": 0.1, "num_predict": 900}
 KEEP_ALIVE = "30m"
 TIMEOUT = 300          # the first load of a model may take a while

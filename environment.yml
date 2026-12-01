@@ -2,7 +2,7 @@ name: meta
 channels:
   - conda-forge
 dependencies:
-  - python=3.11
+  - python=3.11.18     # versión exacta: un parche recién publicado puede bloquearlo el antivirus
   - numpy>=1.24.0
   - pillow>=10.0.0
   - scipy
@@ -10,4 +10,3 @@ dependencies:
   - pywebview
   - pygeoprocessing
   - h5py
-  - pyinstaller
