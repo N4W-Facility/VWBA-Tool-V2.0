@@ -82,7 +82,7 @@ Siempre revisar el área y la forma antes de confirmar.
 - En 11 regiones (`AF_3`, `AF_4`, `AF_6`, `AF_8`, `AS_3`, `AU_5`, `EU_3`, `GR_1`, `NA_7`, `NA_9`, `SA_2`) `FlowAcc` cubre una extensión distinta a `FlowDir` (una fila o columna; más en `GR_1` y `NA_9`, en el Ártico). La app la lee por coordenadas: las celdas coinciden con las direcciones de flujo (comprobado en una ventana de cada región).
 - Los humedales (`Lakes`) siguen en duda: ver [estado.md](estado.md#posibles-errores-en-matlab-pendientes-de-decisión).
 - Ninguna región cruza el meridiano 180: la base las corta ahí (`NA_9` empieza en −180; `SI_5` y `AU_6` terminan en +180). Una cuenca no puede pasar de un lado al otro, y algunas tierras junto al meridiano quedan fuera de todas las regiones (por ejemplo, Taveuni en Fiyi, −179.95°).
-- El punto se lleva al río más cercano **sin límite de distancia**, como `snap2stream` de MATLAB. En el mar puede saltar muy lejos: un punto en las Aleutianas (−177.6°, 51.85°) fue a dar a un río a 976 km. La pantalla muestra la distancia y ambos puntos en el mapa: hay que revisarlos.
+- El punto se lleva al río más cercano **sin límite de distancia**, como `snap2stream` de MATLAB. En el mar puede saltar muy lejos: un punto en las Aleutianas (−177.6°, 51.85°) fue a dar a un río a 976 km. La pantalla muestra la distancia y ambos puntos en el mapa; si pasa de 5 km, muestra un aviso destacado para revisar la salida (no lo impide).
 
 ## Prueba en todas las regiones (2026-11-30)
 

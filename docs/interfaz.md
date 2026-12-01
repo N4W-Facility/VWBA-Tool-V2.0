@@ -27,6 +27,7 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
 
 - **Panel lateral en tres pasos**, en orden: ① *Basin* (crear o abrir el proyecto), ② *Indicators* (los cinco bloques, con su avance) y ③ *Results* (*Summary* y *Report*). Cada paso muestra si está hecho (✓), en curso o bloqueado, y qué falta: los indicadores necesitan una cuenca y los resultados al menos un indicador calculado.
 - **Cuenca:** mapa con capas y resumen. *Edit project info* cambia nombre, autor y descripción; *Edit basin* vuelve a delimitar la cuenca del mismo proyecto:
+  - Si el punto se mueve más de 5 km para llegar a un río, aparece un aviso destacado (pasa en el mar o lejos de ríos de la base).
   - La delimitación es un **borrador**: se dibuja sobre la cuenca guardada (punteada), con las dos áreas, y se puede repetir con otros puntos. *Discard and close* vuelve sin cambiar nada.
   - **Save and clip database** pide confirmación ("Overwrite the basin?"), recorta la base y reemplaza `01-Basins` … `04-Report` y `project.json`. Se borran los indicadores calculados, los portafolios y los valores ingresados, porque dependen de la cuenca; se conserva la información del proyecto.
   - Al volver a *Edit basin* aparece la cuenca guardada (`01-Basins/Basin.shp`). Otra cuenca en otra carpeta es un proyecto nuevo (*Change project… → New basin project*).

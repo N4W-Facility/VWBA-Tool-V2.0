@@ -145,6 +145,7 @@ function home() {
 
 /* ---------- new basin project ---------- */
 const WORLD = [-170, -55, 180, 75];
+const FAR_OUTLET_M = 5000;   // warn when the point is moved farther than this to reach a river
 function newWizard() {
   UI.wizard = { step: 0, info: { name: "", author: "", company: "", year: String(new Date().getFullYear()), description: "" },
     folder: "", lat: "", lon: "", result: null, view: null, countries: null, detail: null, request: 0, job: null };
@@ -220,7 +221,10 @@ function wizardOutlet(w) {
     summary.replaceChildren(...(r ? [
       el("div", { class: "stats" }, stat(w.edit ? "New basin area" : "Basin area", fmt(r.area_km2, r.area_km2 < 100 ? 1 : 0), "km²"),
         w.edit && w.saved?.area_km2 ? stat("Saved basin", fmt(w.saved.area_km2, w.saved.area_km2 < 100 ? 1 : 0), "km²") : null, stat("Region", r.region)),
-      el("p", { class: "note" }, `The outlet (black) is the river cell closest to your point (pink): ${fmt(r.moved_m)} m away.`),
+      r.moved_m > FAR_OUTLET_M
+        ? el("div", { class: "alert", role: "alert" }, el("b", {}, `The nearest river is ${fmt(r.moved_m / 1000, r.moved_m < 10000 ? 1 : 0)} km from your point.`),
+            el("span", {}, "The basin may not be the one you want (for example, if the point is in the sea or far from a mapped river). Check the black outlet on the map, or click closer to a river and delineate again."))
+        : el("p", { class: "note" }, `The outlet (black) is the river cell closest to your point (pink): ${fmt(r.moved_m)} m away.`),
       el("p", { class: "note" }, "If this is not the basin you expect, click on the river further downstream or upstream and delineate again."),
       el("p", { class: "note" }, "Draft only: the project does not change until you save."),
       button("Save and clip database", e => w.edit ? confirmReplace(w) : busy(e.target, "Starting…", async () => {
