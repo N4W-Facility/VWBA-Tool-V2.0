@@ -79,11 +79,12 @@ Siempre revisar el área y la forma antes de confirmar.
 - El polígono de regiones tiene un registro sin nombre, que se ignora.
 - En 11 regiones (`AF_3`, `AF_4`, `AF_6`, `AF_8`, `AS_3`, `AU_5`, `EU_3`, `GR_1`, `NA_7`, `NA_9`, `SA_2`) `FlowAcc` cubre una extensión distinta a `FlowDir` (una fila o columna; más en `GR_1` y `NA_9`, en el Ártico). La app la lee por coordenadas: las celdas coinciden con las direcciones de flujo (comprobado en una ventana de cada región).
 - Los humedales (`Lakes`) siguen en duda: ver [estado.md](estado.md#posibles-errores-en-matlab-pendientes-de-decisión).
-- Las regiones que cruzan el meridiano 180 (`NA_9`, `SI_5`, `AU_6`) crean cuencas, pero no se ha probado un punto junto al meridiano.
+- Ninguna región cruza el meridiano 180: la base las corta ahí (`NA_9` empieza en −180; `SI_5` y `AU_6` terminan en +180). Una cuenca no puede pasar de un lado al otro, y algunas tierras junto al meridiano quedan fuera de todas las regiones (por ejemplo, Taveuni en Fiyi, −179.95°).
+- El punto se lleva al río más cercano **sin límite de distancia**, como `snap2stream` de MATLAB. En el mar puede saltar muy lejos: un punto en las Aleutianas (−177.6°, 51.85°) fue a dar a un río a 976 km. La pantalla muestra la distancia y ambos puntos en el mapa: hay que revisarlos.
 
 ## Prueba en todas las regiones (2026-11-30)
 
-Se creó una cuenca de prueba en cada región (carpetas temporales) y se calcularon AP1, AP2 y los dos de conservación. Crearon la cuenca 54 de 56: `SI_6` no tiene `MSA` y en `AU_5` el script de prueba no encontró un punto.
+Se creó una cuenca de prueba en cada región (carpetas temporales) y se calcularon AP1, AP2 y los dos de conservación. Crearon la cuenca 55 de 56: `SI_6` no tiene `MSA`. (`AU_5` se probó aparte, el 2026-12-01.)
 
 | Resultado | Cuencas de prueba | Qué significa |
 |---|---|---|
@@ -94,3 +95,17 @@ Se creó una cuenca de prueba en cada región (carpetas temporales) y se calcula
 | Sin `CN` o sin cobertura | `EU_7`, `GR_1` | La base no tiene datos: no se puede calcular conservación |
 
 El resultado es de un punto por región: otra cuenca de la misma región puede tener datos completos.
+
+## Prueba junto al meridiano 180 y en `AU_5` (2026-12-01)
+
+Se delimitó la cuenca y se creó el proyecto (carpetas temporales) en 11 puntos. Todos funcionaron, en 1–16 s cada uno.
+
+| Región | Puntos | Resultado |
+|---|---|---|
+| `NA_9` | Chukotka a −179.6° y −179.2° (cuencas de 19 y 1376 km², la segunda llega a −179.88°) | Correcto |
+| `NA_9` | Aleutianas (−177.6°, 51.85°, en el mar) | Cuenca creada a 976 km del punto (ver arriba) |
+| `AU_6` | Fiyi: río Rewa (3038 km²) y Vanua Levu a 179.3° | Correcto |
+| `SI_5` | Anadyr (176°) y un punto a 179° | Correcto |
+| `AU_5` | Guam, Palau, Pohnpei | Correcto |
+| `AU_3` | Nueva Irlanda (151.5°, −3°): está en la extensión de `AU_5`, pero el polígono de regiones lo asigna a `AU_3` | Correcto |
+

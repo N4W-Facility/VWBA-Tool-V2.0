@@ -77,7 +77,7 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 ## Pendiente
 
 - Probar la app con proyectos propios y en el PC de un colega.
-- Probar la creación de cuencas en otras regiones (incluidas las que cruzan el meridiano 180) y confirmar el umbral de ríos y la diferencia de redes de drenaje ([cuencas.md](cuencas.md)).
+- Confirmar el umbral de ríos y la diferencia de redes de drenaje ([cuencas.md](cuencas.md)). Las regiones ya se probaron todas, incluido el meridiano 180.
 - Decidir los posibles errores de MATLAB de la tabla anterior.
 - Instalador para colegas (`.bat`) en lugar del `.exe`; compilar y probar el `.exe` si TI lo permite.
 - Crear una copia remota del repositorio (GitHub u otra).
