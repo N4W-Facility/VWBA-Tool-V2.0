@@ -62,22 +62,37 @@ function modal(title, body, actions) {
   node.querySelector("input, select, button")?.focus();
 }
 
-/* ---------- side bar ---------- */
+/* ---------- side bar: three steps in order (basin -> indicators -> results) ---------- */
 function rail() {
-  const current = route(), open = Boolean(S.project);
-  const item = (key, label, extra) => el("button", { class: "nav", type: "button", disabled: !open, "aria-current": current === key ? "page" : undefined, onclick: () => go(key) },
+  const current = route(), open = Boolean(S.project), n = open ? counts() : { ok: 0, stale: 0, total: 0 };
+  const calculated = n.ok + n.stale;
+  const item = (key, label, extra, locked) => el("button", { class: "nav", type: "button", disabled: locked, "aria-current": current === key ? "page" : undefined, onclick: () => go(key) },
     el("span", { class: "label" }, label), extra);
+  // state: done | now | locked
+  const step = (number, title, state, note, ...children) => el("section", { class: `step ${state}` },
+    el("div", { class: "step-head" },
+      el("span", { class: "step-num", "aria-hidden": "true" }, state === "done" ? "✓" : number),
+      el("b", {}, title), note ? el("span", { class: "step-note" }, note) : null),
+    el("div", { class: "step-body" }, ...children));
+  const basinState = open ? "done" : "now";
+  const indicatorsState = !open ? "locked" : n.ok === n.total ? "done" : "now";
+  const resultsState = calculated ? (indicatorsState === "done" ? "done" : "now") : "locked";
   const dot = (id, label, info) => el("span", { class: `dot ${info ? (info.ok ? "ok" : "off") : ""}`, id, title: info?.message || info?.path || "" }, label);
   const db = UI.status?.database, bot = UI.status?.assistant;
   document.getElementById("rail").replaceChildren(
     el("div", { class: "brand" }, "VWBA", el("small", {}, "Volumetric Water Benefits")),
-    el("button", { class: "project-chip", type: "button", onclick: () => go("home") },
-      el("b", {}, open ? S.project.name : "No project open"), el("span", {}, open ? "Change project" : "Open one")),
-    item("basin", "Basin"),
-    el("div", { class: "nav-title" }, "Indicators"),
-    ...Object.entries(C.blocks).map(([view, b]) => item(view, b.title, open ? el("span", { class: "count" }, `${counts(view).ok}/${counts(view).total}`) : null)),
-    el("div", { class: "nav-title" }, "Results"),
-    item("summary", "Summary"), item("report", "Report"),
+    el("div", { class: "steps" },
+      step(1, "Basin", basinState, null,
+        open ? item("basin", S.project.name, null, false)
+             : el("p", { class: "step-hint" }, "Start here: create a basin or open a project."),
+        el("button", { class: "nav small", type: "button", "aria-current": current === "home" ? "page" : undefined, onclick: () => go("home") },
+          el("span", { class: "label" }, open ? "Change project…" : "Create or open…"))),
+      step(2, "Indicators", indicatorsState, open ? `${n.ok}/${n.total}` : null,
+        ...Object.entries(C.blocks).map(([view, b]) => item(view, b.title, open ? el("span", { class: "count" }, `${counts(view).ok}/${counts(view).total}`) : null, !open)),
+        open ? null : el("p", { class: "step-hint" }, "Needs a basin (step 1).")),
+      step(3, "Results", resultsState, null,
+        item("summary", "Summary", null, !calculated), item("report", "Report", null, !calculated),
+        calculated ? null : el("p", { class: "step-hint" }, open ? "Calculate at least one indicator (step 2)." : "Needs calculated indicators (step 2)."))),
     el("div", { class: "rail-foot" },
       dot("db-dot", db ? (db.ok ? "Database connected" : "Database not found") : "Database…", db),
       dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : "Assistant unavailable") : "Assistant…", bot),
@@ -134,13 +149,25 @@ function newWizard() {
   UI.wizard = { step: 0, info: { name: "", author: "", company: "", year: String(new Date().getFullYear()), description: "" },
     folder: "", lat: "", lon: "", result: null, view: null, countries: null, detail: null, request: 0, job: null };
 }
+// Edit the basin of the open project: the delineation is only a draft until "Save and clip database"
+async function editBasin() {
+  const saved = await api("saved_basin");
+  const [lon, lat] = saved.point ?? ["", ""];
+  UI.wizard = { edit: true, step: 1, info: { ...S.project.info, name: S.project.name }, folder: S.project.folder,
+    lat: lat === "" ? "" : Number(lat).toFixed(5), lon: lon === "" ? "" : Number(lon).toFixed(5), saved,
+    result: null, view: saved.bounds, countries: null, detail: null, request: 0, job: null };
+  go("new");
+}
 function newProject() {
   if (!UI.wizard) newWizard();
   const w = UI.wizard;
-  const stepper = el("div", { class: "stepper" }, ["1  Project", "2  Outlet and basin", "3  Prepare data"].map((n, i) => el("span", { class: i === w.step ? "on" : "" }, n)));
+  const steps = w.edit ? ["1  Outlet and basin", "2  Save and clip database"] : ["1  Project", "2  Outlet and basin", "3  Save and clip database"];
+  const stepper = el("div", { class: "stepper" }, steps.map((n, i) => el("span", { class: i === w.step - (w.edit ? 1 : 0) ? "on" : "" }, n)));
   const body = [wizardInfo, wizardOutlet, wizardProgress][w.step](w);
-  return el("div", {}, head("New basin project", "From a point on a river to a project ready to calculate.",
-    w.step < 2 ? button("Close", () => go(S.project ? "basin" : "home")) : null), stepper, body);
+  const close = w.step < 2 ? button(w.edit ? "Discard and close" : "Close", () => { UI.wizard = null; go(S.project ? "basin" : "home"); }) : null;
+  return el("div", {}, w.edit
+    ? head(`Edit basin · ${S.project.name}`, "Try other outlets freely: nothing is saved until you press Save and clip database.", close)
+    : head("New basin project", "From a point on a river to a project ready to calculate.", close), stepper, body);
 }
 function wizardInfo(w) {
   const input = (key, label, props = {}) => field(label, textInput(w.info[key], { name: key, ...props, oninput: e => { w.info[key] = e.target.value; } }));
@@ -162,7 +189,7 @@ function wizardOutlet(w) {
   const note = el("span", { class: "note" }, "Zoom in until the rivers appear, then click on the river where the basin ends.");
   const coordinate = (key, label) => field(label, textInput(w[key], { name: key, type: "number", step: "any", oninput: e => { w[key] = e.target.value; w.result = null; paint(); } }, "°"));
   const lat = coordinate("lat", "Latitude"), lon = coordinate("lon", "Longitude");
-  const data = { bounds: w.result?.bounds ?? WORLD, basin: [], rivers: [], countries: w.countries ?? undefined };
+  const data = { bounds: w.result?.bounds ?? w.saved?.bounds ?? WORLD, basin: [], rivers: [], saved: w.saved?.basin ?? [], countries: w.countries ?? undefined };
   const map = new MapView({ data,
     onClick: (x, y) => { w.lat = y.toFixed(5); w.lon = x.toFixed(5); w.result = null; lat.querySelector("input").value = w.lat; lon.querySelector("input").value = w.lon; paint(); },
     onView: async bounds => {
@@ -180,8 +207,7 @@ function wizardOutlet(w) {
   const delineate = button("Delineate basin", e => busy(e.target, "Delineating…", async () => {
     w.result = await api("delineate_basin", w.lat, w.lon);
     paint();
-    const [x0, y0, x1, y1] = w.result.bounds, margin = Math.max(x1 - x0, y1 - y0) * .25 + .01;
-    map.fit([x0 - margin, y0 - margin, x1 + margin, y1 + margin]);
+    map.fit(around(w));
   }), true, { id: "delineate" });
   function paint() {
     data.rivers = w.detail?.rivers ?? [];
@@ -192,10 +218,12 @@ function wizardOutlet(w) {
     delineate.disabled = !has();
     const r = w.result;
     summary.replaceChildren(...(r ? [
-      el("div", { class: "stats" }, stat("Basin area", fmt(r.area_km2, r.area_km2 < 100 ? 1 : 0), "km²"), stat("Region", r.region)),
+      el("div", { class: "stats" }, stat(w.edit ? "New basin area" : "Basin area", fmt(r.area_km2, r.area_km2 < 100 ? 1 : 0), "km²"),
+        w.edit && w.saved?.area_km2 ? stat("Saved basin", fmt(w.saved.area_km2, w.saved.area_km2 < 100 ? 1 : 0), "km²") : null, stat("Region", r.region)),
       el("p", { class: "note" }, `The outlet (black) is the river cell closest to your point (pink): ${fmt(r.moved_m)} m away.`),
       el("p", { class: "note" }, "If this is not the basin you expect, click on the river further downstream or upstream and delineate again."),
-      button("Confirm and prepare data", e => busy(e.target, "Starting…", async () => {
+      el("p", { class: "note" }, "Draft only: the project does not change until you save."),
+      button("Save and clip database", e => w.edit ? confirmReplace(w) : busy(e.target, "Starting…", async () => {
         await api("create_basin", w.info, w.folder);
         w.job = null; w.step = 2; render();
       }), true, { id: "create" }),
@@ -207,10 +235,30 @@ function wizardOutlet(w) {
     w.countries = [];
     api("picker_countries").then(lines => { w.countries = lines; data.countries = lines; map.draw(); }).catch(report_error);
   }
-  requestAnimationFrame(() => map.fit(w.result?.bounds ?? w.view ?? (has() ? [Number(w.lon) - .25, Number(w.lat) - .25, Number(w.lon) + .25, Number(w.lat) + .25] : WORLD)));
+  requestAnimationFrame(() => map.fit(w.result || w.saved?.bounds ? around(w) : w.view ?? (has() ? [Number(w.lon) - .25, Number(w.lat) - .25, Number(w.lon) + .25, Number(w.lat) + .25] : WORLD)));
   UI.currentMap = map;
   return el("div", { class: "split left" }, el("div", { class: "card stack" }, el("h2", {}, "Outlet (WGS 84)"), lat, lon,
-    el("div", { class: "row" }, delineate, goTo), note, summary, button("← Back", () => { w.step = 0; render(); })), map.node);
+    el("div", { class: "row" }, delineate, goTo), note, summary, w.edit ? null : button("← Back", () => { w.step = 0; render(); })), map.node);
+}
+function confirmReplace(w) {
+  const n = counts(), calculated = n.ok + n.stale;
+  const body = el("div", { class: "stack" },
+    el("p", {}, `This overwrites the basin of «${S.project.name}» and clips the database again.`),
+    el("p", { class: "warn" }, calculated
+      ? `The ${calculated} calculated indicator${calculated === 1 ? "" : "s"}, the portfolios and the entered values will be cleared, because they depend on the basin.`
+      : "The portfolios and the entered values will be cleared, because they depend on the basin."),
+    el("p", { class: "note" }, "The project information (name, author, description) is kept. If the process fails or is cancelled, the saved basin is not touched."));
+  modal("Overwrite the basin?", body, close => button("Overwrite", e => busy(e.target, "Starting…", async () => {
+    await api("replace_basin");
+    close(); w.job = null; w.step = 2; render();
+  }), true));
+}
+// Draft and saved basin together, with a margin
+function around(w) {
+  const boxes = [w.result?.bounds, w.saved?.bounds].filter(Boolean);
+  const [x0, y0, x1, y1] = [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...boxes.map(b => b[i])));
+  const margin = Math.max(x1 - x0, y1 - y0) * .25 + .01;
+  return [x0 - margin, y0 - margin, x1 + margin, y1 + margin];
 }
 function wizardProgress(w) {
   const bar = el("i"), list = el("div", { class: "tasks" }), message = el("p", { class: "note" }, "Clipping every layer of the database to the basin.");
@@ -231,12 +279,12 @@ function wizardProgress(w) {
       w.job = job; paint(job);
       if (job.done) {
         if (job.error) { message.className = "warn"; message.textContent = job.error; cancel.hidden = true; back.hidden = false; return; }
-        UI.wizard = null; setState(job.state); toast(["Basin project created.", ...job.warnings].join(" · ")); go("basin"); return;
+        UI.wizard = null; setState(job.state); toast([w.edit ? "Basin saved and database clipped." : "Basin project created.", ...job.warnings].join(" · ")); go("basin"); return;
       }
       await new Promise(resolve => setTimeout(resolve, 400));
     }
   })().catch(report_error);
-  return el("div", { class: "card stack", style: "max-width:660px" }, el("h2", {}, "Preparing the basin data"), el("div", { class: "progress" }, bar), list, message, el("div", { class: "row" }, cancel, back));
+  return el("div", { class: "card stack", style: "max-width:660px" }, el("h2", {}, "Saving the basin and clipping the database"), el("div", { class: "progress" }, bar), list, message, el("div", { class: "row" }, cancel, back));
 }
 
 /* ---------- maps ---------- */
@@ -264,7 +312,7 @@ function later(build) {
 function basinScreen() {
   const p = S.project.basin, info = S.project.info, n = counts();
   return el("div", {},
-    head(S.project.name, info.description, button("Edit project", editProject), button("Go to indicators →", () => go("agricultural"), true)),
+    head(S.project.name, info.description, button("Edit project info", editProject), button("Edit basin", e => busy(e.target, "Opening…", editBasin)), button("Go to indicators →", () => go("agricultural"), true)),
     el("div", { class: "split" }, later(async () => (await projectMap()).node),
       el("div", { class: "stack" },
         el("div", { class: "stats" }, stat("Basin area", fmt(p.area_m2 / 1e4), "ha"), stat("Forest", fmt(p.forest_area_m2 / 1e4), "ha"), stat("River length", fmt(p.river_length_km, 1), "km"), stat("Wetlands", fmt(p.lakes_area_m2 / 1e4), "ha"), stat("People", fmt(p.people)), stat("Region", p.region || "—")),

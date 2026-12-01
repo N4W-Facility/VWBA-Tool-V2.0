@@ -12,7 +12,7 @@ from app.web import STATIC
 
 BRIDGE = """window.pywebview = { api: new Proxy({}, { get: (_, name) => (...args) =>
   fetch(`/api/${name}`, { method: "POST", body: JSON.stringify(args) }).then(r => r.json()) }) };"""
-TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
+TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png"}
 
 
 def serve(api, script: str = ""):
@@ -38,7 +38,7 @@ def serve(api, script: str = ""):
             if name == "test.js":
                 return self.send(script.encode(), "text/javascript")
             path = (STATIC / name).resolve()
-            if path.parent != Path(STATIC).resolve() or not path.is_file():
+            if not path.is_relative_to(Path(STATIC).resolve()) or not path.is_file():
                 return self.send(b"not found", "text/plain", 404)
             body = path.read_bytes()
             if name == "index.html":

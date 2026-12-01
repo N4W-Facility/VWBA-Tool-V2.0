@@ -72,7 +72,7 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Los campos sin valor o fuera de los límites de MATLAB muestran un mensaje.
 - Se quitó el campo *TNC acres*, que no intervenía en ningún cálculo.
 - Si un portafolio no puede elegir ningún píxel (cuenca sin área disponible, o área menor que un píxel), se muestra un mensaje en lugar de calcular sobre un portafolio vacío.
-- Falta *Edit basin*: MATLAB permite volver a delimitar la cuenca de un proyecto existente; la app solo crea cuencas en carpetas nuevas.
+- *Edit basin* (como en MATLAB) vuelve a delimitar la cuenca del proyecto. La delimitación es un borrador hasta pulsar *Save and clip database*, que pide confirmación y borra los resultados ([interfaz.md](interfaz.md)).
 
 ## Pendiente
 

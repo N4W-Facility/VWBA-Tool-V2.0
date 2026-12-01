@@ -203,6 +203,12 @@ class MapView {
     if (overlay?.image) this.paint(ctx, overlay.image, data.bounds);
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#2a78d6"; ctx.lineWidth = 1.6; this.path(ctx, data.rivers, false);
+    if (data.saved?.length) {                       // basin saved in the project, while editing
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5; this.path(ctx, data.saved, true);
+      ctx.strokeStyle = "#6b6b6b"; ctx.lineWidth = 1.6; this.path(ctx, data.saved, true);
+      ctx.setLineDash([]);
+    }
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; this.path(ctx, data.basin, true);
     ctx.strokeStyle = "#111111"; ctx.lineWidth = 1.8; this.path(ctx, data.basin, true);
     for (const [at, color] of [[data.marker, "#c2255c"], [data.outlet, "#111111"]]) {

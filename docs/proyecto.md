@@ -55,7 +55,7 @@ Los portafolios creados con MATLAB usaron el píxel ancho: **volver a crearlos e
 - `report` guarda las opciones elegidas en la pantalla *Report*.
 - `info.year` (año contable) y `info.company` (organización) solo salen en el reporte.
 - La ruta del proyecto no se guarda: es la carpeta donde está el archivo.
-- Nombre, autor, organización, año y descripción se cambian con **Edit project** en la pantalla *Basin*.
+- Nombre, autor, organización, año y descripción se cambian con **Edit project info** en la pantalla *Basin*. **Edit basin** vuelve a delimitar la cuenca: reemplaza `01-Basins` … `04-Report` y `project.json` (conserva `info`; borra portafolios, valores y resultados). Se construye primero en `_creating/` y, durante el cambio, lo anterior pasa por `_replacing/`: si algo falla, el proyecto queda como estaba.
 
 ## Base de datos
 

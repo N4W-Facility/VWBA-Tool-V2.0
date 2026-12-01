@@ -239,6 +239,38 @@ class Api:
         """Start creating the project of the delineated basin (see basin_progress)."""
         from ..core import basin
 
+        if not str(folder).strip() or not Path(folder).is_absolute():
+            raise actions.ActionError("Choose the folder of the project")
+        return self._start_basin_job(basin.create_basin, info, folder)
+
+    @endpoint
+    def saved_basin(self):
+        """Basin saved in the open project (01-Basins), to show it while editing."""
+        from ..core import basin
+        from ..core.basin import picker
+
+        project = self._require()
+        geometry, point = basin.saved_basin(project.folder)
+        point = project.data.get("delineation", {}).get("point") or point
+        if geometry is None:
+            return {"basin": [], "bounds": None, "point": list(point) if point else None}
+        west, east, south, north = geometry.GetEnvelope()
+        return {"basin": picker.outline(geometry), "bounds": [west, south, east, north],
+                "point": list(point) if point else None,
+                "area_km2": project.basin.get("area_m2", 0) / 1e6}
+
+    @endpoint
+    def replace_basin(self):
+        """Overwrite the basin of the open project with the delineated one (see basin_progress)."""
+        from ..core import basin
+
+        project = self._require()
+        return self._start_basin_job(basin.replace_basin, dict(project.info, name=project.name),
+                                     str(project.folder))
+
+    def _start_basin_job(self, make, info, folder):
+        from ..core import basin
+
         database, result = self._basin_database(), self._delineation
         if result is None:
             raise actions.ActionError("Delineate the basin first")
@@ -246,8 +278,6 @@ class Api:
             raise actions.ActionError("A basin is already being created")
         if not str(info.get("name", "")).strip():
             raise actions.ActionError("Write a project name")
-        if not str(folder).strip() or not Path(folder).is_absolute():
-            raise actions.ActionError("Choose the folder of the project")
         job = {"step": 0, "total": len(basin.STEPS), "label": basin.STEPS[0], "done": False,
                "error": "", "warnings": [], "folder": str(folder), "cancel": threading.Event()}
 
@@ -256,9 +286,8 @@ class Api:
 
         def work():
             try:
-                project = basin.create_basin(
-                    database, result.region, result.geometry, result.point, folder, info,
-                    progress, job["cancel"], result.outlet)
+                project = make(database, result.region, result.geometry, result.point, folder,
+                               info, progress, job["cancel"], result.outlet)
                 job["warnings"] = [text for name in ("P", "ETP") for text in
                                    read_time_series(project.series_path(name)).warnings]
             except basin.BasinError as exc:

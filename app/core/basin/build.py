@@ -22,6 +22,7 @@ from ..project import (
     BASIC,
     DEFAULT_PORTFOLIO,
     PORTFOLIO_DIR,
+    PROJECT_FILE,
     REPORT_DIR,
     SCHEMA_VERSION,
     Project,
@@ -359,7 +360,71 @@ def create_basin(database: BasinDatabase, region: str, geometry, point, folder, 
     database.check(region)
     existed = folder.exists()
     folder.mkdir(parents=True, exist_ok=True)
+    try:
+        work = _build(database, region, geometry, point, folder, info, progress, cancel, outlet)
+        for item in work.iterdir():
+            item.replace(folder / item.name)
+        work.rmdir()
+    except BaseException:
+        if not existed:
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return Project.open(folder)
+
+
+def replace_basin(database: BasinDatabase, region: str, geometry, point, folder, info: dict,
+                  progress=None, cancel: threading.Event | None = None,
+                  outlet=None) -> Project:
+    """Delineate again the basin of an existing project and clip the database again.
+
+    The new layers are built apart (folder/_creating); the project is only
+    touched when they are complete. Then 01-Basins ... 04-Report and
+    project.json are replaced: portfolios, entered values and results are
+    cleared because they depend on the basin. The project information is kept.
+    If the swap fails, the previous files are put back.
+    """
+    folder = Path(folder)
+    if not (folder / PROJECT_FILE).is_file() and not (folder / "Project.mat").is_file():
+        raise BasinError("The folder is not a project")
+    if not str(info.get("name", "")).strip():
+        raise BasinError("Write a project name")
+    database.check(region)
+    work = _build(database, region, geometry, point, folder, info, progress, cancel, outlet)
+    previous = folder / "_replacing"
+    shutil.rmtree(previous, ignore_errors=True)
+    previous.mkdir()
+    moved, placed = [], []
+    try:
+        for item in work.iterdir():
+            target = folder / item.name
+            if target.exists():
+                target.replace(previous / item.name)
+                moved.append(item.name)
+        for item in list(work.iterdir()):
+            item.replace(folder / item.name)
+            placed.append(item.name)
+    except OSError as exc:
+        for name in placed:                      # undo: new files out, previous ones back
+            (folder / name).replace(work / name)
+        for name in moved:
+            (previous / name).replace(folder / name)
+        shutil.rmtree(work, ignore_errors=True)
+        previous.rmdir()
+        raise BasinError("The project files are in use (is a layer open in another program?). "
+                         f"Nothing was changed: {exc}") from exc
+    work.rmdir()
+    shutil.rmtree(previous, ignore_errors=True)
+    return Project.open(folder)
+
+
+def _build(database, region, geometry, point, folder: Path, info: dict, progress, cancel,
+           outlet) -> Path:
+    """Build every layer and project.json in folder/_creating; return that folder.
+
+    Nothing is left behind if it fails or is cancelled.
+    """
     work = folder / "_creating"
+    shutil.rmtree(work, ignore_errors=True)
     builder = Builder(database, region, geometry, work, progress, cancel)
     try:
         builder.run(info, point)
@@ -373,19 +438,48 @@ def create_basin(database: BasinDatabase, region: str, geometry, point, folder, 
             "portfolio": dict(DEFAULT_PORTFOLIO), "inputs": {}, "results": {},
         }
         Project(work, data).save()
-        for item in work.iterdir():
-            item.replace(folder / item.name)
-        work.rmdir()
     except BaseException as exc:
         # Close the files still held by GDAL, or Windows does not let them be deleted
         traceback.clear_frames(exc.__traceback__)
         builder._mask = None
         gc.collect()
         shutil.rmtree(work, ignore_errors=True)
-        if not existed:
-            shutil.rmtree(folder, ignore_errors=True)
         raise
-    return Project.open(folder)
+    return work
+
+
+def saved_basin(folder):
+    """(polygon, (lon, lat) of the outlet point) saved in a project, or (None, None).
+
+    The polygon is read from 01-Basins/Basin.shp (WGS 84), as MATLAB saves it.
+    """
+    folder = Path(folder)
+    source = ogr.Open(str(folder / "01-Basins" / "Basin.shp"))
+    if source is None:
+        return None, None
+    layer = source.GetLayer()
+    parts = ogr.Geometry(ogr.wkbMultiPolygon)
+    for feature in layer:
+        geometry = feature.GetGeometryRef()
+        if geometry is None:
+            continue
+        geometry = geometry.Clone()
+        if geometry.GetGeometryType() in (ogr.wkbPolygon, ogr.wkbPolygon25D):
+            parts.AddGeometry(geometry)
+        else:
+            for i in range(geometry.GetGeometryCount()):
+                parts.AddGeometry(geometry.GetGeometryRef(i))
+    point = None
+    points = ogr.Open(str(folder / "01-Basins" / "Point.shp"))
+    if points is not None:
+        feature = points.GetLayer().GetNextFeature()
+        if feature is not None and feature.GetGeometryRef() is not None:
+            point = (feature.GetGeometryRef().GetX(), feature.GetGeometryRef().GetY())
+        feature = None
+    layer = source = points = None
+    if parts.GetGeometryCount() == 0:
+        return None, point
+    return parts, point
 
 
 # ---------------------------------------------------------------- geometry

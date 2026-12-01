@@ -18,14 +18,18 @@ La app reemplazará por completo a la herramienta MATLAB: empieza en la delimita
 ## Flujo
 
 ```
-Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → preparar datos)
+Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y recortar la base)
         →  Cuenca
         →  Indicadores, por bloque temático (como en MATLAB)
         →  Resumen  →  Reporte (solo configuración y exportación)
            Asistente: panel plegable en todas las pantallas
 ```
 
-- **Cuenca:** mapa con capas y resumen.
+- **Panel lateral en tres pasos**, en orden: ① *Basin* (crear o abrir el proyecto), ② *Indicators* (los cinco bloques, con su avance) y ③ *Results* (*Summary* y *Report*). Cada paso muestra si está hecho (✓), en curso o bloqueado, y qué falta: los indicadores necesitan una cuenca y los resultados al menos un indicador calculado.
+- **Cuenca:** mapa con capas y resumen. *Edit project info* cambia nombre, autor y descripción; *Edit basin* vuelve a delimitar la cuenca del mismo proyecto:
+  - La delimitación es un **borrador**: se dibuja sobre la cuenca guardada (punteada), con las dos áreas, y se puede repetir con otros puntos. *Discard and close* vuelve sin cambiar nada.
+  - **Save and clip database** pide confirmación ("Overwrite the basin?"), recorta la base y reemplaza `01-Basins` … `04-Report` y `project.json`. Se borran los indicadores calculados, los portafolios y los valores ingresados, porque dependen de la cuenca; se conserva la información del proyecto.
+  - Al volver a *Edit basin* aparece la cuenca guardada (`01-Basins/Basin.shp`). Otra cuenca en otra carpeta es un proyecto nuevo (*Change project… → New basin project*).
 - **Bloques temáticos:** *Agricultural practices*, *Demand management*, *Green and gray infrastructure*, *Land conservation and restoration* y *WASH*. Cada uno tiene las pestañas, descripciones, subactividades y objetivos de la app MATLAB. Cada pestaña muestra datos, botón de cálculo, resultado y método.
   - En agricultura y conservación, el área del portafolio está arriba del bloque y los píxeles cambian en el mapa al moverla. Cada actividad se recalcula por separado y queda marcada como desactualizada si cambia el área. Conservación conserva el campo *Conservation (%)*.
 - **Resumen:** los 20 indicadores agrupados por bloque, con su estado; al elegir uno se abre su pestaña.

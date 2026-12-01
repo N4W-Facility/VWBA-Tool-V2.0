@@ -16,6 +16,8 @@ Módulo `app/core/basin/`. Reemplaza a `App_3_CreateBasins` y `ClipInfo.m` de MA
 
 El proyecto se arma en una subcarpeta temporal: si algo falla o se cancela, la carpeta elegida queda como estaba. Solo se aceptan carpetas nuevas o vacías.
 
+Los pasos 1–3 son un **borrador** (*Delineate basin*): no escriben nada y se pueden repetir. Los pasos 4–7 corren al pulsar **Save and clip database**. Con *Edit basin* se usan los mismos pasos sobre un proyecto existente (`replace_basin`): se construye en `_creating/`, se confirma la sobrescritura y se reemplazan las carpetas; si el cambio falla, se restauran las anteriores.
+
 ## Verificación contra MATLAB
 
 Se recortó la base con **la misma cuenca** de `Project_Dummy` y se comparó con lo que generó MATLAB (`tests/test_basin.py`):

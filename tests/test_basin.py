@@ -197,6 +197,45 @@ class Basin(unittest.TestCase):
                    "endowment": "150", "own_total": False, "bio": True, "carbon": True}
         self.assertTrue(api.report(options, "html")["ok"])
 
+        # Edit basin: the delineation is a draft; replace_basin overwrites and clears results
+        saved = api.saved_basin()["data"]
+        self.assertTrue(saved["basin"] and saved["bounds"])
+        np.testing.assert_allclose(saved["point"], OUTLET, atol=1e-6)
+        calculated = lambda state: [k for k, v in state["indicators"].items() if v["value"] is not None]
+        self.assertTrue(calculated(api.state()["data"]["project"]))
+        self.assertFalse(api.replace_basin()["ok"])             # nothing delineated yet
+        api.delineate_basin(str(OUTLET[1] - .01), str(OUTLET[0]))
+        self.assertEqual(sorted(p.name for p in folder.iterdir())[:1], ["01-Basins"])
+        self.assertTrue(api.replace_basin()["ok"])
+        limit = time.time() + 120
+        while not (job := api.basin_progress()["data"])["done"] and time.time() < limit:
+            time.sleep(0.2)
+        self.assertEqual(job["error"], "")
+        state = job["state"]["project"]
+        self.assertEqual(state["name"], "New basin")
+        self.assertEqual(state["info"]["company"], "TNC")
+        self.assertEqual(calculated(state), [])
+        self.assertFalse((folder / "_creating").exists() or (folder / "_replacing").exists())
+        self.assertNotEqual(api.saved_basin()["data"]["point"], saved["point"])
+
+    def test_6_replace_failure_keeps_the_basin(self):
+        """If the new basin cannot be built, the saved one is not touched."""
+        result = self.basin.delineate(self.db, *OUTLET, self.cache)
+        folder = self.work / "keep"
+        self.basin.create_basin(self.db, result.region, result.geometry, OUTLET, folder,
+                                {"name": "Keep"})
+        before = sorted((p.relative_to(folder), p.stat().st_size) for p in folder.rglob("*"))
+        cancel = threading.Event()
+        with self.assertRaises(self.basin.BasinError):
+            self.basin.replace_basin(self.db, result.region, result.geometry, OUTLET, folder,
+                                     {"name": "Keep"}, lambda i, n, label: i == 3 and cancel.set(),
+                                     cancel)
+        after = sorted((p.relative_to(folder), p.stat().st_size) for p in folder.rglob("*"))
+        self.assertEqual(after, before)
+        with self.assertRaises(self.basin.BasinError):
+            self.basin.replace_basin(self.db, result.region, result.geometry, OUTLET,
+                                     self.work / "not_a_project", {"name": "x"})
+
 
 if __name__ == "__main__":
     unittest.main()
