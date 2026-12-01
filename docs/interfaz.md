@@ -25,6 +25,11 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
            Asistente: panel plegable en todas las pantallas
 ```
 
+- **Mapa (Leaflet):** selector *Base map* en cada mapa. Por defecto **Satellite (Esri)**; también satélite con etiquetas, topográfico, calles y gris claro (todos de Esri: gratis con atribución y sin clave) y **Relief (offline)**, el relieve de la base de datos. La elección se recuerda en el equipo.
+  - Sin internet (o si el proxy bloquea a Esri), el mapa pasa solo a *Relief (offline)* y lo avisa.
+  - No se usan: Google (sus términos exigen una clave de pago), los servidores de OpenStreetMap (rechazan páginas abiertas desde un archivo, sin *Referer*) ni CARTO (ahora pide clave; sus teselas salen con «API KEY REQUIRED»).
+  - Las imágenes de la app (capas, portafolios, relieve) están en latitud/longitud; antes de dibujarlas se reproyectan fila por fila a Web Mercator (`warp` en `componentes.js`), para que los píxeles caigan exactos sobre el mapa base.
+  - El mapa se reencuadra al cambiar de tamaño hasta que el usuario lo mueve; *⤢* vuelve a encuadrar la cuenca.
 - **Panel lateral en tres pasos**, en orden: ① *Basin* (crear o abrir el proyecto), ② *Indicators* (los cinco bloques, con su avance) y ③ *Results* (*Summary* y *Report*). Cada paso muestra si está hecho (✓), en curso o bloqueado, y qué falta: los indicadores necesitan una cuenca y los resultados al menos un indicador calculado.
 - **Cuenca:** mapa con capas y resumen. *Edit project info* cambia nombre, autor y descripción; *Edit basin* vuelve a delimitar la cuenca del mismo proyecto:
   - Si el punto se mueve más de 5 km para llegar a un río, aparece un aviso destacado (pasa en el mar o lejos de ríos de la base).

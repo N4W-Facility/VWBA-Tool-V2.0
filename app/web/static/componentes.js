@@ -51,43 +51,136 @@ async function busy(button, text, action) {
   finally { button.disabled = false; button.textContent = label; }
 }
 
-/* ---------- map ---------- */
-const images = new Map();
-function image(url, onload) {
-  let item = images.get(url);
-  if (!item) {
-    item = new Image();
-    item.src = url;
-    if (images.size > 60) images.delete(images.keys().next().value);
-    images.set(url, item);
-  }
-  if (!item.complete) item.addEventListener("load", onload, { once: true });
-  return item.complete && item.naturalWidth ? item : null;
+/* ---------- map: Leaflet with base maps; our layers are drawn on top ---------- */
+// Tile base maps (Web Mercator), all from Esri: free with attribution and no key.
+// Not used: Google (its terms need a paid key), OpenStreetMap's servers (they reject
+// pages opened from a file, without Referer) and CARTO (now asks for an API key).
+const BASEMAPS = {
+  satellite: { label: "Satellite (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics, GIS User Community", maxNativeZoom: 18 },
+  hybrid: { label: "Satellite with labels (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics, GIS User Community", maxNativeZoom: 18 },
+  topo: { label: "Topographic (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, FAO, NOAA, USGS, OpenStreetMap contributors", maxNativeZoom: 18 },
+  streets: { label: "Streets (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors", maxNativeZoom: 18 },
+  light: { label: "Light gray (Esri)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors", maxNativeZoom: 16 },
+  relief: { label: "Relief (offline)" },          // shaded relief from the database, no internet needed
+};
+const DEFAULT_BASEMAP = "satellite";
+function savedBasemap() {
+  try { const v = localStorage.getItem("vwba.basemap"); return BASEMAPS[v] ? v : DEFAULT_BASEMAP; } catch { return DEFAULT_BASEMAP; }
 }
+function saveBasemap(name) { try { localStorage.setItem("vwba.basemap", name); } catch { /* storage off */ } }
+let offlineNoticed = false;
+
+/* Our images are on a latitude/longitude grid; the base maps are Web Mercator.
+   Each image is warped row by row (nearest row) so its pixels fall in place. */
+const MAX_LAT = 85.05;
+const mercY = lat => Math.log(Math.tan(Math.PI / 4 + Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)) * Math.PI / 360));
+const warped = new Map();
+function warp(url, bounds) {
+  const key = `${bounds.join(",")}|${url}`;
+  if (!warped.has(key)) {
+    warped.set(key, new Promise((resolve, reject) => {
+      const picture = new Image();
+      picture.onerror = () => reject(new Error("The map image could not be read"));
+      picture.onload = () => {
+        const [, south, , north] = bounds, w = picture.naturalWidth, h = picture.naturalHeight;
+        const top = mercY(north), bottom = mercY(south);
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        for (let j = 0; j < h; j++) {
+          const y = top - (j + .5) / h * (top - bottom);
+          const lat = (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI;
+          const row = Math.min(h - 1, Math.max(0, Math.floor((north - lat) / (north - south) * h)));
+          ctx.drawImage(picture, 0, row, w, 1, 0, j, w, 1);
+        }
+        canvas.toBlob(blob => resolve(URL.createObjectURL(blob)));
+      };
+      picture.src = url;
+    }));
+    if (warped.size > 40) warped.delete(warped.keys().next().value);
+  }
+  return warped.get(key);
+}
+const box = ([west, south, east, north]) => [[Math.max(-MAX_LAT, south), west], [Math.min(MAX_LAT, north), east]];
+const latlngs = parts => (parts ?? []).map(part => part.map(([lon, lat]) => [lat, lon]));
 
 class MapView {
-  /* options: data (map_data), layer, layers {name: label}, loadLayer(name) -> Promise,
-     relief -> {image, bounds}, overlay -> {image, color, label} */
+  /* options: data (map_data: bounds, rows, cols, basin, rivers, outlet, saved, marker, countries),
+     layer, layers {name: label}, loadLayer(name) -> Promise, relief -> {image, bounds},
+     overlay -> {image, color, label}, onClick(lon, lat), onView([west, south, east, north]) */
   constructor(options) {
     this.o = options;
     this.layer = null;
     this.timer = null;
-    this.canvas = el("canvas", { "aria-label": "Map" });
+    this.images = {};                                   // slot -> {url, layer}
+    // inline position: Leaflet sets "relative" on a container it cannot measure yet (not in the page)
+    this.holder = el("div", { class: "map-canvas", "aria-label": "Map", style: "position:absolute;inset:0" });
     this.legend = el("div", { class: "map-box legend", hidden: true });
     this.readout = el("div", { class: "map-box readout" }, "Move over the map");
     const tool = (title, text, action) => el("button", { class: "btn", type: "button", title, onclick: action }, text);
-    const tools = el("div", { class: "map-tools" }, tool("Zoom in", "+", () => this.zoom(1.4)),
-      tool("Zoom out", "−", () => this.zoom(1 / 1.4)), tool("Fit basin", "⤢", () => this.fit()));
-    this.node = el("div", { class: "map" }, this.canvas, tools, this.legend, this.readout);
+    const tools = el("div", { class: "map-tools" }, tool("Zoom in", "+", () => this.map.zoomIn()),
+      tool("Zoom out", "−", () => this.map.zoomOut()), tool("Fit basin", "⤢", () => { this.touched = false; this.fit(); }));
+    const base = el("select", { "aria-label": "Base map", onchange: e => { saveBasemap(e.target.value); this.base(e.target.value); } },
+      Object.entries(BASEMAPS).map(([key, b]) => el("option", { value: key }, b.label)));
+    base.value = savedBasemap();
+    this.baseSelect = base;
+    const boxes = [el("label", {}, "Base map ", base)];
     if (options.layers) {
       const select = el("select", { "aria-label": "Layer", onchange: e => this.show(e.target.value) },
         options.data.layers.map(name => el("option", { value: name }, options.layers[name])));
       select.value = options.layer;
-      this.node.append(el("div", { class: "map-box layers" }, "Layer ", select));
+      boxes.push(el("label", {}, "Layer ", select));
     }
+    this.node = el("div", { class: "map" }, this.holder, tools, el("div", { class: "map-box layers" }, ...boxes), this.legend, this.readout);
+    this.map = L.map(this.holder, { zoomControl: false, attributionControl: true, preferCanvas: true, worldCopyJump: false,
+      zoomSnap: .25, wheelPxPerZoomLevel: 90, minZoom: 1,
+      fadeAnimation: false });   // tiles appear at once (lighter on PCs without a GPU)
+    this.map.attributionControl.setPrefix(false);
+    this.vectors = L.layerGroup().addTo(this.map);
+    this.map.createPane("images").style.zIndex = 350;      // above tiles, below vectors
     this.bind();
-    new ResizeObserver(() => { if (!this.view) this.fit(); else this.draw(); }).observe(this.node);
+    this.base(base.value);
+    new ResizeObserver(() => {
+      const [w, h] = this.size();
+      if (!w || !h) return;
+      this.map.invalidateSize({ pan: false });
+      // Until the user moves the map, keep the chosen extent in view when the layout changes
+      if (!this.touched) this.fit(this.pending ?? this.extent);
+    }).observe(this.node);
     if (options.layer) this.show(options.layer);
+    this.draw();
+  }
+  size() { return [this.holder.clientWidth, this.holder.clientHeight]; }
+  base(name) {
+    for (const layer of this.tiles ?? []) layer.remove();
+    this.tiles = [];
+    this.basemap = name;
+    const b = BASEMAPS[name];
+    if (b.url) {
+      const options = { attribution: b.attribution, subdomains: b.subdomains ?? "abc", maxNativeZoom: b.maxNativeZoom, maxZoom: 21, detectRetina: false };
+      const tiles = L.tileLayer(b.url, options).addTo(this.map);
+      let loaded = 0, failed = 0;
+      tiles.on("tileload", () => { loaded += 1; });
+      tiles.on("tileerror", () => {
+        failed += 1;
+        // No internet (or a proxy that blocks the server): use the offline relief instead
+        if (failed >= 6 && !loaded && this.basemap === name) {
+          this.baseSelect.value = "relief"; this.base("relief");
+          if (!offlineNoticed) { offlineNoticed = true; toast("The base map could not be downloaded (no internet?). Showing the offline relief."); }
+        }
+      });
+      this.tiles.push(tiles);
+      if (b.labels) this.tiles.push(L.tileLayer(b.labels, { ...options, attribution: "" }).addTo(this.map));
+    }
+    this.draw();
   }
   async show(name) {
     this.wanted = name;
@@ -97,51 +190,20 @@ class MapView {
     } catch (error) { report_error(error); }
   }
   set(changes) { Object.assign(this.o, changes); this.draw(); }
-  size() { return [this.node.clientWidth, this.node.clientHeight]; }
   fit(bounds = this.o.data.bounds) {
     const [w, h] = this.size();
-    if (!w || !h) return;
-    const k = Math.cos((bounds[1] + bounds[3]) / 2 * Math.PI / 180);
-    const scale = .84 * Math.min(w / ((bounds[2] - bounds[0]) * k), h / (bounds[3] - bounds[1]));
-    this.view = { lon: (bounds[0] + bounds[2]) / 2, lat: (bounds[1] + bounds[3]) / 2, scale, k };
-    this.draw();
-    this.moved();
-  }
-  xy(lon, lat) {
-    const [w, h] = this.size(), v = this.view;
-    return [w / 2 + (lon - v.lon) * v.scale * v.k, h / 2 - (lat - v.lat) * v.scale];
-  }
-  lonlat(x, y) {
-    const [w, h] = this.size(), v = this.view;
-    return [v.lon + (x - w / 2) / (v.scale * v.k), v.lat - (y - h / 2) / v.scale];
+    if (!w || !h || !bounds) { this.pending = bounds; return; }
+    this.pending = null;
+    this.extent = bounds;
+    // room for the boxes: base map and layer (top left), legend and readout (bottom)
+    this.map.fitBounds(box(bounds), { paddingTopLeft: [24, 90], paddingBottomRight: [24, 56], animate: false });
   }
   cell(lon, lat) {
     const { rows, cols, bounds } = this.o.data;
+    if (!rows || !bounds) return null;
     const c = Math.floor((lon - bounds[0]) / (bounds[2] - bounds[0]) * cols);
     const r = Math.floor((bounds[3] - lat) / (bounds[3] - bounds[1]) * rows);
     return c >= 0 && c < cols && r >= 0 && r < rows ? r * cols + c : null;
-  }
-  /* Tells the screen where the map is looking, once it stops moving. */
-  moved() {
-    if (!this.o.onView || !this.view) return;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      if (!this.node.isConnected) return;
-      const [w, h] = this.size();
-      this.o.onView([...this.lonlat(0, h), ...this.lonlat(w, 0)]);
-    }, 350);
-  }
-  zoom(factor, x, y) {
-    if (!this.view) return;
-    const [w, h] = this.size();
-    x ??= w / 2; y ??= h / 2;
-    const before = this.lonlat(x, y);
-    this.view.scale *= factor;
-    const after = this.lonlat(x, y);
-    this.view.lon += before[0] - after[0];
-    this.view.lat += before[1] - after[1];
-    this.draw();
-    this.moved();
   }
   describe(lon, lat) {
     let text = `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
@@ -152,70 +214,56 @@ class MapView {
     return `${text} · ${found ? found.label : fmt(value)}`;
   }
   bind() {
-    let drag = null;
-    const c = this.canvas;
-    c.addEventListener("wheel", e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.offsetX, e.offsetY); }, { passive: false });
-    c.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, far: 0 }; try { c.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } });
-    c.addEventListener("pointermove", e => {
-      if (!this.view) return;
-      if (drag) {
-        this.view.lon -= (e.clientX - drag.x) / (this.view.scale * this.view.k);
-        this.view.lat += (e.clientY - drag.y) / this.view.scale;
-        drag = { x: e.clientX, y: e.clientY, far: drag.far + Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) };
-        this.draw();
-        this.moved();
-      }
-      this.readout.textContent = this.describe(...this.lonlat(e.offsetX, e.offsetY));
+    this.map.on("mousemove", e => { const p = e.latlng.wrap(); this.readout.textContent = this.describe(p.lng, p.lat); });
+    this.map.on("click", e => { const p = e.latlng.wrap(); this.o.onClick?.(p.lng, p.lat); });
+    // Tells the screen where the map is looking, once it stops moving
+    this.map.on("moveend", () => {
+      if (!this.o.onView) return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => {
+        if (!this.node.isConnected) return;
+        const b = this.map.getBounds();
+        this.o.onView([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+      }, 350);
     });
-    c.addEventListener("pointerup", e => {
-      // A click without dragging chooses a point
-      if (drag && drag.far < 5 && this.o.onClick) this.o.onClick(...this.lonlat(e.offsetX, e.offsetY));
-      drag = null;
-    });
+    if (this.o.onClick) this.holder.classList.add("picking");
+    for (const event of ["pointerdown", "wheel"]) this.holder.addEventListener(event, () => { this.touched = true; }, { passive: true });
   }
-  paint(ctx, url, bounds, alpha = 1, smooth = false) {
-    const picture = image(url, () => this.draw());
-    if (!picture) return;
-    const [x0, y0] = this.xy(bounds[0], bounds[3]), [x1, y1] = this.xy(bounds[2], bounds[1]);
-    ctx.globalAlpha = alpha;
-    ctx.imageSmoothingEnabled = smooth;
-    ctx.drawImage(picture, x0, y0, x1 - x0, y1 - y0);
-    ctx.globalAlpha = 1;
-  }
-  path(ctx, parts, close) {
-    ctx.beginPath();
-    for (const part of parts) {
-      part.forEach(([lon, lat], i) => { const p = this.xy(lon, lat); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); });
-      if (close) ctx.closePath();
-    }
-    ctx.stroke();
+  /* One image per slot (relief, layer, overlay), replaced only when it changes */
+  image(slot, url, bounds, opacity, crisp) {
+    const old = this.images[slot];
+    if (!url || !bounds) { old?.layer?.remove(); delete this.images[slot]; return; }
+    if (old && old.url === url && old.bounds === bounds.join()) { old.layer?.setOpacity(opacity); return; }
+    old?.layer?.remove();
+    const item = { url, bounds: bounds.join(), layer: null };
+    this.images[slot] = item;
+    warp(url, bounds).then(warpedUrl => {
+      if (this.images[slot] !== item) return;
+      item.layer = L.imageOverlay(warpedUrl, box(bounds), { pane: "images", opacity, className: crisp ? "crisp" : "", interactive: false }).addTo(this.map);
+      item.layer.getElement().style.zIndex = { relief: 1, layer: 2, overlay: 3 }[slot];
+    }).catch(report_error);
   }
   draw() {
-    if (!this.view || !this.node.isConnected) return;
-    const [w, h] = this.size(), ratio = devicePixelRatio || 1;
-    this.canvas.width = w * ratio; this.canvas.height = h * ratio;
-    const ctx = this.canvas.getContext("2d");
-    ctx.scale(ratio, ratio);
-    const { data, relief, overlay } = this.o;
-    if (data.countries) { ctx.strokeStyle = "#8a9499"; ctx.lineWidth = .8; this.path(ctx, data.countries, false); }
-    if (relief) this.paint(ctx, relief.image, relief.bounds, this.o.layers ? .55 : .85, true);
-    if (this.layer) this.paint(ctx, this.layer.image, data.bounds, overlay ? .5 : .88);
-    if (overlay?.image) this.paint(ctx, overlay.image, data.bounds);
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#2a78d6"; ctx.lineWidth = 1.6; this.path(ctx, data.rivers, false);
+    if (!this.map) return;
+    const { data, relief, overlay } = this.o, offline = this.basemap === "relief";
+    this.image("relief", offline ? relief?.image : null, relief?.bounds, this.o.layers ? .55 : .85, false);
+    this.image("layer", this.layer?.image, data.bounds, overlay ? .5 : .82, true);
+    this.image("overlay", overlay?.image, data.bounds, 1, true);
+    const v = this.vectors;
+    v.clearLayers();
+    // Country borders help only without a base map (the base maps already show them)
+    if (offline && data.countries) L.polyline(latlngs(data.countries), { color: "#8a9499", weight: .8, interactive: false }).addTo(v);
+    if (data.rivers?.length) L.polyline(latlngs(data.rivers), { color: "#4aa3ff", weight: 1.6, interactive: false }).addTo(v);
     if (data.saved?.length) {                       // basin saved in the project, while editing
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5; this.path(ctx, data.saved, true);
-      ctx.strokeStyle = "#6b6b6b"; ctx.lineWidth = 1.6; this.path(ctx, data.saved, true);
-      ctx.setLineDash([]);
+      L.polygon(latlngs(data.saved), { color: "#ffffff", weight: 3.5, dashArray: "6 4", fill: false, interactive: false }).addTo(v);
+      L.polygon(latlngs(data.saved), { color: "#6b6b6b", weight: 1.6, dashArray: "6 4", fill: false, interactive: false }).addTo(v);
     }
-    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; this.path(ctx, data.basin, true);
-    ctx.strokeStyle = "#111111"; ctx.lineWidth = 1.8; this.path(ctx, data.basin, true);
+    if (data.basin?.length) {
+      L.polygon(latlngs(data.basin), { color: "#ffffff", weight: 4, fill: false, interactive: false }).addTo(v);
+      L.polygon(latlngs(data.basin), { color: "#111111", weight: 1.8, fill: false, interactive: false }).addTo(v);
+    }
     for (const [at, color] of [[data.marker, "#c2255c"], [data.outlet, "#111111"]]) {
-      if (!at) continue;
-      ctx.beginPath(); ctx.arc(...this.xy(...at), 6, 0, 7);
-      ctx.fillStyle = color; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+      if (at) L.circleMarker([at[1], at[0]], { radius: 6, color: "#ffffff", weight: 2, fillColor: color, fillOpacity: 1, interactive: false }).addTo(v);
     }
     this.drawLegend();
   }

@@ -47,7 +47,8 @@ página (static/*.js) ──window.pywebview.api──► api.py ──► core/
 | `__init__.py` | Abre la ventana (WebView2), sin abrir puertos de red |
 | `api.py` | Todo lo que la página puede pedir. Cada método público responde `{ok, data}` o `{ok, error}`; lo demás empieza por `_` |
 | `static/app.js` | Pantallas |
-| `static/componentes.js` | Utilidades, mapa (canvas) y gráficas |
+| `static/componentes.js` | Utilidades, mapa (Leaflet, con mapas base) y gráficas |
+| `static/vendor/leaflet/` | Leaflet 1.9.4 (licencia BSD-2), guardado en la app: no depende de un CDN |
 | `static/asistente.js` | Panel del chat |
 
 La página no calcula nada. Todo texto se inserta como texto (nunca como HTML). Las imágenes del mapa las prepara `core/maps.py` y los shapefiles los lee `core/vector.py`.

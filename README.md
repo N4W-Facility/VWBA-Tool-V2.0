@@ -84,7 +84,7 @@ La ventana usa **Microsoft Edge WebView2** (incluido en Windows 11). El asistent
 /mnt/c/Users/jonathan.nogales/AppData/Local/Programs/Ollama/ollama.exe pull qwen3:4b
 ```
 
-Sin Ollama la app funciona igual; solo el asistente queda no disponible.
+Sin Ollama la app funciona igual; solo el asistente queda no disponible. Los mapas base (satélite, topográfico, calles) se descargan de Esri y necesitan internet; sin conexión se usa el relieve de la base de datos.
 
 ## Uso diario
 
