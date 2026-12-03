@@ -22,6 +22,9 @@ Actualizado: 2026-11-30
 | El `.exe` no abre en este PC | Windows respondió *Acceso denegado*. Causa probable: política de seguridad (sin confirmar). Consultar con TI. |
 | `.exe` sin verificar | No se ha compilado desde que se añadieron `scipy` y `matplotlib`. Antes pesaba 216 MB. |
 | Encabezado y pestañas | Las pestañas no tienen separación uniforme. |
+| `Project_Dummy` modificado | El 2026-12-01 (15:09) se volvió a delimitar su cuenca con la app nueva: cambiaron las capas y `project.json` (cuenca de 17,489 ha), pero `Project.mat` sigue siendo el de MATLAB (7,726 ha). Las pruebas copian el proyecto sin `project.json`, así que leen `Project.mat` con capas de otra cuenca. Por eso fallan 5 pruebas de `tests.test_web` (portafolios, `ap1`, reporte y asistente). Hay que restaurar el original de MATLAB. |
+| Precipitación de capa y de serie | En `Project_Dummy`, la capa `P` da en promedio unos 1,100 mm/año y la serie `P.csv` 1,288 mm/año (2013–2022). Deben ser fuentes o periodos distintos. La pestaña *Climate* usa la capa para las medias y la serie para la gráfica mensual. |
+| Lagos y humedales | En `Project_Dummy`, `LakesArea` es el 65 % de la cuenca (11,414 de 17,489 ha), aunque el mapa es casi todo agricultura. Revisar la capa `Lakes` o cómo se calcula. |
 
 ## Errores de MATLAB corregidos en Python
 
@@ -72,6 +75,7 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Los campos sin valor o fuera de los límites de MATLAB muestran un mensaje.
 - Se quitó el campo *TNC acres*, que no intervenía en ningún cálculo.
 - Si un portafolio no puede elegir ningún píxel (cuenca sin área disponible, o área menor que un píxel), se muestra un mensaje en lugar de calcular sobre un portafolio vacío.
+- La pantalla *Basin* añade información que MATLAB no tenía: países, coberturas hoy y futuras, y clima (pestañas *Overview*, *Land cover* y *Climate*; ver [interfaz.md](interfaz.md)).
 - *Edit basin* (como en MATLAB) vuelve a delimitar la cuenca del proyecto. La delimitación es un borrador hasta pulsar *Save and clip database*, que pide confirmación y borra los resultados ([interfaz.md](interfaz.md)).
 
 ## Pendiente

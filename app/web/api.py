@@ -19,6 +19,7 @@ import numpy as np
 from ..assistant import DEFAULT_MODEL, Assistant, Ollama, OllamaError
 from ..assistant.knowledge import method_in_words
 from ..core import actions, maps
+from ..core.basin_profile import profile as build_profile
 from ..core.catalog import load_activities, load_blocks, reference_links
 from ..core.indicators import INDICATORS
 from ..core.numeric import pixel_area_deg
@@ -105,7 +106,6 @@ class Api:
         blocks = {view: {**block, "portfolio": "agricultural" if view == "agricultural"
                          else "conservation" if view == "conservation" else None}
                   for view, block in self._blocks.items()}
-        last = self._settings.last_project
         return {
             "blocks": blocks, "activities": activities,
             "indicators": [{"key": k, "activity": row["Activity"].replace("<br>", " "),
@@ -114,7 +114,6 @@ class Api:
             "metrics": list(METRIC_LABELS),
             "layers": {name: label for name, (label, _) in maps.LAYERS.items()},
             "colors": maps.PORTFOLIO_COLORS,
-            "recent": last if last and Path(last).is_dir() else "",
             "basin_steps": list(_basin_steps()),
             "state": self._state(),
         }
@@ -344,6 +343,13 @@ class Api:
                             lambda: maps.layer_image(name, project.layer(name)))
 
     @endpoint
+    def basin_profile(self):
+        """Location, land cover (today and business as usual) and climate of the basin."""
+        project = self._require()
+        return self._cached(("basin_profile",),
+                            lambda: build_profile(project, self._settings.database()))
+
+    @endpoint
     def relief(self):
         """Shaded relief around the basin from the database, or None."""
         project = self._require()
@@ -554,7 +560,7 @@ class Api:
             self._revision += 1                  # the page drops its maps and layers
             self._cache.clear()
         self._assistant.reset()
-        self._settings.last_project = str(project.folder)
+        self._settings.add_recent(project.folder)
         self._save_settings()
         return self._state()
 
@@ -566,7 +572,8 @@ class Api:
         state = {"database": str(database or ""),
                  "database_missing": database_missing(database) if database else [],
                  "theme": self._settings.theme,
-                 "model": self._model(), "project": None}
+                 "model": self._model(), "project": None,
+                 "recent": [p for p in self._settings.recent_projects if Path(p).is_dir()]}
         project = self._project
         if project is None:
             return state
@@ -755,10 +762,10 @@ class _AssistantHost:
         basin, portfolio = project.basin, project.portfolio
         header = (f"Project: {project.name} | organization: {state['info']['company'] or '-'} | "
                   f"accounting year: {state['info']['year'] or '-'}")
-        basin_line = (f"Basin area: {basin['area_m2'] / 1e4:,.0f} ha; forest: "
+        basin_line = (f"Basin area: {basin['area_m2'] / 1e4:,.0f} ha; forest area: "
                       f"{basin['forest_area_m2'] / 1e4:,.0f} ha; river length: "
-                      f"{basin['river_length_km']:,.1f} km; wetlands: "
-                      f"{basin['lakes_area_m2'] / 1e4:,.0f} ha; people: {basin['people']:,.0f}")
+                      f"{basin['river_length_km']:,.1f} km; lakes and wetlands area: "
+                      f"{basin['lakes_area_m2'] / 1e4:,.0f} ha; population: {basin['people']:,.0f}")
         portfolio_line = (
             "Area selected for the project (portfolios, not land use): agricultural "
             f"{portfolio['area_agricultural_ha']:,.0f} ha; conservation "

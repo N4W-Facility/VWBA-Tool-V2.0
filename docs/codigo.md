@@ -25,6 +25,7 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `layers.py` | `ClipInfo.m` | Capas de CN, carbono y almacenamiento en dosel |
 | `portfolio.py` | `Porfolio_AgriPrac`, `Porfolio_CR`, `Porfolio_CR_V2` | Portafolios espaciales |
 | `basin_metrics.py` | `ClipInfo.m`, `filterLinesByPolygonCoverage.m` | Área, bosque, humedales, biodiversidad, población, ríos |
+| `basin_profile.py` | — (nuevo, solo informativo) | Pantalla *Basin*: países y continente, coberturas hoy y *business as usual* (malla UTM de 300 m, como el área de bosque) y clima (medias de las capas `P` y `ETP`; gráfica mensual de las series) |
 | `timeseries.py` | `Read_TS`, `Processing_TS_*` | Lectura y escritura de series, promedio sobre la cuenca |
 | `plots.py` | `Plot_TS_SWY.m` | Figura `SPI.png` |
 | `report/` | `CreateReport.m`, `App_4_Report` | Métricas TNC, reporte HTML y `Report.csv` |

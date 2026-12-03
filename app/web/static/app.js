@@ -20,7 +20,7 @@ function setState(state) {
   const before = S?.project?.portfolio;
   S = state;
   document.documentElement.dataset.theme = S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  if (changed) Object.assign(UI, { tab: {}, area: {}, draft: {}, report: null, map: null, layers: {}, relief: undefined });
+  if (changed) Object.assign(UI, { tab: {}, area: {}, draft: {}, report: null, map: null, layers: {}, relief: undefined, profile: null });
   if (!S.project) return;
   for (const [kind, key] of Object.entries(AREA_KEY)) {
     // A new saved portfolio replaces the area on screen
@@ -47,7 +47,7 @@ function counts(view) {
 /* ---------- common pieces ---------- */
 const head = (title, sub, ...actions) => el("div", { class: "page-head" },
   el("div", {}, el("h1", {}, title), el("p", { class: "sub" }, sub)), el("div", { class: "row" }, actions));
-const stat = (label, value, unit) => el("div", { class: "stat" }, el("span", {}, label), el("b", {}, value), unit && el("small", {}, unit));
+const stat = (label, value, unit, title) => el("div", { class: "stat", title }, el("span", {}, label), el("b", {}, value), unit && el("small", {}, unit));
 const field = (label, input, badge, ...extra) => el("div", { class: "field" }, el("label", {}, el("span", {}, label), badge), input, ...extra);
 const textInput = (value, props = {}, unit) => el("div", { class: "input" },
   el("input", { ...props, value: String(value ?? "") }), unit && el("span", { class: "unit" }, unit));
@@ -163,7 +163,7 @@ function home() {
     if (state) { setState(state); go("basin"); }
   });
   const tile = (title, text, action, disabled, hint) => el("button", { class: "card tile", type: "button", disabled, onclick: action }, el("b", {}, title), el("span", { class: "note" }, text), hint ? el("span", { class: "hint" }, hint) : null);
-  const recent = S.project?.folder ?? C.recent;
+  const recent = S.recent ?? [];
   return el("div", { class: "home" },
     el("div", {}, el("h1", {}, "Volumetric Water Benefit Accounting"), el("p", { class: "sub" }, "Open a basin project to calculate its volumetric water benefits.")),
     databaseCard(),
@@ -171,8 +171,8 @@ function home() {
       el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
         el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of the MATLAB tool.")),
       tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); }, !databaseReady(), databaseReady() ? null : "Needs the global database (above).")),
-    recent ? el("h2", {}, "Recent") : null,
-    recent ? el("div", { class: "tiles" }, tile(recent.split(/[\\/]/).filter(Boolean).pop(), recent, open("open_project", recent))) : null);
+    recent.length ? el("h2", {}, "Recent") : null,
+    recent.length ? el("div", { class: "tiles" }, ...recent.map(folder => tile(folder.split(/[\\/]/).filter(Boolean).pop(), folder, open("open_project", folder)))) : null);
 }
 
 /* ---------- new basin project ---------- */
@@ -348,19 +348,76 @@ function later(build) {
 }
 
 /* ---------- basin ---------- */
+const BASIN_TABS = { overview: "Overview", cover: "Land cover", climate: "Climate" };
+const COVER_VIEWS = { today: "Today", bau: "Business as usual", change: "Change" };
 function basinScreen() {
-  const p = S.project.basin, info = S.project.info, n = counts();
+  const info = S.project.info;
+  UI.basinTab ??= "overview"; UI.cover ??= "today";
+  const mapLayer = () => UI.basinTab === "climate" ? "P" : UI.basinTab === "cover" && UI.cover === "bau" ? "LULC_BaU" : "LULC";
+  const tabs = el("div", { class: "tabs", role: "tablist" }), panel = el("div", {});
+  const paint = () => {
+    tabs.replaceChildren(...Object.entries(BASIN_TABS).map(([key, label]) => el("button", { type: "button", role: "tab", "aria-selected": String(UI.basinTab === key),
+      onclick: () => { UI.basinTab = key; paint(); UI.currentMap?.show(mapLayer()); } }, label)));
+    panel.replaceChildren(UI.basinTab === "overview" ? basinOverview() : later(async () => {
+      UI.profile ??= await api("basin_profile");
+      return UI.basinTab === "cover" ? landCover(UI.profile.land_cover, () => { paint(); UI.currentMap?.show(mapLayer()); }) : climatePanel(UI.profile.climate);
+    }));
+  };
+  paint();
   return el("div", {},
     head(S.project.name, info.description, button("Edit project info", editProject), button("Edit basin", e => busy(e.target, "Opening…", editBasin)), button("Go to indicators →", () => go("agricultural"), true)),
-    el("div", { class: "split" }, later(async () => (await projectMap()).node),
-      el("div", { class: "stack" },
-        el("div", { class: "stats" }, stat("Basin area", fmt(p.area_m2 / 1e4), "ha"), stat("Forest", fmt(p.forest_area_m2 / 1e4), "ha"), stat("River length", fmt(p.river_length_km, 1), "km"), stat("Wetlands", fmt(p.lakes_area_m2 / 1e4), "ha"), stat("People", fmt(p.people)), stat("Region", p.region || "—")),
-        el("div", { class: "card stack" }, el("h2", {}, "Progress"), el("div", { class: "progress" }, el("i", { style: `width:${n.ok / n.total * 100}%` })),
-          el("p", { class: "note" }, `${n.ok} of ${n.total} indicators calculated${n.stale ? ` · ${n.stale} outdated` : ""}`),
-          button("See summary", () => go("summary"))),
-        el("div", { class: "card stack" }, el("h2", {}, "Project"),
-          el("p", { class: "note" }, [info.author, info.company, info.year && `accounting year ${info.year}`].filter(Boolean).join(" · ") || "No project information yet."),
-          el("p", { class: "note" }, S.project.folder)))));
+    el("div", { class: "split basin" }, later(async () => (await projectMap({ layer: mapLayer() })).node),
+      el("div", { class: "card basin-side" }, tabs, panel)));
+}
+function basinOverview() {
+  const p = S.project.basin, n = counts();
+  const where = el("b", {}, "—");
+  const place = stat("Location", where, null, `Database zone ${p.region || "—"}`);
+  (UI.profile ? Promise.resolve(UI.profile) : api("basin_profile").then(r => UI.profile = r)).then(({ location: l }) => {
+    const countries = l.countries.length > 3 ? [...l.countries.slice(0, 3), `+${l.countries.length - 3}`] : l.countries;
+    where.textContent = [countries.join(", "), l.continent].filter(Boolean).join(" · ") || p.region || "—";
+  }).catch(report_error);
+  return el("div", { class: "stack" },
+    el("div", { class: "stats two" }, stat("Basin area", fmt(p.area_m2 / 1e4), "ha"), stat("Forest area", fmt(p.forest_area_m2 / 1e4), "ha"),
+      stat("River length", fmt(p.river_length_km, 1), "km"), stat("Lakes and wetlands area", fmt(p.lakes_area_m2 / 1e4), "ha"),
+      stat("Population", fmt(p.people), "people"), place),
+    el("div", { class: "mini-progress" }, el("span", { class: "note" }, "Indicators"), el("div", { class: "progress" }, el("i", { style: `width:${n.ok / n.total * 100}%` })),
+      el("span", { class: "note" }, `${n.ok} of ${n.total}${n.stale ? ` · ${n.stale} outdated` : ""}`)),
+    button("See summary", () => go("summary")));
+}
+/* Hectares of each land cover on the UTM grid of the forest area; shares of their sum. */
+function landCover(rows, repaint) {
+  if (!rows.length) return el("p", { class: "note" }, "No land cover in the basin.");
+  const seg = el("div", { class: "segmented" }, ...Object.entries(COVER_VIEWS).map(([key, label]) =>
+    el("button", { type: "button", "aria-pressed": String(UI.cover === key), onclick: () => { UI.cover = key; repaint(); } }, label)));
+  const bars = el("div", { class: "cover-bars" }), swatch = r => el("span", {}, el("span", { class: "swatch", style: `background:${r.color}` }), r.label);
+  if (UI.cover === "change") {
+    const max = Math.max(...rows.map(r => Math.abs(r.bau_ha - r.today_ha)), 1e-9);
+    rows.forEach(r => {
+      const d = r.bau_ha - r.today_ha, side = d < 0 ? "right" : "left";
+      bars.append(swatch(r), el("div", { class: "track" }, el("i", { style: `${side}:50%;width:${Math.abs(d) / max * 50}%;background:var(${d < 0 ? "--dry" : "--ok"})` }), el("span", { class: "axis" })),
+        el("span", { class: "num" }, `${d > 0 ? "+" : d < 0 ? "−" : ""}${fmt(Math.abs(d))} ha`, el("small", {}, `${fmt(r.today_ha)} → ${fmt(r.bau_ha)}`)));
+    });
+  } else {
+    const key = UI.cover === "bau" ? "bau_ha" : "today_ha", total = rows.reduce((a, r) => a + r[key], 0) || 1;
+    const max = Math.max(...rows.map(r => Math.max(r.today_ha, r.bau_ha)), 1e-9);
+    rows.forEach(r => bars.append(swatch(r), el("div", { class: "track" }, el("i", { style: `left:0;width:${r[key] / max * 100}%;background:${r.color}` })),
+      el("span", { class: "num" }, `${fmt(r[key])} ha`, el("small", {}, `${fmt(r[key] / total * 100, 1)} %`))));
+  }
+  const note = UI.cover === "change" ? "Business as usual minus today." : `Area of each land cover in the basin (${UI.cover === "bau" ? "business as usual scenario" : "today"}).`;
+  return el("div", { class: "stack" }, seg, bars, el("p", { class: "note" }, note));
+}
+function climatePanel(c) {
+  const aridity = c.p_mm && c.pet_mm ? c.p_mm / c.pet_mm : null;
+  const kind = aridity === null ? null : aridity >= .65 ? "humid" : aridity >= .5 ? "dry sub-humid" : aridity >= .2 ? "semi-arid" : "arid";
+  return el("div", { class: "stack" },
+    el("div", { class: "stats two" },
+      stat("Mean annual precipitation", fmt(c.p_mm), "mm/yr", "Mean of the precipitation layer in the basin"),
+      stat("Mean annual PET", fmt(c.pet_mm), "mm/yr", "Potential evapotranspiration: mean of its layer in the basin"),
+      stat("Aridity index (P / PET)", fmt(aridity, 2), kind, "UNEP: ≥ 0.65 humid; 0.5–0.65 dry sub-humid; 0.2–0.5 semi-arid; < 0.2 arid"),
+      stat("Series period", c.start ? `${c.start}–${c.end}` : "—", null, "Full years of the daily series of the project, used in the chart")),
+    c.monthly_p ? el("div", {}, el("h3", {}, "Monthly mean (daily series)"), climateChart(c.monthly_p, c.monthly_pet)) : el("p", { class: "note" }, "The project has no precipitation series."),
+    el("p", { class: "note" }, "Temperature is not in the database."));
 }
 function editProject() {
   const info = { ...S.project.info };

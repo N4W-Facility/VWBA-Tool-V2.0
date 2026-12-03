@@ -137,6 +137,7 @@ class MapView {
       const select = el("select", { "aria-label": "Layer", onchange: e => this.show(e.target.value) },
         options.data.layers.map(name => el("option", { value: name }, options.layers[name])));
       select.value = options.layer;
+      this.layerSelect = select;
       boxes.push(el("label", {}, "Layer ", select));
     }
     this.node = el("div", { class: "map" }, this.holder, tools, el("div", { class: "map-box layers" }, ...boxes), this.legend, this.readout);
@@ -184,6 +185,7 @@ class MapView {
   }
   async show(name) {
     this.wanted = name;
+    if (this.layerSelect) this.layerSelect.value = name;
     try {
       const layer = await this.o.loadLayer(name);
       if (this.wanted === name) { this.layer = layer; this.draw(); }
@@ -337,4 +339,29 @@ function seasonalCharts(s) {
   return el("div", { class: "stack chart" },
     el("div", {}, el("h2", {}, "Monthly SPI"), el("div", { class: "legend-row" }, key("--wet", "Wet month (SPI ≥ 0)"), key("--dry", "Dry month (SPI < 0)")), spi.root),
     el("div", {}, el("h2", {}, "Monthly recharge (m³)"), el("div", { class: "legend-row" }, key("--s1", "Without project"), key("--s2", "With project")), rec.root));
+}
+
+/* Monthly means of the basin: precipitation (bars) and PET (line), in mm. */
+function climateChart(rain, pet) {
+  const W = 360, H = 180, m = { l: 34, r: 6, t: 8, b: 20 }, months = "JFMAMJJASOND";
+  const ticks = niceTicks(0, Math.max(...rain, ...(pet ?? []), 1)), top = ticks[ticks.length - 1];
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Monthly precipitation and PET" });
+  const step = (W - m.l - m.r) / 12, x = i => m.l + (i + .5) * step, y = v => m.t + (1 - v / top) * (H - m.t - m.b);
+  for (const t of ticks) root.append(svg("line", { class: "grid", x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }),
+    svg("text", { x: m.l - 5, y: y(t) + 4, "text-anchor": "end" }, fmt(t)));
+  rain.forEach((v, i) => root.append(svg("rect", { x: x(i) - step * .3, y: y(v), width: step * .6, height: y(0) - y(v), rx: 1.5, fill: "var(--wet)" }),
+    svg("text", { x: x(i), y: H - 5, "text-anchor": "middle" }, months[i])));
+  if (pet) {
+    root.append(svg("polyline", { fill: "none", "stroke-width": 2, stroke: "var(--dry)", points: pet.map((v, i) => `${x(i)},${y(v)}`).join(" ") }));
+    pet.forEach((v, i) => root.append(svg("circle", { cx: x(i), cy: y(v), r: 2.5, fill: "var(--dry)" })));
+  }
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  rain.forEach((v, i) => {
+    const hit = svg("rect", { x: x(i) - step / 2, y: 0, width: step, height: H, fill: "transparent" });
+    hit.addEventListener("pointermove", e => tip(e, `${names[i]}\nPrecipitation ${fmt(v)} mm${pet ? `\nPET ${fmt(pet[i])} mm` : ""}`));
+    hit.addEventListener("pointerleave", () => tip(null));
+    root.append(hit);
+  });
+  const key = (color, text) => el("span", {}, el("span", { class: "swatch", style: `background:var(${color})` }), text);
+  return el("div", { class: "chart" }, el("div", { class: "legend-row" }, key("--wet", "Precipitation (mm)"), pet ? key("--dry", "PET (mm)") : null), root);
 }

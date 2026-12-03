@@ -80,6 +80,27 @@ h2 { font-size: 15px; }
 .stat span { font-size: 12px; color: var(--muted); display: block; }
 .stat b { font-size: 20px; }
 .stat small { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.stats.two { grid-template-columns: 1fr 1fr; }
+.stat[title] { cursor: help; }
+
+/* cuenca: mapa y pestañas Overview / Land cover / Climate */
+.split.basin { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; }
+@media (max-width: 1150px) { .split.basin { grid-template-columns: minmax(0, 1fr); } }
+.basin-side { padding-top: 0; }
+.basin-side .tabs { margin: 0 -16px 14px; padding: 0 8px; }
+.basin-side h3 { font-size: 13px; margin-bottom: 4px; }
+.mini-progress { display: flex; align-items: center; gap: 10px; }
+.mini-progress .progress { flex: 1; }
+.segmented { display: inline-flex; justify-self: start; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segmented button { border: 0; background: var(--panel); padding: 5px 12px; cursor: pointer; color: var(--muted); }
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button[aria-pressed="true"] { background: var(--active); color: var(--accent); font-weight: 600; }
+.cover-bars { display: grid; grid-template-columns: 120px minmax(0, 1fr) 96px; gap: 8px 10px; align-items: center; font-size: 13px; }
+.cover-bars .track { height: 14px; background: var(--soft); border-radius: 3px; position: relative; }
+.cover-bars .track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.cover-bars .track .axis { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.cover-bars .num { text-align: right; font-variant-numeric: tabular-nums; }
+.cover-bars .num small { display: block; color: var(--muted); font-size: 11px; line-height: 1.1; }
 .chip { font-size: 12px; border-radius: 99px; padding: 2px 9px; border: 1px solid currentColor; white-space: nowrap; }
 .chip.ok { color: var(--ok); } .chip.stale { color: var(--busy); } .chip.todo { color: var(--muted); } .chip.need { color: var(--accent); }
 .badge { font-size: 11px; border-radius: 4px; padding: 1px 6px; background: var(--active); color: var(--accent); }

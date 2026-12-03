@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maqueta · Basin (pestañas)</title>
+<link rel="stylesheet" href="../../../app/web/static/estilos.css">
+<style>
+  /* Solo de la maqueta: lo nuevo que tendría que pasar a estilos.css */
+  .split.basin { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; }
+  .mock-map { position: relative; height: 560px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #dfe6e2; }
+  .mock-map svg { width: 100%; height: 100%; display: block; }
+  .mock-map .tag { position: absolute; left: 10px; top: 10px; }
+  .side { padding: 0 16px 16px; }
+  .side .tabs { margin: 0 -16px 14px; padding: 0 8px; }
+  .stats.two { grid-template-columns: 1fr 1fr; }
+  .stat[title] { cursor: help; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+  .seg button { border: 0; background: var(--panel); padding: 5px 12px; cursor: pointer; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--active); color: var(--accent); font-weight: 600; }
+  .bars { display: grid; grid-template-columns: 110px minmax(0, 1fr) 92px; gap: 8px 10px; align-items: center; font-size: 13px; }
+  .bars .track { height: 14px; background: var(--soft); border-radius: 3px; position: relative; }
+  .bars .track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .bars .track .axis { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+  .bars .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars .num small { color: var(--muted); display: block; font-size: 11px; line-height: 1.1; }
+  .climate svg { width: 100%; height: 190px; display: block; }
+  .climate text { fill: var(--muted); font-size: 10px; }
+  .mini { display: flex; align-items: center; gap: 10px; }
+  .mini .progress { flex: 1; }
+  .proposal { background: var(--active); border: 1px dashed var(--accent); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="app" style="grid-template-columns: minmax(0, 1fr);">
+  <main id="main">
+    <div class="proposal">
+      <b>Maqueta</b> de la pantalla <i>Basin</i> con datos reales de <code>Project_Dummy</code>. La barra lateral y el asistente no se muestran.
+      Prueba las pestañas: la capa del mapa cambia con ellas. <button class="btn" id="theme" type="button">Light / dark</button>
+    </div>
+    <div class="page-head">
+      <div><h1 id="name"></h1><p class="sub">Basin of the project, its land cover and climate.</p></div>
+      <div class="row" style="display:flex; gap:8px;">
+        <button class="btn" type="button">Edit project info</button>
+        <button class="btn" type="button">Edit basin</button>
+        <button class="btn primary" type="button">Go to indicators →</button>
+      </div>
+    </div>
+    <div class="split basin">
+      <div class="mock-map"><svg id="map"></svg><div class="map-box tag" id="layer"></div><div class="map-box legend" id="legend"></div></div>
+      <div class="card side">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div id="panel"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="datos.js"></script>
+<script>
+const D = DATA, B = D.basin;
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 0) => v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const h = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k.startsWith("on") ? n.addEventListener(k.slice(2), v) : n.setAttribute(k, v); n.append(...kids.filter(k => k !== null && k !== undefined)); return n; };
+const ns = (tag, attrs = {}) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+const stat = (label, value, unit, title) => h("div", Object.assign({ class: "stat" }, title ? { title } : {}), h("span", {}, label), h("b", {}, value), unit ? h("small", {}, unit) : null);
+$("name").textContent = D.name || "Project";
+
+/* ---------- mapa (en la app real es Leaflet con mapa base; aquí, la capa y la cuenca) ---------- */
+function drawMap(layerName) {
+  const svg = $("map"), [w, s, e, n] = D.bounds, pad = 0.004;
+  const box = [w - pad, s - pad, e + pad, n + pad];
+  svg.setAttribute("viewBox", `0 0 ${box[2] - box[0]} ${box[3] - box[1]}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  const X = x => x - box[0], Y = y => box[3] - y;
+  svg.replaceChildren();
+  const L = D.layers[layerName];
+  svg.append(ns("image", { href: L.image, x: X(w), y: Y(n), width: e - w, height: n - s, preserveAspectRatio: "none", style: "image-rendering: pixelated", opacity: .9 }));
+  const path = rings => rings.map(r => "M" + r.map(([x, y]) => `${X(x)},${Y(y)}`).join("L")).join(" ");
+  svg.append(ns("path", { d: path(D.vectors.basin) + "Z", fill: "none", stroke: "#111", "stroke-width": 0.0012 }));
+  svg.append(ns("path", { d: path(D.vectors.rivers), fill: "none", stroke: "#1f6fd1", "stroke-width": 0.0009 }));
+  if (D.vectors.outlet) svg.append(ns("circle", { cx: X(D.vectors.outlet[0]), cy: Y(D.vectors.outlet[1]), r: 0.0022, fill: "#e34948", stroke: "#fff", "stroke-width": 0.0006 }));
+  $("layer").textContent = L.label;
+  const lg = $("legend"); lg.replaceChildren();
+  if (L.legend.classes) L.legend.classes.forEach(c => lg.append(h("span", {}, h("i", { class: "swatch", style: `background:${c.color}` }), c.label)));
+  else lg.append(h("span", {}, fmt(L.legend.min)), h("i", { style: `display:inline-block;width:90px;height:10px;border-radius:2px;background:linear-gradient(90deg,${L.legend.ramp[0]},${L.legend.ramp[1]})` }), h("span", {}, fmt(L.legend.max) + " mm/yr"));
+}
+
+/* ---------- pestañas ---------- */
+const [tab0, sc0] = location.hash.slice(1).split("/");
+const UI = { tab: tab0 || "overview", scenario: sc0 || "today" };
+const TABS = { overview: "Overview", cover: "Land cover", climate: "Climate" };
+function render() {
+  $("tabs").replaceChildren(...Object.entries(TABS).map(([k, label]) => h("button", { type: "button", role: "tab", "aria-selected": String(UI.tab === k), onclick: () => { UI.tab = k; render(); } }, label)));
+  $("panel").replaceChildren({ overview, cover, climate }[UI.tab]());
+  drawMap(UI.tab === "climate" ? "P" : UI.tab === "cover" && UI.scenario === "bau" ? "LULC_BaU" : "LULC");
+}
+
+function overview() {
+  const where = D.countries.map(c => c[0]).join(", ") + " · " + [...new Set(D.countries.map(c => c[1].replace("_", " ")))].join(", ");
+  return h("div", { class: "stack" },
+    h("div", { class: "stats two" },
+      stat("Basin area", fmt(B.area_m2 / 1e4), "ha"),
+      stat("Forest area", fmt(B.forest_area_m2 / 1e4), "ha"),
+      stat("River length", fmt(B.river_length_km, 1), "km"),
+      stat("Lakes and wetlands area", fmt(B.lakes_area_m2 / 1e4), "ha"),
+      stat("Population", fmt(B.people), "people"),
+      stat("Location", where, null, `Database zone ${B.region}`)),
+    h("div", { class: "mini" }, h("span", { class: "note" }, "Indicators"), h("div", { class: "progress" }, h("i", { style: "width:35%" })), h("span", { class: "note" }, "7 of 20")),
+    h("button", { class: "btn", type: "button" }, "See summary"));
+}
+
+function cover() {
+  const rows = D.land_cover, total = B.area_m2 / 1e4;
+  const seg = h("div", { class: "seg" }, ...[["today", "Today"], ["bau", "Business as usual"], ["change", "Change"]].map(([k, label]) =>
+    h("button", { type: "button", "aria-pressed": String(UI.scenario === k), onclick: () => { UI.scenario = k; render(); } }, label)));
+  const bars = h("div", { class: "bars" });
+  if (UI.scenario === "change") {
+    const max = Math.max(...rows.map(r => Math.abs(r.bau - r.today))) || 1;
+    rows.forEach(r => {
+      const d = r.bau - r.today, wpct = Math.abs(d) / max * 50;
+      bars.append(h("span", {}, h("i", { class: "swatch", style: `background:${r.color}` }), r.label),
+        h("div", { class: "track" }, h("i", { style: `background:${d < 0 ? "var(--dry)" : "var(--ok)"};${d < 0 ? `right:50%` : `left:50%`};width:${wpct}%` }), h("span", { class: "axis" })),
+        h("span", { class: "num" }, (d > 0 ? "+" : d < 0 ? "−" : "") + fmt(Math.abs(d)) + " ha", h("small", {}, `${fmt(r.today)} → ${fmt(r.bau)}`)));
+    });
+  } else {
+    const key = UI.scenario, max = Math.max(...rows.map(r => Math.max(r.today, r.bau)));
+    rows.forEach(r => bars.append(h("span", {}, h("i", { class: "swatch", style: `background:${r.color}` }), r.label),
+      h("div", { class: "track" }, h("i", { style: `background:${r.color};left:0;width:${r[key] / max * 100}%` })),
+      h("span", { class: "num" }, fmt(r[key]) + " ha", h("small", {}, fmt(r[key] / total * 100, 1) + " %"))));
+  }
+  return h("div", {}, seg, bars,
+    h("p", { class: "note", style: "margin-top:12px" }, UI.scenario === "change" ? "Business as usual minus today, in hectares." : `Area of each land cover inside the basin (${UI.scenario === "today" ? "today" : "business as usual scenario"}).`));
+}
+
+function climate() {
+  const c = D.climate, P = c.p.reduce((a, b) => a + b), E = c.etp.reduce((a, b) => a + b);
+  const W = 360, H = 190, m = { l: 30, r: 6, t: 10, b: 20 }, top = Math.ceil(Math.max(...c.p, ...c.etp) / 50) * 50;
+  const x = i => m.l + (i + 0.5) * (W - m.l - m.r) / 12, y = v => m.t + (1 - v / top) * (H - m.t - m.b), bw = (W - m.l - m.r) / 12 * 0.6;
+  const svg = ns("svg", { viewBox: `0 0 ${W} ${H}` });
+  for (let v = 0; v <= top; v += 50) { svg.append(ns("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: "var(--border)" })); const t = ns("text", { x: m.l - 4, y: y(v) + 3, "text-anchor": "end" }); t.textContent = fmt(v); svg.append(t); }
+  c.p.forEach((v, i) => { const r = ns("rect", { x: x(i) - bw / 2, y: y(v), width: bw, height: y(0) - y(v), fill: "var(--wet)", rx: 1.5 }); r.append(Object.assign(ns("title"), { textContent: `P ${fmt(v)} mm · ETP ${fmt(c.etp[i])} mm` })); svg.append(r); });
+  svg.append(ns("polyline", { points: c.etp.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: "var(--dry)", "stroke-width": 2 }));
+  c.etp.forEach((v, i) => svg.append(ns("circle", { cx: x(i), cy: y(v), r: 2.5, fill: "var(--dry)" })));
+  "JFMAMJJASOND".split("").forEach((l, i) => { const t = ns("text", { x: x(i), y: H - 6, "text-anchor": "middle" }); t.textContent = l; svg.append(t); });
+  return h("div", { class: "stack climate" },
+    h("div", { class: "stats two" },
+      stat("Mean annual precipitation", fmt(P), "mm/yr"),
+      stat("Mean annual PET", fmt(E), "mm/yr", "Potential evapotranspiration"),
+      stat("Aridity index (P / PET)", fmt(P / E, 2), P / E >= 0.65 ? "humid" : P / E >= 0.5 ? "dry sub-humid" : "semi-arid or drier", "UNEP: ≥ 0.65 humid; 0.5–0.65 dry sub-humid; < 0.5 semi-arid, arid"),
+      stat("Period", `${c.start}–${c.end}`, null, "Full years of the daily series of the project (P.csv, ETP.csv)")),
+    h("div", {}, h("b", {}, "Monthly mean"), h("div", { class: "legend-row", style: "margin:4px 0" },
+      h("span", {}, h("i", { class: "swatch", style: "background:var(--wet)" }), "Precipitation (mm)"),
+      h("span", {}, h("i", { class: "swatch", style: "background:var(--dry)" }), "PET (mm)")), svg),
+    h("p", { class: "note" }, "Temperature is not in the database."));
+}
+
+$("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; };
+render();
+</script>
+</body>
+</html>

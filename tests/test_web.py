@@ -5,6 +5,7 @@ copy of ../Project_Dummy and are skipped if it is not there.
 """
 import csv
 import json
+import os
 import shutil
 import tempfile
 import time
@@ -28,7 +29,7 @@ from app.core.paths import BASE
 from app.core.project import Project
 from app.core.report import indicator_info
 from app.core.report.pdf import find_edge
-from app.core.settings import Settings
+from app.core.settings import RECENT_MAX, Settings
 from app.core.vector import read_shapes
 from app.web.api import Api
 
@@ -95,6 +96,36 @@ class Knowledge(unittest.TestCase):
                                ("What is still missing?", "English"),
                                ("Quais dados são necessários?", "Portuguese")):
             self.assertEqual(language_of(text), language, text)
+
+
+class RecentProjects(unittest.TestCase):
+    def test_order_repeats_and_limit(self):
+        settings = Settings()
+        for i in range(RECENT_MAX + 3):
+            settings.add_recent(f"C:/Projects/p{i}")
+        settings.add_recent("C:/Projects/p5/")                 # the same folder again goes first
+        self.assertEqual(len(settings.recent_projects), RECENT_MAX)
+        self.assertEqual(settings.recent_projects[:2], ["C:/Projects/p5/", f"C:/Projects/p{RECENT_MAX + 2}"])
+        self.assertEqual(settings.last_project, "C:/Projects/p5/")
+
+    def test_saved_and_older_settings(self):
+        with tempfile.TemporaryDirectory() as root:
+            before = os.environ.get("LOCALAPPDATA")
+            os.environ["LOCALAPPDATA"] = root
+            try:
+                path = Path(root) / "MetaVWBA" / "settings.json"
+                path.parent.mkdir()
+                path.write_text(json.dumps({"last_project": "C:/old", "theme": "dark"}), encoding="utf-8")
+                old = Settings.load()                           # file of an earlier version
+                self.assertEqual((old.recent_projects, old.theme), (["C:/old"], "dark"))
+                old.add_recent("C:/new")
+                old.save()
+                self.assertEqual(Settings.load().recent_projects, ["C:/new", "C:/old"])
+            finally:
+                if before is None:
+                    del os.environ["LOCALAPPDATA"]
+                else:
+                    os.environ["LOCALAPPDATA"] = before
 
 
 class FakeModel:
@@ -208,6 +239,7 @@ class Interface(unittest.TestCase):
 
     def test_1_boot_and_map(self):
         boot = self.call(self.api.boot)
+        self.assertEqual(boot["state"]["recent"], [str(self.folder)])
         self.assertEqual(len(boot["indicators"]), 20)
         self.assertEqual(len(boot["activities"]), 19)
         data = self.call(self.api.map_data)
@@ -228,6 +260,21 @@ class Interface(unittest.TestCase):
             self.assertEqual(len(layer["values"]), data["rows"] * data["cols"])
         relief = self.call(self.api.relief)
         self.assertLess(relief["bounds"][0], data["bounds"][0])
+
+    def test_1b_basin_profile(self):
+        profile = self.call(self.api.basin_profile)
+        cover = {row["label"]: row for row in profile["land_cover"]}
+        self.assertGreater(cover["Forest"]["today_ha"], 0)
+        for row in profile["land_cover"]:       # pixels of the 300 m UTM grid of the forest area (9 ha)
+            for key in ("today_ha", "bau_ha"):
+                self.assertAlmostEqual(row[key] / 9, round(row[key] / 9))
+        climate = profile["climate"]
+        self.assertEqual((len(climate["monthly_p"]), len(climate["monthly_pet"])), (12, 12))
+        self.assertGreater(climate["p_mm"], 0)          # from the P layer, not the series
+        self.assertLess(climate["start"], climate["end"])
+        self.assertEqual(profile["location"]["continent"], "Asia")
+        if (DATABASE / "Countries" / "Countries.shp").is_file():
+            self.assertEqual(profile["location"]["countries"], ["China"])   # not Macao (same code)
 
     def test_2_preview_does_not_write(self):
         preview = self.call(self.api.portfolio, "agricultural", 579)
