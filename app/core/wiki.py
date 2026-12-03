@@ -1,0 +1,384 @@
+"""User wiki: pages of config/wiki/*.md turned into blocks the page draws.
+
+The page never inserts HTML: a small Markdown subset becomes a list of blocks
+(heading, paragraph, list, table, equation, flow, note) whose text is a list
+of spans (text, bold, code, link).
+
+Worked examples are not typed by hand: {{name}} in a page is replaced by a
+figure computed with the functions of the app (examples()), so the wiki
+always matches the code. tests/test_wiki.py checks every page and placeholder.
+
+Links: [text](wiki:page), [text](appendix:activity) -> link of its appendix
+(config/report/Info_html.csv), or [text](https://...).
+"""
+import functools
+import re
+
+import numpy as np
+
+from .indicators import INDICATORS
+from .paths import BASE, load_json
+
+WIKI_DIR = BASE / "config" / "wiki"
+_PLACEHOLDER = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
+_INLINE = re.compile(r"\*\*(.+?)\*\*|`(.+?)`|\[(.+?)\]\((.+?)\)")
+
+
+class WikiError(Exception):
+    """A page does not exist or uses something the wiki does not know."""
+
+
+def index() -> list[dict]:
+    """[{id, title, group, activity?}] in the order of config/wiki/index.json."""
+    return load_json(WIKI_DIR / "index.json")["pages"]
+
+
+def page(page_id: str) -> dict:
+    """{id, title, blocks} of a page."""
+    entry = next((p for p in index() if p["id"] == page_id), None)
+    if entry is None:
+        raise WikiError(f"Unknown wiki page: {page_id}")
+    text = (WIKI_DIR / f"{page_id}.md").read_text(encoding="utf-8")
+    return {**entry, "blocks": parse(fill(text))}
+
+
+def fill(text: str) -> str:
+    """Replace {{name}} by the figures of examples()."""
+    figures = examples()
+
+    def value(match):
+        name = match.group(1)
+        if name not in figures:
+            raise WikiError(f"Unknown wiki figure: {name}")
+        return figures[name]
+    return _PLACEHOLDER.sub(value, text)
+
+
+# ------------------------------------------------------------------ parsing
+
+def spans(text: str) -> list[list]:
+    """Inline Markdown as [["text", s], ["b", s], ["code", s], ["link", s, target]]."""
+    out, last = [], 0
+    for m in _INLINE.finditer(text):
+        if m.start() > last:
+            out.append(["text", text[last:m.start()]])
+        if m.group(1) is not None:
+            out.append(["b", m.group(1)])
+        elif m.group(2) is not None:
+            out.append(["code", m.group(2)])
+        else:
+            out.append(["link", m.group(3), _target(m.group(4))])
+        last = m.end()
+    if last < len(text):
+        out.append(["text", text[last:]])
+    return out
+
+
+def _target(target: str) -> str:
+    if target.startswith("appendix:"):
+        return appendix_link(target.removeprefix("appendix:"))
+    if target.startswith(("wiki:", "https://", "http://")):
+        return target
+    raise WikiError(f"Unknown link target: {target}")
+
+
+def appendix_link(activity_indicator: str) -> str:
+    """URL of the appendix of an indicator (e.g. "ap1")."""
+    from .report import indicator_info
+    if activity_indicator not in INDICATORS:
+        raise WikiError(f"Unknown indicator for an appendix link: {activity_indicator}")
+    return indicator_info()[INDICATORS.index(activity_indicator)]["Link"]
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def parse(text: str) -> list[dict]:
+    """Blocks of a page (see the module docstring)."""
+    blocks, lines, i = [], text.splitlines(), 0
+    while i < len(lines):
+        line = lines[i]
+        if not line.strip():
+            i += 1
+        elif line.startswith("```"):                           # ```equation or ```flow
+            kind = line[3:].strip() or "equation"
+            body = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                body.append(lines[i])
+                i += 1
+            i += 1
+            if kind == "flow":                                 # "Title :: text" per step
+                steps = []
+                for row in filter(str.strip, body):
+                    title, _, detail = row.partition("::")
+                    steps.append({"title": spans(title.strip()), "text": spans(detail.strip())})
+                blocks.append({"type": "flow", "steps": steps})
+            elif kind == "equation":
+                blocks.append({"type": "equation", "lines": [r for r in body if r.strip()]})
+            else:
+                raise WikiError(f"Unknown block: {kind}")
+        elif line.startswith("#"):
+            level = len(line) - len(line.lstrip("#"))
+            blocks.append({"type": "heading", "level": level, "text": spans(line[level:].strip())})
+            i += 1
+        elif line.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append(_cells(lines[i]))
+                i += 1
+            header, body = rows[0], [r for r in rows[1:] if not set("".join(r)) <= set("-: ")]
+            blocks.append({"type": "table", "header": [spans(c) for c in header],
+                           "rows": [[spans(c) for c in r] for r in body]})
+        elif line.startswith("> "):
+            text_lines = []
+            while i < len(lines) and lines[i].startswith(">"):
+                text_lines.append(lines[i][1:].strip())
+                i += 1
+            blocks.append({"type": "note", "text": spans(" ".join(text_lines))})
+        elif re.match(r"(- |\d+\. )", line):
+            ordered = not line.startswith("- ")
+            items = []
+            while i < len(lines) and re.match(r"(- |\d+\. )", lines[i]):
+                items.append(spans(re.sub(r"^(- |\d+\. )", "", lines[i]).strip()))
+                i += 1
+            blocks.append({"type": "list", "ordered": ordered, "items": items})
+        else:
+            text_lines = []
+            while i < len(lines) and lines[i].strip() and not re.match(r"(#|\||```|> |- |\d+\. )", lines[i]):
+                text_lines.append(lines[i].strip())
+                i += 1
+            blocks.append({"type": "paragraph", "text": spans(" ".join(text_lines))})
+    return blocks
+
+
+# ----------------------------------------------------------------- examples
+
+def _f(value, digits=0) -> str:
+    return f"{value:,.{digits}f}"
+
+
+@functools.cache
+def examples() -> dict[str, str]:
+    """Figures of the worked examples, computed with the functions of the app."""
+    figures = {}
+    for example in (_ap1_example, _ap2_example, _ap3_example, _demand_examples, _wcn5_example,
+                    _infrastructure_examples, _wash_examples, _cr_runoff_example,
+                    _cr_seasonal_example):
+        figures.update(example())
+    return figures
+
+
+def _example_rain():
+    """Daily series of the examples: two years with three rainy days each."""
+    rain_days = {2021: (12.0, 35.0, 60.0), 2022: (8.0, 25.0, 80.0)}
+    dates, rain = [], []
+    for year, values in rain_days.items():
+        days = np.arange(f"{year}-01-01", f"{year + 1}-01-01", dtype="datetime64[D]")
+        series = np.zeros(days.size)
+        series[[40, 150, 260]] = values
+        dates.append(days)
+        rain.append(series)
+    return rain_days, np.concatenate(dates), np.concatenate(rain)
+
+
+def _figures(prefix: str, values: dict, digits: dict | None = None) -> dict[str, str]:
+    """{prefix.name: formatted value}; digits per name (0 by default)."""
+    digits = digits or {}
+    return {f"{prefix}.{k}": _f(v, digits.get(k, 0)) for k, v in values.items()}
+
+
+def _ap1_example() -> dict[str, str]:
+    from .indicators.agricultural import ap1_reduced_runoff
+    from .indicators.common import annual_runoff_volume
+    from .methods import method_a1
+    from .parameters.curve_number import (
+        AGRICULTURAL_RUNOFF_REDUCTION,
+        cn_with_agricultural_practices,
+    )
+
+    out = {}
+    # Two years with three rainy days each; the other days have no rain
+    rain_days, dates, rain = _example_rain()
+    area_ha, cn_without, cn_with = 1000.0, 80.0, 77.0
+    area_m2 = area_ha * 1e4
+    out["ap1.area_ha"] = _f(area_ha)
+    out["ap1.cn_without"] = _f(cn_without)
+    out["ap1.cn_with"] = _f(cn_with)
+    for name, cn in (("without", cn_without), ("with", cn_with)):
+        s = 25400 / cn - 254
+        out[f"ap1.s_{name}"] = _f(s, 1)
+        out[f"ap1.ia_{name}"] = _f(0.2 * s, 1)
+    # One day in detail: the 60 mm storm
+    for name, cn in (("without", cn_without), ("with", cn_with)):
+        out[f"ap1.q60_{name}"] = _f(float(method_a1(np.array([60.0]), cn)[0]), 2)
+    # Every rainy day of the example
+    for year, values in rain_days.items():
+        for n, p in enumerate(values, start=1):
+            key = f"ap1.y{year}_{n}"
+            out[f"{key}_p"] = _f(p)
+            for name, cn in (("without", cn_without), ("with", cn_with)):
+                out[f"{key}_q_{name}"] = _f(float(method_a1(np.array([p]), cn)[0]), 2)
+        for name, cn in (("without", cn_without), ("with", cn_with)):
+            depth = float(method_a1(np.array(values), cn).sum())
+            out[f"ap1.y{year}_sum_{name}"] = _f(depth, 2)
+    for name, cn in (("without", cn_without), ("with", cn_with)):
+        volume = annual_runoff_volume(dates, rain, cn, area_m2)
+        out[f"ap1.mean_depth_{name}"] = _f(volume / area_m2 * 1000, 2)
+        out[f"ap1.volume_{name}"] = _f(volume)
+    out["ap1.result"] = _f(ap1_reduced_runoff(dates, rain, cn_without, cn_with, area_m2))
+    # CN with practices from the database: three pixels, the first in the portfolio
+    pixels, portfolio = np.array([85.0, 85.0, 78.0]), np.array([1, 0, 0])
+    p95 = float(np.quantile(rain[rain > 0], 0.95, method="hazen"))
+    q_pixel = float(method_a1(np.array([p95]), pixels[0])[0])
+    out["ap1.reduction_pct"] = _f(AGRICULTURAL_RUNOFF_REDUCTION * 100, 1)
+    out["ap1.p95"] = _f(p95, 1)
+    out["ap1.q95_before"] = _f(q_pixel, 2)
+    out["ap1.q95_after"] = _f(q_pixel * (1 - AGRICULTURAL_RUNOFF_REDUCTION), 2)
+    out["ap1.cn_mean_before"] = _f(float(np.mean(pixels)), 2)
+    out["ap1.cn_mean_after"] = _f(cn_with_agricultural_practices(rain, pixels, portfolio), 2)
+    # CN of the reduced pixel: the mean with practices times 3 minus the other two pixels
+    out["ap1.cn_pixel_after"] = _f(cn_with_agricultural_practices(rain, pixels, portfolio) * 3 - 85 - 78, 2)
+    return out
+
+
+def _ap2_example() -> dict[str, str]:
+    # Case study of Appendix A-14, computed with the right root zone dry weight
+    from .indicators.agricultural import ap2_volume_captured
+    v = {"co2e_baseline": 1_000_000.0, "co2e_with": 1_241_000.0, "area_ha": 28_086.18,
+         "depth": 0.15, "coefficient": 3.0, "recharges": 20, "density": 1500.0}
+    area_m2 = v["area_ha"] * 1e4
+    carbon = (v["co2e_with"] - v["co2e_baseline"]) * 1000 / 3.67           # kg SOC
+    dry_weight = area_m2 * v["depth"] * v["density"]                        # kg
+    relative = carbon / dry_weight                                          # kg/kg
+    whc = relative * v["coefficient"]                                       # m/m
+    storage = whc * v["depth"] * area_m2                                    # m3
+    result = ap2_volume_captured(v["co2e_with"], v["co2e_baseline"], v["coefficient"],
+                                 v["depth"], v["area_ha"], v["recharges"], v["density"])
+    out = _figures("ap2", {**v, "delta_co2e": v["co2e_with"] - v["co2e_baseline"],
+                           "area_m2": area_m2, "carbon": carbon, "dry_weight": dry_weight,
+                           "storage": storage, "result": result,
+                           "appendix_dry_weight": dry_weight * 10},
+                   {"area_ha": 2, "depth": 2, "coefficient": 0})
+    out["ap2.relative"] = f"{relative:.6f}"
+    out["ap2.whc"] = f"{whc:.5f}"
+    out["ap2.shortcut"] = _f(v["recharges"] * carbon * v["coefficient"] / v["density"])
+    return out
+
+
+def _ap3_example() -> dict[str, str]:
+    from .methods import method_a13
+    v = {"runoff": 500_000.0, "iia": 10.0, "tin": 40.0, "na": 1, "nl": 2}
+    result = method_a13(v["runoff"], v["iia"], v["tin"], v["na"], v["nl"])
+    return _figures("ap3", {**v, "fraction_improved": v["iia"] / v["tin"],
+                            "fraction_challenges": v["na"] / v["nl"], "result": result},
+                    {"fraction_improved": 2, "fraction_challenges": 2})
+
+
+def _demand_examples() -> dict[str, str]:
+    from .indicators import demand
+    out = _figures("wcn1", {"flow": 50.0, "days": 90,
+                            "result": demand.wcn1_reduced_withdrawal(50.0, 90)})
+    out |= _figures("wcn2", {"without": 120.0, "with": 80.0, "days": 365,
+                             "result": demand.wcn2_use_efficiency(120.0, 80.0, 365)})
+    out |= _figures("wcn3", {"without": 35.0, "with": 20.0, "days": 365,
+                             "result": demand.wcn3_non_revenue_water(35.0, 20.0, 365)})
+    withdrawal = demand.wcn2_use_efficiency(200.0, 150.0, 180)
+    out |= _figures("wcn4", {"without": 200.0, "with": 150.0, "days": 180, "return": 0.3,
+                             "withdrawal": withdrawal,
+                             "result": demand.wcn4_irrigation_efficiency(200.0, 150.0, 180, 0.3)},
+                    {"return": 1})
+    return out
+
+
+def _wcn5_example() -> dict[str, str]:
+    from .indicators import demand
+    from .methods import etp_zhang
+    rain, basin_ha, forest_ha, affected_ha = 1200.0, 10_000.0, 4_000.0, 500.0
+    f_without, f_with = forest_ha / basin_ha, (forest_ha - affected_ha) / basin_ha
+    et_without, et_with = etp_zhang(rain, f_without), etp_zhang(rain, f_with)
+    return _figures("wcn5", {
+        "rain": rain, "basin": basin_ha, "forest": forest_ha, "affected": affected_ha,
+        "f_without": f_without, "f_with": f_with,
+        "et_forest": etp_zhang(rain, 1.0), "et_grass": etp_zhang(rain, 0.0),
+        "et_without": et_without, "et_with": et_with,
+        "result": demand.wcn5_land_cover_restoration(et_without, et_with, affected_ha)},
+        {"f_without": 2, "f_with": 2, "et_forest": 1, "et_grass": 1,
+         "et_without": 1, "et_with": 1})
+
+
+def _infrastructure_examples() -> dict[str, str]:
+    from .indicators import infrastructure as ggi
+    out = _figures("ggi1", {"rain": 1200.0, "area": 5.0, "c": 0.9, "rrf": 0.6,
+                            "supply": 1.2 * 5 * 1e4 * 0.9,
+                            "result": ggi.ggi1_volume_captured(1200.0, 5.0, 0.9, 0.6)},
+                   {"c": 1, "rrf": 1})
+    out |= _figures("ggi2", {"volume": 200_000.0, "f1": 1.0, "f2": 0.5, "mean": 0.75,
+                             "result": ggi.ggi2_volume_treated(200_000.0, [1.0, 0.5])},
+                    {"f1": 1, "f2": 1, "mean": 2})
+    out |= _figures("ggi3", {"people": 500, "litres": 20.0, "days": 365,
+                             "result": ggi.ggi3_volume_provided(500, 20.0, 365)})
+    out |= _figures("ggi4", {"without": 150.0, "with": 400.0, "days": 120,
+                             "result": ggi.ggi4_habitat_flow(150.0, 400.0, 120)})
+    out |= _figures("ggi5", {"area": 200.0, "without": 0.2, "with": 0.5, "times": 3,
+                             "result": ggi.ggi5_inundation(200.0, 0.2, 0.5, 3)},
+                    {"without": 1, "with": 1})
+    supply = 0.9 * 50 * 1e4 * 0.3
+    out |= _figures("ggi7", {"rain": 900.0, "area": 50.0, "c": 0.3, "evaporation": 1200.0,
+                             "withdrawal": 1000.0, "capacity": 20_000.0, "times": 3,
+                             "supply": supply, "potential": 60_000.0,
+                             "captured": min(supply, 60_000.0),
+                             "pond_ha": 1.0, "evaporation_m3": 1.2 * 1.0 * 1e4,
+                             "result": ggi.ggi7_recharge(900.0, 50.0, 0.3, 1200.0, 1000.0,
+                                                         20_000.0, 3)},
+                    {"c": 1, "result": 1})
+    return out
+
+
+def _wash_examples() -> dict[str, str]:
+    from .indicators import wash
+    out = _figures("wash_provided", {"people": 1200, "litres": 20.0, "days": 365,
+                                     "result": wash.wash_volume_provided(1200, 20.0, 365)})
+    volume = 800 * 22 * 365 / 1000
+    out |= _figures("wash_treated", {"people": 800, "litres": 22.0, "volume": volume,
+                                     "f1": 1.0, "f2": 0.6,
+                                     "result": wash.wash_volume_treated(volume, [1.0, 0.6])},
+                    {"f1": 1, "f2": 1})
+    return out
+
+
+def _cr_runoff_example() -> dict[str, str]:
+    from .indicators.common import annual_runoff_volume
+    from .indicators.conservation import cr_avoided_runoff
+    _, dates, rain = _example_rain()
+    area_m2, cn_without, cn_with = 1000.0 * 1e4, 80.0, 74.0
+    return _figures("cr_runoff", {
+        "cn_without": cn_without, "cn_with": cn_with, "area_ha": 1000.0,
+        "volume_without": annual_runoff_volume(dates, rain, cn_without, area_m2),
+        "volume_with": annual_runoff_volume(dates, rain, cn_with, area_m2),
+        "result": cr_avoided_runoff(dates, rain, cn_without, cn_with, area_m2)})
+
+
+def _cr_seasonal_example() -> dict[str, str]:
+    from .methods import method_a1, method_a15
+    rain = np.array([30.0, 0.0, 60.0, 5.0, 0.0])
+    et = np.full(rain.size, 3.0)
+    canopy = rain * 0.10
+    soil = {"smax": 200.0, "fc": 120.0, "pwp": 50.0, "ks": 100.0}
+    out = _figures("cr_seasonal", soil)
+    for name, cn in (("without", 80.0), ("with", 74.0)):
+        out[f"cr_seasonal.cn_{name}"] = _f(cn)
+        q = method_a1(rain, cn)
+        r, sw, _ = method_a15(rain, et, canopy, q, soil["smax"], soil["fc"], soil["pwp"],
+                              soil["ks"])
+        for i in range(rain.size):
+            key = f"cr_seasonal.d{i + 1}"
+            out[f"{key}_p"] = _f(rain[i])
+            out[f"{key}_cs"] = _f(canopy[i], 1)
+            out[f"{key}_q_{name}"] = _f(float(q[i]), 2)
+            out[f"{key}_i_{name}"] = _f(max(rain[i] - et[i] - canopy[i] - q[i], 0.0), 2)
+            out[f"{key}_sw_{name}"] = _f(float(sw[i]), 1)
+            out[f"{key}_r_{name}"] = _f(float(r[i]), 2)
+        out[f"cr_seasonal.r_total_{name}"] = _f(float(r.sum()), 2)
+    return out

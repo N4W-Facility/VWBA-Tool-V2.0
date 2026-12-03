@@ -1,0 +1,51 @@
+# GGI1 – Volume captured
+
+Stormwater practices (BMPs) such as rain gardens, bioretention, green roofs, permeable pavement, swales or detention ponds intercept runoff before it reaches the drainage system. GGI1 estimates **how many cubic metres per year the practice captures**.
+
+- **Indicator:** Volume captured (m³/yr).
+- **Method:** Volume Captured Method, Runoff Reduction approach of Hirschman et al., [Appendix A-5 of the VWBA guide](appendix:ggi1).
+
+## Calculation flow
+
+```flow
+1. Supply volume :: Annual rainfall × area that drains to the practice × runoff coefficient.
+2. Volume captured :: Supply volume × runoff reduction factor of the practice.
+```
+
+## Equations
+
+```equation
+Supply = P / 1000 × A × 10,000 × C            [m³/yr]
+VWB    = Supply × RRF                         [m³/yr]
+```
+
+P is the mean annual rainfall (mm), A the area draining to the practice (ha), C the runoff coefficient and RRF the runoff reduction factor of the practice.
+
+## Parameters
+
+| Parameter | Unit | Who sets it | Where it comes from | Limits |
+|---|---|---|---|---|
+| Annual average rainfall (P) | mm/yr | Database, or you | Mean of the yearly totals of P.csv ([Climate](wiki:data-climate)) | ≥ 0 |
+| Surface area (A) | ha | You | Area that drains to the practice | ≥ 0 |
+| Runoff coefficient (C) | – | You | Share of the rain that runs off, by surface type (close to 0.9 for roofs and pavement, much less for lawns or forest) | 0 to 1 |
+| Runoff reduction factor (RRF) | – | You | Share of the runoff that the practice removes; tables by practice in Hirschman et al. (2008) | 0 to 1 |
+
+If the area mixes pervious and impervious surfaces, the appendix computes the supply of each surface with its own coefficient and adds them; in the tool, enter the area-weighted coefficient.
+
+## Worked example
+
+A bioretention cell receives the runoff of {{ggi1.area}} ha of roofs and parking (C = {{ggi1.c}}) under {{ggi1.rain}} mm of annual rain, and removes {{ggi1.rrf}} of it:
+
+- Supply = {{ggi1.rain}} / 1000 × {{ggi1.area}} × 10,000 × {{ggi1.c}} = {{ggi1.supply}} m³
+- VWB = {{ggi1.supply}} × {{ggi1.rrf}} = **{{ggi1.result}} m³/yr**
+
+## Notes
+
+- **Baseline zero.** For a new practice the volume captured without project is 0, so the benefit is the volume captured with project (Appendix A-5).
+- **The rain of the database is that of the basin.** It is the mean of the 0.5° cells over the basin; for a small urban site, a local station may be more representative.
+- **Many small practices** (for example, rain tanks on many roofs) can be entered as one activity with the total area.
+
+## References
+
+- [Appendix A-5. Volume Captured Method](appendix:ggi1), VWBA guide.
+- Hirschman, D., Aguilar, M., Hathaway, J., Lindow, K., & Schueler, T. (2018). Updating the Runoff Reduction Method. Technical Report, Metro Water Services, Nashville and Davidson County, Tennessee.

@@ -20,7 +20,7 @@ import numpy as np
 
 from ..assistant import DEFAULT_MODEL, Assistant, Ollama, OllamaError
 from ..assistant.knowledge import method_in_words
-from ..core import actions, maps
+from ..core import actions, maps, wiki
 from ..core.basin_profile import profile as build_profile
 from ..core.catalog import load_activities, load_blocks, reference_links
 from ..core.indicators import INDICATORS
@@ -118,6 +118,7 @@ class Api:
             "colors": maps.PORTFOLIO_COLORS,
             "basin_steps": list(_basin_steps()),
             "portfolio_sources": list(actions.PORTFOLIO_SOURCES),
+            "wiki": wiki.index(),
             "state": self._state(),
         }
 
@@ -521,6 +522,14 @@ class Api:
         except OSError as exc:
             raise actions.ActionError(f"The file could not be saved: {exc}") from exc
         return target
+
+    @endpoint
+    def wiki_page(self, page_id):
+        """A page of the user wiki as blocks (core/wiki.py)."""
+        try:
+            return wiki.page(str(page_id))
+        except (OSError, wiki.WikiError) as exc:
+            raise actions.ActionError(f"The wiki page could not be opened: {exc}") from exc
 
     @endpoint
     def open_link(self, url):

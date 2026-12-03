@@ -113,6 +113,14 @@ Diez preguntas en español e inglés: resumen, indicadores calculados y faltante
 - Pasan las cinco trampas: tema ajeno, código, sumar indicadores, dato inexistente (caudal) y cálculo sin datos.
 - Fallos pendientes en [estado.md](estado.md#limitaciones-del-asistente).
 
+## Wiki
+
+Pantalla de ayuda en inglés, disponible aun sin proyecto: índice a la izquierda (por grupos) y página a la derecha. Cada actividad que tiene página muestra en su tarjeta de método el enlace "Open in wiki → how it is calculated". Formato y reglas en [código](codigo.md#wiki-corewikipy-configwiki).
+
+Páginas: *How the tool works*; grupo *Global database* (Overview, Land cover, Curve Number, Soil, Climate, Method parameters), dividido por módulo para que cada parámetro de un método enlace a su página; y una página por pestaña de actividad (id = clave de la actividad), en los grupos y el orden de `config/blocks.json`: AP1–AP3, WCN1–WCN5, GGI1–GGI7, CR (escorrentía evitada; recarga y almacenamiento estacional) y WASH. Las actividades que comparten método tienen una página corta que enlaza a la completa (GGI6 → AP3, WASH provisto → GGI3, WASH tratado → GGI2). Los problemas conocidos de MATLAB (ver `estado.md`) aparecen como notas en cada página. Primer borrador (2026-12-03).
+
+Criterio de contenido (pedido del usuario, 2026-12-03): explicativa pero técnica. De cada dato se dice de dónde sale, con la cita del artículo, y cada decisión metodológica queda escrita. El grupo *Global database* resume `References/DataBase.xlsx` (hojas DataBase, Params_LULC, Params_Soil y Params_Methods, incluidas las fórmulas de sus celdas) y lo cruza con cómo el código usa cada capa.
+
 ## Probar la interfaz sin ventana
 
 `tests/web_bridge.py` publica la misma página en `127.0.0.1` y la conecta con un `Api` real, para recorrerla con un navegador. La app normal no abre puertos.

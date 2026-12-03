@@ -251,3 +251,26 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .tile:disabled { cursor: not-allowed; opacity: .6; }
 .tile:disabled:hover { border-color: var(--border); }
 .rail-foot .dot.linkish { color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; }
+
+/* wiki */
+.split.wiki { align-items: start; grid-template-columns: 240px minmax(0, 1fr); }
+.wiki-index { display: grid; gap: 14px; position: sticky; top: 0; }
+.wiki-index > div { display: grid; gap: 2px; }
+.wiki-page { max-width: 900px; display: grid; gap: 12px; padding: 24px 28px; line-height: 1.6; }
+.wiki-page h1 { font-size: 22px; }
+.wiki-page h2 { font-size: 17px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wiki-page h3 { font-size: 14px; margin-top: 4px; }
+.wiki-page ul, .wiki-page ol { padding-left: 22px; display: grid; gap: 4px; }
+.wiki-page code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: var(--soft); border-radius: 4px; padding: 1px 5px; }
+.wiki-page > .btn { justify-self: start; margin-top: 8px; }
+.wiki-equation { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; background: var(--soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+.wiki-note { background: var(--active); border-radius: 8px; padding: 10px 14px; }
+.wiki-table { overflow-x: auto; }
+.wiki-table table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.wiki-table th, .wiki-table td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+.wiki-table th { color: var(--muted); font-weight: 600; background: var(--soft); }
+.wiki-flow { list-style: none; padding: 0 !important; gap: 0 !important; }
+.wiki-flow li { position: relative; display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--panel); }
+.wiki-flow li + li { margin-top: 22px; }
+.wiki-flow li + li::before { content: "↓"; position: absolute; top: -21px; left: 22px; color: var(--accent); font-weight: 700; }
+.wiki-flow li span { color: var(--muted); font-size: 13px; }

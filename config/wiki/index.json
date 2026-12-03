@@ -1,0 +1,30 @@
+{
+  "pages": [
+    {"id": "how-it-works", "title": "How the tool works", "group": "Overview"},
+    {"id": "data-overview", "title": "Overview", "group": "Global database"},
+    {"id": "data-land-cover", "title": "Land cover", "group": "Global database"},
+    {"id": "data-curve-number", "title": "Curve Number", "group": "Global database"},
+    {"id": "data-soil", "title": "Soil", "group": "Global database"},
+    {"id": "data-climate", "title": "Climate", "group": "Global database"},
+    {"id": "data-parameters", "title": "Method parameters", "group": "Global database"},
+    {"id": "ap1", "title": "AP1 – Reduced runoff", "group": "Agricultural practices", "activity": "ap1"},
+    {"id": "ap2", "title": "AP2 – Volume captured", "group": "Agricultural practices", "activity": "ap2"},
+    {"id": "ap3", "title": "AP3 – Volume improved", "group": "Agricultural practices", "activity": "ap3"},
+    {"id": "wcn1", "title": "WCN1 – Legal transactions", "group": "Demand management", "activity": "wcn1"},
+    {"id": "wcn2", "title": "WCN2 – Water use efficiency", "group": "Demand management", "activity": "wcn2"},
+    {"id": "wcn3", "title": "WCN3 – Non-revenue water", "group": "Demand management", "activity": "wcn3"},
+    {"id": "wcn4", "title": "WCN4 – Agricultural irrigation efficiency", "group": "Demand management", "activity": "wcn4"},
+    {"id": "wcn5", "title": "WCN5 – Land cover restoration", "group": "Demand management", "activity": "wcn5"},
+    {"id": "ggi1", "title": "GGI1 – Volume captured", "group": "Green and gray infrastructure", "activity": "ggi1"},
+    {"id": "ggi2", "title": "GGI2 – Volume treated", "group": "Green and gray infrastructure", "activity": "ggi2"},
+    {"id": "ggi3", "title": "GGI3 – Volume provided: supply", "group": "Green and gray infrastructure", "activity": "ggi3"},
+    {"id": "ggi4", "title": "GGI4 – Volume provided: habitat", "group": "Green and gray infrastructure", "activity": "ggi4"},
+    {"id": "ggi5", "title": "GGI5 – Increased or maintained inundation", "group": "Green and gray infrastructure", "activity": "ggi5"},
+    {"id": "ggi7", "title": "GGI7 – Increased recharge", "group": "Green and gray infrastructure", "activity": "ggi7"},
+    {"id": "ggi6", "title": "GGI6 – Volume improved", "group": "Green and gray infrastructure", "activity": "ggi6"},
+    {"id": "cr_runoff", "title": "CR – Avoided runoff", "group": "Land conservation and restoration", "activity": "cr_runoff"},
+    {"id": "cr_seasonal", "title": "CR – Maintained recharge and seasonal storage", "group": "Land conservation and restoration", "activity": "cr_seasonal"},
+    {"id": "wash_provided", "title": "WASH – Volume provided", "group": "WASH", "activity": "wash_provided"},
+    {"id": "wash_treated", "title": "WASH – Volume treated", "group": "WASH", "activity": "wash_treated"}
+  ]
+}

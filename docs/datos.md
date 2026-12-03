@@ -32,6 +32,16 @@ Resolución y tipo medidos en la región `AF_1`.
 
 Archivos sueltos: `Basin.mat`, `CN.csv`, `FactorCO2Eq.csv`, `SOC.csv`, `Inter.csv`, `Catalog_Regions.csv` y `FactorCO2Eq_Old_Bad.csv`. `Report/` tiene logos e imágenes. `Ks_Old/` es, por su nombre, una versión anterior.
 
+## Fuentes y preparación
+
+El origen de cada capa y tabla, sus citas y las decisiones con que se armó están en la wiki de la app (`config/wiki/data-*.md`), a partir de `References/DataBase.xlsx`. Datos que el xlsx no traía y que confirmó el usuario (2026-12-03):
+
+- `LULC/Historic`: ESA CCI Land Cover, 300 m, año 2015. `LULC/Future`: Li et al. (2017), escenario A2, año 2100.
+- `MSA`: GLOBIO 4, año 2015 (https://www.globio.info/globio-data-downloads).
+- `ETP`: variable ETos (pasto) de Hobbins et al. (2023).
+- `Ks`: función de Ottoni et al. (2019) a partir de las texturas de SoilGrids; `Ks_Old/` es la versión anterior por clase textural.
+- `FactorCO2Eq.csv`: factores de mitigación por país (t CO₂e/ha·año) de Naturebase, plataforma de TNC con los factores de cada actividad a nivel mundial (https://www.naturebase.org). Falta confirmar el origen del mapa `Countries`.
+
 ## Cómo la usa MATLAB
 
 1. `App_3_CreateBasins`: elige la región, carga `DEM`, `FlowDir` y `Stream`, y delimita la cuenca (`drainagebasins`).

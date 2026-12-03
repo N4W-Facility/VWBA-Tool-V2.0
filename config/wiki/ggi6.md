@@ -1,0 +1,33 @@
+# GGI6 – Volume improved
+
+Green infrastructure such as buffers, grassed waterways or blind inlets can control nonpoint source pollution before it reaches a water body. GGI6 estimates **how many cubic metres per year reach the water body with better quality**.
+
+- **Indicator:** Volume improved (m³/yr).
+- **Method:** Nonpoint Source Pollutant Reduction Method, [Appendix A-13 of the VWBA guide](appendix:ggi6).
+- **Same method as [AP3](wiki:ap3)**, which explains the steps, parameters, limits and decisions in detail.
+
+## Equations
+
+```equation
+FI  = IIA / TIN                         (at most 1)
+FCA = NA / NL                           (NL from 1 to 4)
+VWB = Q × FI × FCA                      [m³/yr]
+```
+
+## Parameters
+
+| Parameter | Unit | Who sets it | Limits |
+|---|---|---|---|
+| Post-project runoff (Q) | m³/yr | You: runoff (or recharge, for groundwater) of the land drained by the infrastructure after the project | ≥ 0 |
+| Incremental improvement by activity (IIA) | any unit | You | ≥ 0 and ≤ TIN |
+| Total improvement needed (TIN) | same unit as IIA | You | > 0 |
+| WQ challenges addressed (NA) | – | You | Integer, 0 to NL |
+| WQ challenges caused by land use (NL) | – | You | Integer, 1 to 4 |
+
+## Worked example
+
+With the figures of the AP3 example: {{ap3.runoff}} × ({{ap3.iia}} / {{ap3.tin}}) × ({{ap3.na}} / {{ap3.nl}}) = **{{ap3.result}} m³/yr**.
+
+## References
+
+- [Appendix A-13. Nonpoint Source Pollutant Reduction Method](appendix:ggi6), VWBA guide.

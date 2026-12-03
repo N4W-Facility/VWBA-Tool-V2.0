@@ -109,6 +109,7 @@ function rail() {
       dot("db-dot", databaseReady() ? "Database connected" : S.database ? "Database incomplete" : "Database not found",
         { ok: databaseReady(), path: S.database }, databaseReady() ? null : () => go("home")),
       dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : "Assistant unavailable") : "Assistant…", bot),
+      el("button", { class: "nav", type: "button", "aria-current": current === "wiki" ? "page" : undefined, onclick: () => go("wiki") }, el("span", { class: "label" }, "Wiki: methods and data")),
       button("Settings", settings),
       el("div", { class: "logos" },
         el("img", { src: "img/logo_tnc.png", alt: "The Nature Conservancy" }),
@@ -441,7 +442,8 @@ function block(view) {
   }));
   paintTabs();
   const method = el("div", { class: "card stack" }, el("h2", {}, a.method.title), el("p", { class: "method" }, a.method.body),
-    a.links.map(link => el("a", { href: "#", onclick: e => { e.preventDefault(); api("open_link", link.url).catch(report_error); } }, `Open ${link.text}`)));
+    a.links.map(link => el("a", { href: "#", onclick: e => { e.preventDefault(); api("open_link", link.url).catch(report_error); } }, `Open ${link.text}`)),
+    wikiOf(a.key) ? el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki(wikiOf(a.key)); } }, "Open in wiki → how it is calculated") : null);
   let map = null, bar = null, form = null;
   if (kind) {
     bar = portfolioBar(kind, preview => {
@@ -686,12 +688,51 @@ function report() {
         create("html", "Export HTML"), create("pdf", "Export PDF", true))));
 }
 
+/* ---------- wiki: pages of config/wiki, as blocks from Python (core/wiki.py) ---------- */
+const wikiOf = key => C.wiki.find(p => p.activity === key)?.id;
+const openWiki = id => { UI.wikiPage = id; go("wiki"); };
+function wikiSpans(spans) {
+  return spans.map(([kind, text, target]) => {
+    if (kind === "b") return el("b", {}, text);
+    if (kind === "code") return el("code", {}, text);
+    if (kind === "link") return target.startsWith("wiki:")
+      ? el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki(target.slice(5)); } }, text)
+      : el("a", { href: "#", title: target, onclick: e => { e.preventDefault(); api("open_link", target).catch(report_error); } }, `${text} ↗`);
+    return text;
+  });
+}
+function wikiBlock(b) {
+  if (b.type === "heading") return el(b.level <= 1 ? "h1" : b.level === 2 ? "h2" : "h3", {}, wikiSpans(b.text));
+  if (b.type === "paragraph") return el("p", {}, wikiSpans(b.text));
+  if (b.type === "note") return el("p", { class: "wiki-note" }, wikiSpans(b.text));
+  if (b.type === "list") return el(b.ordered ? "ol" : "ul", {}, b.items.map(item => el("li", {}, wikiSpans(item))));
+  if (b.type === "equation") return el("pre", { class: "wiki-equation" }, b.lines.join("\n"));
+  if (b.type === "table") return el("div", { class: "wiki-table" }, el("table", {},
+    el("thead", {}, el("tr", {}, b.header.map(c => el("th", {}, wikiSpans(c))))),
+    el("tbody", {}, b.rows.map(r => el("tr", {}, r.map(c => el("td", {}, wikiSpans(c))))))));
+  if (b.type === "flow") return el("ol", { class: "wiki-flow" }, b.steps.map(step => el("li", {}, el("b", {}, wikiSpans(step.title)), el("span", {}, wikiSpans(step.text)))));
+  return null;
+}
+function wikiScreen() {
+  const id = UI.wikiPage ??= C.wiki[0].id;
+  const groups = [...new Set(C.wiki.map(p => p.group))];
+  const index = el("nav", { class: "card wiki-index" }, groups.map(g => el("div", {}, el("span", { class: "project-kicker" }, g),
+    C.wiki.filter(p => p.group === g).map(p => el("button", { class: "nav", type: "button", "aria-current": p.id === id ? "page" : undefined, onclick: () => openWiki(p.id) }, el("span", { class: "label" }, p.title))))));
+  const article = later(async () => {
+    const page = await api("wiki_page", id);
+    const blocks = page.blocks.map(wikiBlock);
+    const activity = page.activity && S.project ? button("Go to this calculation →", () => openTab(page.activity), true) : null;
+    return el("article", { class: "card wiki-page" }, ...blocks, activity);
+  });
+  return el("div", { class: "split left wiki" }, index, article);
+}
+
 /* ---------- start ---------- */
-const SCREENS = { home, new: newProject, basin: basinScreen, summary, report };
+const SCREENS = { home, new: newProject, basin: basinScreen, summary, report, wiki: wikiScreen };
 function render() {
   let name = route();
   const isBlock = Boolean(C.blocks[name]);
-  if ((!SCREENS[name] && !isBlock) || (!S.project && name !== "new")) name = "home";
+  if ((!SCREENS[name] && !isBlock) || (!S.project && name !== "new" && name !== "wiki")) name = "home";
   const main = document.getElementById("main");
   const scroll = main.dataset.route === name ? main.scrollTop : 0;
   UI.token += 1;

@@ -67,6 +67,20 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 
 Cada actividad puede tener `rules`: `[campo, "<=", otro campo, mensaje opcional]`. Por ejemplo, `["na", "<=", "nl"]` en AP3 y GGI6. Las aplican `actions.parse_inputs` y la página.
 
+## Wiki (`core/wiki.py`, `config/wiki/`)
+
+Páginas en inglés que explican cada método al usuario: flujo de cálculo, ecuaciones, de dónde sale cada parámetro, ejemplo resuelto, supuestos y referencias. Se abren desde el riel ("Wiki: methods and data") o desde la tarjeta del método de cada actividad.
+
+| Archivo | Qué hace |
+|---|---|
+| `config/wiki/index.json` | Lista de páginas: `id` (nombre del `.md`), `title`, `group` y, si explica una actividad, `activity` |
+| `config/wiki/<id>.md` | Contenido en un markdown reducido |
+| `core/wiki.py` | Lee el markdown y lo entrega como bloques; `api.wiki_page(id)` lo pasa a la página, que lo dibuja sin insertar HTML |
+
+Bloques admitidos: títulos (`#`, `##`, `###`), párrafos, listas (`-` o `1.`), tablas, `> nota`, ` ```equation ` (texto monoespaciado) y ` ```flow ` (pasos `Título :: texto` unidos con flechas). Dentro del texto: `**negrita**`, `` `código` `` y enlaces `wiki:<id>`, `appendix:<actividad>` (el apéndice de la guía, URL tomada de `Info_html.csv`) o `http(s)`. Cualquier otra cosa lanza `WikiError`.
+
+Las cifras de los ejemplos no se escriben a mano: `{{ap1.area_ha}}` se reemplaza con `wiki.examples()`, que las calcula con las mismas funciones de la app. Si cambia un cálculo, el ejemplo cambia solo; una cifra desconocida es un error. `tests/test_wiki.py` comprueba que todas las páginas se leen, que los enlaces existen y rehace a mano el ejemplo de AP1.
+
 ## Asistente (`app/assistant/`)
 
 | Archivo | Qué hace |
