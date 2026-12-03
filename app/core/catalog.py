@@ -19,7 +19,7 @@ def load_view(config_key: str) -> tuple[dict, dict[str, Activity]]:
             key=key, label=item["label"],
             inputs=[InputField(**f) for f in item["inputs"]],
             method=MethodInfo(**item["method"]),
-            indicators=item["indicators"], unit=item["unit"])
+            indicators=item["indicators"], unit=item["unit"], rules=item.get("rules", []))
         for key, item in data["subactivities"].items()
     }
     return data, activities

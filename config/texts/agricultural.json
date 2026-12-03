@@ -12,7 +12,8 @@
           "unit": "Ad",
           "min": 0,
           "max": 100,
-          "source": "cn_without"
+          "source": "cn_without",
+          "min_exclusive": true
         },
         {
           "key": "cn_with",
@@ -20,7 +21,8 @@
           "unit": "Ad",
           "min": 0,
           "max": 100,
-          "source": "cn_agricultural"
+          "source": "cn_agricultural",
+          "min_exclusive": true
         },
         {
           "key": "precipitation",
@@ -68,13 +70,15 @@
           "label": "Root zone depth",
           "unit": "m",
           "min": 0,
-          "source": "root_depth_default"
+          "source": "root_depth_default",
+          "min_exclusive": true
         },
         {
           "key": "recharges_per_year",
           "label": "Number of times recharged",
           "unit": "per year",
-          "min": 0
+          "min": 0,
+          "integer": true
         }
       ],
       "method": {
@@ -93,8 +97,7 @@
           "key": "post_project_runoff_m3",
           "label": "Post-project runoff",
           "unit": "m³",
-          "min": 0,
-          "source": "runoff_volume"
+          "min": 0
         },
         {
           "key": "iia",
@@ -107,30 +110,47 @@
           "label": "Total improvement needed (TIN)",
           "unit": "Ad",
           "default": 1,
-          "min": 1
+          "min": 0,
+          "min_exclusive": true
         },
         {
           "key": "na",
           "label": "WQ challenges addressed by the activity",
           "unit": "Ad",
-          "min": 0
+          "min": 0,
+          "integer": true
         },
         {
           "key": "nl",
           "label": "WQ challenges caused by land use",
           "unit": "Ad",
           "default": 1,
-          "min": 1
+          "min": 1,
+          "integer": true,
+          "max": 4
         }
       ],
       "method": {
         "title": "Appendix A-13: Nonpoint Source Pollutant Reduction",
-        "body": "Volume of water improved by reducing nonpoint source pollution.\n\nVI = Q × (IIA / TIN) × (NA / NL)"
+        "body": "Volume of water improved by reducing nonpoint source pollution.\n\nVI = Q × (IIA / TIN) × (NA / NL)\n\nQ: post-project runoff (or recharge, if groundwater is the concern) of the activity, in m³/yr, computed by the user (Curve Number, runoff coefficient or another method).\nIIA / TIN: fraction improved, at most 1. IIA and TIN in the same unit; if the activity achieves more than needed, enter IIA = TIN.\nNA / NL: fraction of water quality challenges addressed. NL (challenges caused by the land use) is a whole number from 1 to 4; NA cannot exceed NL."
       },
       "indicators": {
         "ap3": "Volume improved"
       },
-      "unit": "m³/yr"
+      "unit": "m³/yr",
+      "rules": [
+        [
+          "na",
+          "<=",
+          "nl"
+        ],
+        [
+          "iia",
+          "<=",
+          "tin",
+          "The incremental improvement (IIA) cannot be greater than the total improvement needed (TIN). If the activity achieves more than needed, the fraction improved is 1 (Appendix A-13): enter IIA = TIN."
+        ]
+      ]
     }
   }
 }

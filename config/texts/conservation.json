@@ -12,7 +12,8 @@
           "unit": "Ad",
           "min": 0,
           "max": 100,
-          "source": "cn_without"
+          "source": "cn_without",
+          "min_exclusive": true
         },
         {
           "key": "cn_with",
@@ -20,7 +21,8 @@
           "unit": "Ad",
           "min": 0,
           "max": 100,
-          "source": "cn_conservation"
+          "source": "cn_conservation",
+          "min_exclusive": true
         },
         {
           "key": "precipitation",
@@ -48,7 +50,8 @@
           "unit": "Ad",
           "min": 0,
           "max": 100,
-          "source": "cn_without"
+          "source": "cn_without",
+          "min_exclusive": true
         },
         {
           "key": "cn_with",
@@ -56,7 +59,8 @@
           "unit": "Ad",
           "min": 0,
           "max": 100,
-          "source": "cn_conservation"
+          "source": "cn_conservation",
+          "min_exclusive": true
         },
         {
           "key": "precipitation",
@@ -116,7 +120,19 @@
         "cr_recharge": "Recharge",
         "cr_soil_water": "Seasonal storage"
       },
-      "unit": "m³"
+      "unit": "m³",
+      "rules": [
+        [
+          "wilting_point",
+          "<=",
+          "field_capacity"
+        ],
+        [
+          "field_capacity",
+          "<=",
+          "max_storage"
+        ]
+      ]
     }
   }
 }

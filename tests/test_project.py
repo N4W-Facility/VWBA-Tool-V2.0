@@ -16,6 +16,7 @@ import numpy as np
 from app.core import actions, portfolio, raster
 from app.core.catalog import load_view, reference_links
 from app.core.indicators import INDICATORS
+from app.core.methods import method_a13
 from app.core.paths import BASE, CONFIG_DIR
 from app.core.project import Project, ProjectError
 
@@ -52,7 +53,8 @@ class Configuration(unittest.TestCase):
             raw = {f.key: "0.5;0.4" if f.type == "fractions" else
                    str(max(f.min or 0, min(2, f.max if f.max is not None else 2)))
                    for f in activity.inputs}
-            outcome = actions.calculate(activity.key, actions.parse_inputs(activity.inputs, raw))
+            outcome = actions.calculate(activity.key,
+                                        actions.parse_inputs(activity.inputs, raw, rules=activity.rules))
             self.assertEqual(set(outcome.values), set(activity.indicators), activity.key)
 
     def test_input_errors(self):
@@ -64,6 +66,40 @@ class Configuration(unittest.TestCase):
                          ("return_flow_fraction", "20"), ("flow_without_ls", "nan")):
             with self.assertRaises(actions.ActionError, msg=(key, bad)):
                 actions.parse_inputs(wcn4.inputs, {**good, key: bad})
+
+    def test_bounded_inputs(self):
+        """Limits, whole numbers and rules of the fields (Appendix A-13, CN > 0)."""
+        screen = {a.key: a for a in activities()}
+        for activity in screen.values():                  # rules name fields of the activity
+            keys = {f.key for f in activity.inputs}
+            for left, operator, right, *_ in activity.rules:
+                self.assertEqual((operator, left in keys, right in keys), ("<=", True, True), activity.key)
+        for key in ("ap3", "ggi6"):
+            a = screen[key]
+            self.assertFalse(next(f for f in a.inputs if f.key == "post_project_runoff_m3").source)
+            good = {"post_project_runoff_m3": "1000", "iia": "0.02", "tin": "0.05", "na": "1", "nl": "4"}
+            self.assertAlmostEqual(method_a13(**{k.upper() if k != "post_project_runoff_m3" else "Q": v
+                                                 for k, v in actions.parse_inputs(a.inputs, good, rules=a.rules).items()}),
+                                   1000 * 0.4 * 0.25)
+            for change, message in (({"nl": "5"}, "maximum is 4"), ({"nl": "2.5"}, "whole number"),
+                                    ({"na": "3", "nl": "2"}, "cannot be greater"), ({"tin": "0"}, "greater than 0"),
+                                    ({"iia": "0.06"}, "IIA = TIN")):
+                with self.subTest(key=key, change=change), self.assertRaisesRegex(actions.ActionError, message):
+                    actions.parse_inputs(a.inputs, {**good, **change}, rules=a.rules)
+        ap1 = screen["ap1"]
+        cn = {"cn_without": "80", "cn_with": "75", "precipitation": "x"}
+        fields = [f for f in ap1.inputs if f.type == "number"]
+        actions.parse_inputs(fields, {**cn, "cn_with": "0.5"})
+        for bad in ("0", "-1", "100.5"):
+            with self.subTest(cn=bad), self.assertRaises(actions.ActionError):
+                actions.parse_inputs(fields, {**cn, "cn_with": bad})
+        seasonal = screen["cr_seasonal"]
+        soil = [f for f in seasonal.inputs if f.key in ("wilting_point", "field_capacity", "max_storage")]
+        rules = [r for r in seasonal.rules if r[0] in {f.key for f in soil}]
+        actions.parse_inputs(soil, {"wilting_point": "100", "field_capacity": "140", "max_storage": "330"}, rules=rules)
+        with self.assertRaisesRegex(actions.ActionError, "cannot be greater"):
+            actions.parse_inputs(soil, {"wilting_point": "150", "field_capacity": "140", "max_storage": "330"},
+                                 rules=rules)
 
     def test_project_is_required(self):
         with self.assertRaises(actions.ActionError):
@@ -137,7 +173,7 @@ class SampleProject(unittest.TestCase):
         expected = self.ref["values"]
         for source in ("cn_without", "cn_agricultural", "cn_conservation", "co2e_baseline",
                        "co2e_practices", "field_capacity", "wilting_point", "max_storage",
-                       "conductivity", "annual_rain", "runoff_volume", "et_without"):
+                       "conductivity", "annual_rain", "et_without"):
             with self.subTest(source):
                 self.close(self.value(source), expected[source], rtol=3e-5)
         self.close(self.value("et_with", area_ha="120"), expected["et_with"], rtol=1e-9)

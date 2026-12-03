@@ -9,7 +9,8 @@
           "key": "beneficiaries",
           "label": "Number of beneficiaries",
           "unit": "people",
-          "min": 0
+          "min": 0,
+          "integer": true
         },
         {
           "key": "per_capita_l_day",

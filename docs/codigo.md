@@ -60,8 +60,12 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 |---|---|
 | `key` | Nombre del parámetro de la función de cálculo |
 | `type` | `number` (por defecto), `series` (CSV) o `fractions` |
-| `min`, `max` | Límites, tomados de MATLAB |
+| `min`, `max` | Límites (incluidos), tomados de MATLAB o del apéndice |
+| `min_exclusive` | El mínimo no se permite (por ejemplo, CN > 0) |
+| `integer` | Solo números enteros (conteos) |
 | `source` | Valor que se toma de la base, definido en `actions.py` |
+
+Cada actividad puede tener `rules`: `[campo, "<=", otro campo, mensaje opcional]`. Por ejemplo, `["na", "<=", "nl"]` en AP3 y GGI6. Las aplican `actions.parse_inputs` y la página.
 
 ## Asistente (`app/assistant/`)
 

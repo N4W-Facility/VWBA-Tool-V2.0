@@ -507,10 +507,36 @@ function portfolioBar(kind, changed) {
     el("div", { class: "stack", style: "gap:2px" }, slider, pixels), percent) };
 }
 
+/* What is wrong with a typed number, as actions.parse_inputs checks it ("" = nothing). */
+function numberProblem(spec, text) {
+  if (spec.type !== "number" || text === "") return "";
+  const x = Number(text);
+  if (!Number.isFinite(x)) return "Enter a number (decimal point)";
+  const range = () => {
+    const low = spec.min === null ? "" : `${spec.min_exclusive ? "greater than" : "at least"} ${spec.min}`;
+    const high = spec.max === null ? "" : `at most ${spec.max}`;
+    return [spec.integer ? "a whole number" : "a number", [low, high].filter(Boolean).join(" and ")].filter(Boolean).join(" ");
+  };
+  const bad = (spec.integer && !Number.isInteger(x)) || (spec.min !== null && (spec.min_exclusive ? x <= spec.min : x < spec.min))
+    || (spec.max !== null && x > spec.max);
+  return bad ? `Enter ${range()}` : "";
+}
 const ORIGIN = { database: ["", "From database"], edited: ["manual", "Edited by you"], user: ["manual", "You enter it"], pending: ["manual", "Pending"] };
 function activityForm(a, data) {
   const draft = UI.draft[a.key] ??= { raw: {}, edited: new Set(data.fields.filter(f => f.origin === "edited").map(f => f.key)) };
-  const raw = {}, reloads = {};
+  const raw = {}, reloads = {}, paints = {};
+  const ruleError = el("p", { class: "rule-error", hidden: true });
+  let calculate = null;
+  // Same limits and rules as Python (actions.parse_inputs): Calculate waits until they hold
+  function check() {
+    let ok = Object.values(paints).map(paint => paint()).every(Boolean);
+    const broken = ok && (a.rules ?? []).find(([left, , right]) => raw[left] !== "" && raw[right] !== "" && Number(raw[left]) > Number(raw[right]));
+    const label = key => a.inputs.find(f => f.key === key).label;
+    ruleError.hidden = !broken;
+    if (broken) { ruleError.textContent = broken[3] ?? `${label(broken[0])} cannot be greater than ${label(broken[2])}`; ok = false; }
+    if (calculate) calculate.disabled = !ok;
+    return ok;
+  }
   const inputs = a.inputs.map(spec => {
     const loaded = data.fields.find(f => f.key === spec.key);
     raw[spec.key] = draft.raw[spec.key] ?? loaded.value;
@@ -527,17 +553,16 @@ function activityForm(a, data) {
         raw[spec.key] = draft.raw[spec.key] = e.target.value.trim();
         if (spec.source) draft.edited.add(spec.key);
         paintBadge(spec.source ? "edited" : "user");
-        const x = Number(raw[spec.key]);
-        const bad = spec.type === "number" && raw[spec.key] !== "" && (Number.isNaN(x) || (spec.min !== null && x < spec.min) || (spec.max !== null && x > spec.max));
-        error.hidden = !bad;
-        error.textContent = `Enter a number between ${spec.min ?? "−∞"} and ${spec.max ?? "∞"} (decimal point)`;
+        check();
       },
     }, spec.unit);
+    // The error is painted here; check() of the form also blocks Calculate
+    paints[spec.key] = () => { const message = numberProblem(spec, raw[spec.key] ?? ""); error.hidden = !message; error.textContent = message; return !message; };
     const fromDatabase = async () => {
       const value = await api("field_value", a.key, spec.key, raw, a.portfolio ? UI.area[a.portfolio] : null);
       raw[spec.key] = value; delete draft.raw[spec.key]; draft.edited.delete(spec.key);
       input.querySelector("input").value = spec.type === "number" ? String(+(+value).toFixed(4)) : value;
-      paintBadge("database"); error.hidden = true; summary.hidden = true;
+      paintBadge("database"); summary.hidden = true; check();
     };
     if (spec.source) reloads[spec.key] = fromDatabase;
     const reload = spec.source ? el("button", { class: "linkish", type: "button", title: "Take the value from the database again",
@@ -549,7 +574,7 @@ function activityForm(a, data) {
         const chosen = await api("choose_series", a.key, spec.key);
         if (!chosen) return;
         raw[spec.key] = draft.raw[spec.key] = chosen.value;
-        input.querySelector("input").value = chosen.value;
+        input.querySelector("input").value = chosen.value; check();
         if (spec.source) draft.edited.add(spec.key);
         paintBadge(spec.source ? "edited" : "user");
         summary.textContent = chosen.summary; summary.hidden = false;
@@ -589,9 +614,11 @@ function activityForm(a, data) {
     toast(answer.warnings.length ? answer.warnings.join(" · ") : "Calculated.");
     render();
   });
+  calculate = button(done ? "Recalculate" : "Calculate", run, true, { id: "calculate" });
+  check();
   return { paintOutputs, followPortfolio, node: el("div", { class: "card stack" },
     el("dl", { class: "facts" }, el("dt", {}, "Sub-activities"), el("dd", {}, a.sub_activities), el("dt", {}, "Volumetric objective"), el("dd", {}, a.objective)),
-    ...inputs, button(done ? "Recalculate" : "Calculate", run, true, { id: "calculate" }), el("h2", {}, "Outputs"), outputs) };
+    ...inputs, ruleError, calculate, el("h2", {}, "Outputs"), outputs) };
 }
 
 /* ---------- summary ---------- */

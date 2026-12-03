@@ -118,6 +118,7 @@ h2 { font-size: 15px; }
 .input input, .input textarea { flex: 1; min-width: 0; border: 0; background: none; padding: 7px 9px; outline: none; resize: vertical; }
 .input .unit { padding: 7px 9px; font-size: 12px; background: var(--active); color: var(--accent); white-space: nowrap; }
 .field .error { color: var(--error); font-size: 12px; }
+.rule-error { color: var(--error); font-size: 13px; }
 .check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .check input { margin-top: 4px; accent-color: var(--accent); }
 

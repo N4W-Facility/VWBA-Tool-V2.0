@@ -102,7 +102,7 @@ class Api:
                 activities[a.key] = {
                     **tab, "view": view, "label": a.label, "unit": a.unit,
                     "indicators": a.indicators, "method": asdict(a.method),
-                    "inputs": [asdict(f) for f in a.inputs],
+                    "inputs": [asdict(f) for f in a.inputs], "rules": a.rules,
                     "portfolio": actions.PORTFOLIO_ACTIVITIES.get(a.key),
                     "links": [{"text": t, "url": u} for t, u in reference_links(a)]}
         blocks = {view: {**block, "portfolio": "agricultural" if view == "agricultural"
@@ -753,7 +753,7 @@ class Api:
         for field in activity.inputs:
             if field.source and field.key not in edited:
                 raw[field.key] = self._database_text(project, field, raw)
-        values = actions.parse_inputs(activity.inputs, raw, project)
+        values = actions.parse_inputs(activity.inputs, raw, project, activity.rules)
         outcome = actions.calculate(key, values, project)
         actions.store(project, key, raw, outcome, edited)
         return outcome.warnings

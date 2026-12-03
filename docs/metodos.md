@@ -6,6 +6,10 @@ Conversiones: `1 ha = 10 000 m²`, `1 día = 86 400 s`, `1 m³ = 1 000 L`, `1 m 
 
 «Base de datos» indica los campos que el botón *Database* calcula a partir del proyecto.
 
+**Unidad de análisis: la cuenca.** El beneficio se calcula para toda la cuenca, no para el área de cada actividad como plantean los apéndices. El balance no se resuelve píxel a píxel en el portafolio, y el portafolio es una priorización que cambia con el área elegida. Por eso los volúmenes usan el área de la cuenca y parámetros promedio (por ejemplo, el CN compuesto ponderado por área, como en el método SCS). Es una decisión de diseño, no un error.
+
+**Límites de los campos.** Python (`actions.parse_inputs`) y la página aplican los mismos límites: no se puede calcular con un valor fuera de rango, con decimales donde se pide un entero, ni con una regla entre campos incumplida (`rules` en `config/texts/*.json`).
+
 ## Curve Number (Anexo A-1)
 
 ```
@@ -39,7 +43,12 @@ El área es la del portafolio agrícola y la densidad es el promedio de `BD.tif`
 
 `Resultado = Q × (IIA / TIN) × (NA / NL)`
 
-Base de datos: `Q` es el volumen anual de escorrentía con el CN sin actividades.
+Todos los valores los ingresa el usuario; ninguno sale de la base de datos. `Q` es la escorrentía (o la recarga, si el problema es el agua subterránea) **post-proyecto** de la actividad, en m³/año.
+
+Límites del apéndice A-13:
+- `IIA ≤ TIN`: la fracción mejorada es como máximo 1. Si la actividad logra más de lo necesario, se ingresa `IIA = TIN`.
+- `TIN > 0`.
+- `NL` es un entero de 1 a 4, y `NA` es un entero de 0 a `NL`.
 
 ## Gestión de la demanda
 
@@ -67,7 +76,7 @@ En WCN5 la cobertura invasora es una fracción de 0 a 1 (0 = no se usa). Base de
 
 En GGI7, `oferta = lluvia / 1000 × área × 10000 × coeficiente` y `potencial = capacidad de diseño × número de llenados`.
 
-Base de datos: lluvia media anual (`P.csv`), área de la cuenca y `Q` para GGI6.
+Base de datos: lluvia media anual (`P.csv`) y área de la cuenca. En GGI6 todos los valores los ingresa el usuario (ver AP3).
 
 ## Conservación y restauración
 

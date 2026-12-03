@@ -12,7 +12,9 @@ class InputField:
         unit    -- Unit shown next to the field.
         type    -- 'number', 'series' (CSV file) or 'fractions' (list).
         default -- Initial text. Empty means the user must fill it.
-        min/max -- Limits of a number, as in the MATLAB app.
+        min/max -- Limits of a number (included).
+        min_exclusive -- The minimum itself is not allowed (e.g. CN > 0).
+        integer -- Only whole numbers (counts).
         source  -- Name of the "Global Database" value, if the field has one.
     """
     key:     str
@@ -23,6 +25,8 @@ class InputField:
     min:     float | None = None
     max:     float | None = None
     source:  str = ""
+    min_exclusive: bool = False
+    integer: bool = False
 
 
 @dataclass
@@ -43,6 +47,9 @@ class Activity:
         method     -- Description.
         indicators -- Result keys with the text shown next to each value.
         unit       -- Unit of the results.
+        rules      -- [left, "<=", right, optional message]: the value of the
+                      field "left" may not exceed that of "right" (e.g.
+                      challenges addressed <= challenges caused).
     """
     key:        str
     label:      str
@@ -50,3 +57,4 @@ class Activity:
     method:     MethodInfo
     indicators: dict = field(default_factory=dict)
     unit:       str = "m³/yr"
+    rules:      list = field(default_factory=list)

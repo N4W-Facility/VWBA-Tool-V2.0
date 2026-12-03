@@ -13,7 +13,6 @@ import numpy as np
 
 from . import layers, parameters, portfolio, timeseries
 from .indicators import INDICATORS, agricultural, conservation, demand, infrastructure, wash
-from .indicators.common import annual_runoff_volume
 from .project import Project, ProjectError
 from .report import ReportData, read_co2_factors, write_report
 
@@ -75,12 +74,13 @@ def _require_database(database) -> Path:
 # Inputs
 # --------------------------------------------------------------------------
 
-def parse_inputs(fields, raw: dict, project: Project | None = None) -> dict:
+def parse_inputs(fields, raw: dict, project: Project | None = None, rules=()) -> dict:
     """Convert the texts typed by the user according to each field definition.
 
     Params:
         fields -- Sequence of models.InputField.
         raw    -- {key: text}.
+        rules  -- [left, "<=", right] of the activity (models.Activity.rules).
 
     Raises ActionError naming the field that is wrong.
     """
@@ -107,11 +107,21 @@ def parse_inputs(fields, raw: dict, project: Project | None = None) -> dict:
                 raise ActionError(f"{field.label}: '{text}' is not a number") from exc
             if not np.isfinite(number):
                 raise ActionError(f"{field.label}: '{text}' is not a valid number")
-            if field.min is not None and number < field.min:
-                raise ActionError(f"{field.label}: the minimum is {field.min:g}")
+            if field.integer and number != int(number):
+                raise ActionError(f"{field.label}: it must be a whole number")
+            if field.min is not None and (number <= field.min if field.min_exclusive else number < field.min):
+                raise ActionError(f"{field.label}: it must be "
+                                  f"{'greater than' if field.min_exclusive else 'at least'} {field.min:g}")
             if field.max is not None and number > field.max:
                 raise ActionError(f"{field.label}: the maximum is {field.max:g}")
             values[field.key] = number
+    labels = {f.key: f.label for f in fields}
+    for left, operator, right, *message in rules:
+        if operator != "<=":
+            raise ValueError(f"Unknown rule operator: {operator}")
+        if values[left] > values[right]:
+            raise ActionError(message[0] if message else
+                              f"{labels[left]} cannot be greater than {labels[right]}")
     return values
 
 
@@ -183,12 +193,6 @@ def _canopy_series(project, database, raw):
     return project.relative(path)
 
 
-def _runoff_volume(project, database, raw):
-    rain = _rain(project)
-    return annual_runoff_volume(rain.dates, rain.values, _cn_without(project, database, raw),
-                                project.basin["area_m2"])
-
-
 def _et_without(project, database, raw):
     rain = _rain(project)
     return demand.wcn5_et_without(rain.dates, rain.values, project.basin["forest_area_m2"],
@@ -231,7 +235,6 @@ _SOURCES = {
     "co2e_baseline": lambda p, d, r: parameters.co2e_without_practices(p.layer("SOC")),
     "co2e_practices": lambda p, d, r: parameters.co2e_with_practices(
         p.layer("SOC"), p.portfolio_layer(AGRICULTURAL_PORTFOLIO)),
-    "runoff_volume": _runoff_volume,
     "annual_rain": lambda p, d, r: timeseries.mean_annual_total(*_rain(p)[:2]),
     "basin_area_ha": lambda p, d, r: p.basin["area_m2"] * (1 / 1e4),
     "et_without": _et_without,
