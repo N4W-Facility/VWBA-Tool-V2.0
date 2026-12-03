@@ -80,7 +80,15 @@ Base de datos: lluvia media anual (`P.csv`) y área de la cuenca. En GGI6 todos 
 
 ## Conservación y restauración
 
-Requieren el **portafolio de conservación**, que asigna coberturas por etapas hasta cubrir el área.
+Requieren el **portafolio de conservación**, que asigna coberturas por etapas hasta cubrir el área. En cada etapa los píxeles se ordenan por precipitación alta, ETP baja y CN alto (⅓ cada uno).
+
+| Etapa | Píxeles candidatos (hoy) | Clase asignada |
+|---|---|---|
+| 1. Conservación | Bosque hoy que no es bosque en `LULC_BaU` (corregido, ver `estado.md`) | Bosque |
+| 2. Restauración | Vegetación dispersa | Matorral; bosque si `LULC_BaU` es bosque |
+| 3. Restauración | Matorral | Bosque |
+| 4. Restauración | Suelo desnudo | Vegetación dispersa; bosque o matorral si `LULC_BaU` los tiene |
+| 5. Restauración | Pastizal | Matorral; bosque si `LULC_BaU` es bosque |
 
 ### CR: Escorrentía evitada (A-1)
 

@@ -37,6 +37,7 @@ Aprobados el 2026-11-30. **Los archivos de MATLAB no se modificaron**; las refer
 | `Plot_TS_SWY.m` | Recarga y almacenamiento se dividían siempre por 10. | Se dividen por los años de la serie. |
 | `Porfolio_CR.m` | La tercera etapa reutilizaba el número de píxeles de la anterior. | Se recalcula, como en `Porfolio_CR_V2.m`. |
 | `Porfolio_CR.m` | El límite al área de la cuenca mezclaba unidades. | Se limita a los píxeles que caben en la cuenca. |
+| `Porfolio_CR.m` y `Porfolio_CR_V2.m`, etapa de conservación (aprobada el 2026-12-03) | `(LULC == 2) ~= (LULC_BaU == 2)` también tomaba píxeles que no son bosque hoy pero sí en BaU: quedan como bosque igual que la línea base, no dan beneficio y gastan área del portafolio. | Solo bosque de hoy que se pierde en BaU: `(LULC == 2) & (LULC_BaU ~= 2)`. |
 | Botones GGI2 y WASH | Se aceptaba un valor vacío y el resultado quedaba `NaN`. | Se rechaza. |
 
 ### Efecto en `Project_Dummy`

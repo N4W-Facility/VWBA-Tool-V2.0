@@ -84,8 +84,10 @@ def _conservation_stages(lulc, portfolio, p, e, c, bau, area_m2, pixel_area, sta
     total = 0
     n_pixels = int(np.floor(area_m2 / pixel_area))
     for source, target, keep_bau in stages:
-        if source is None:      # deforestation: forest in only one scenario
-            candidates = np.flatnonzero((lulc == FOREST) != (bau == FOREST))
+        if source is None:      # conservation: forest today that is lost in the BaU scenario
+            # Corrected: Porfolio_CR.m uses (LULC == 2) ~= (LULC_BaU == 2), which also takes
+            # pixels that become forest anyway in BaU (no benefit, but they use area)
+            candidates = np.flatnonzero((lulc == FOREST) & (bau != FOREST))
         else:
             if not area_m2 > 0:
                 continue

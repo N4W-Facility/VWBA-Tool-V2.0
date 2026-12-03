@@ -11,11 +11,14 @@ patch('Plot_TS_SWY', {'''omitnan'')/10;', '''omitnan'')/numel(unique(year(Date))
 % Portafolio de conservación: recalcular los píxeles en la tercera etapa y
 % limitar el área a la de la cuenca con unidades correctas
 third = 'Def         = find((LULC.Z == 7)&(Porfolio.Z==0));';
+% Conservación: solo bosque actual que se pierde en BaU (no el que aparece en BaU)
+forest = {'(LULC.Z == 2)~=(LULC_BaU.Z == 2)', '(LULC.Z == 2)&(LULC_BaU.Z ~= 2)', 1};
 patch('Porfolio_CR', {third, [third, newline, 'np = floor(Ap./PixelArea);'], 1}, ...
-      {'TotalArea = floor(app.BasinArea*1E4);', 'TotalArea = floor(app.BasinArea/PixelArea);', 1})
+      {'TotalArea = floor(app.BasinArea*1E4);', 'TotalArea = floor(app.BasinArea/PixelArea);', 1}, forest)
+patch('Porfolio_CR_V2', forest)
 addpath(folder, '-begin')
 rehash
-for name = {'Index_SPI','Plot_TS_SWY','Porfolio_CR'}
+for name = {'Index_SPI','Plot_TS_SWY','Porfolio_CR','Porfolio_CR_V2'}
     assert(startsWith(which(name{1}), folder), ['No se usa la copia corregida de ', name{1}])
 end
 

@@ -21,8 +21,8 @@ top of the block. It is not the current land use of the basin.
 - Pixels of a portfolio: candidates are ranked by high precipitation, low potential \
 evapotranspiration and high curve number (equal weights) and taken in that order \
 until the area is covered. Agriculture only uses pixels that are agriculture both \
-today and in the business-as-usual scenario. Conservation works in stages: pixels \
-with forest in only one scenario, then sparse vegetation to shrubland, shrubland \
+today and in the business-as-usual scenario. Conservation works in stages: forest \
+of today that is lost in the business-as-usual scenario, then sparse vegetation to shrubland, shrubland \
 to forest, bare areas to sparse vegetation and grassland to shrubland.
 - Values marked "From database" are filled by the app; the others are written by \
 the user. A result is "outdated" when the portfolio area changed after it.
