@@ -5,10 +5,12 @@ Every public method of Api answers {"ok": True, "data": ...} or
 pywebview exposes all public attributes to the page.
 """
 import csv
+import filecmp
 import functools
 import logging
 import math
 import os
+import shutil
 import threading
 import webbrowser
 from dataclasses import asdict
@@ -23,11 +25,11 @@ from ..core.basin_profile import profile as build_profile
 from ..core.catalog import load_activities, load_blocks, reference_links
 from ..core.indicators import INDICATORS
 from ..core.numeric import pixel_area_deg
-from ..core.project import Project, ProjectError
+from ..core.project import BASIC, Project, ProjectError
 from ..core.report import METRIC_LABELS, indicator_info
 from ..core.report.pdf import html_to_pdf
 from ..core.settings import Settings, database_missing, is_database
-from ..core.timeseries import read_time_series
+from ..core.timeseries import check_series_file, read_time_series
 
 log = logging.getLogger("vwba")
 
@@ -411,6 +413,44 @@ class Api:
                 field.source, project, self._settings.database(), raw))
 
     @endpoint
+    def choose_series(self, key, field_key):
+        """*Choose CSV…* of a series field: a file with the format of the project series.
+
+        It is copied to 02-Biophysic/User (unless it is already in the project) so
+        that the project keeps working when it is moved. None if cancelled.
+        """
+        project = self._require()
+        if not any(f.key == field_key and f.type == "series" for f in self._activities[key].inputs):
+            raise actions.ActionError("This field is not a time series")
+        chosen = self._ask_file(str(project.folder / BASIC))
+        if not chosen:
+            return None
+        source = Path(chosen)
+        try:
+            series = check_series_file(source)
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            raise actions.ActionError(
+                f"{source.name} was not loaded: {exc}. The series must have the format of "
+                f"{project.relative(project.series_path('P'))} of the project.") from exc
+        return {"value": project.relative(self._copy_series(project, source)),
+                "summary": f"{series.dates[0].astype(object).year}–{series.dates[-1].astype(object).year}"
+                           f" · {series.dates.size:,} days"}
+
+    @staticmethod
+    def _copy_series(project, source: Path) -> Path:
+        if source.resolve().is_relative_to(project.folder.resolve()):
+            return source
+        folder = project.folder / BASIC / "User"
+        folder.mkdir(parents=True, exist_ok=True)
+        target, n = folder / source.name, 1
+        while target.exists() and not filecmp.cmp(target, source, shallow=False):
+            n += 1
+            target = folder / f"{source.stem}_{n}{source.suffix}"
+        if not target.exists():
+            shutil.copyfile(source, target)
+        return target
+
+    @endpoint
     def calculate(self, key, raw, edited, area=None):
         with self._lock:
             project = self._require()
@@ -534,6 +574,14 @@ class Api:
         chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or "")
         return str(chosen[0]) if chosen else ""
 
+    def _ask_file(self, folder):
+        """CSV file chosen by the user, or "" if cancelled."""
+        import webview
+
+        chosen = self._window.create_file_dialog(
+            webview.FileDialog.OPEN, directory=folder, file_types=("CSV (*.csv)",))
+        return str(chosen[0]) if chosen else ""
+
     def _ask_save(self, folder, name):
         import webview
 
@@ -639,7 +687,8 @@ class Api:
     def _database_text(self, project, field, raw):
         """Value of a field with a source. Existing series files are not rewritten."""
         if field.source.startswith("series_"):
-            path = project.series_path(field.source.removeprefix("series_").upper())
+            path = (actions.canopy_series_path(project, raw) if field.source == "series_cs"
+                    else project.series_path(field.source.removeprefix("series_").upper()))
             if path.is_file():
                 return project.relative(path)
         return str(actions.database_value(

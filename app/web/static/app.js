@@ -510,7 +510,7 @@ function portfolioBar(kind, changed) {
 const ORIGIN = { database: ["", "From database"], edited: ["manual", "Edited by you"], user: ["manual", "You enter it"], pending: ["manual", "Pending"] };
 function activityForm(a, data) {
   const draft = UI.draft[a.key] ??= { raw: {}, edited: new Set(data.fields.filter(f => f.origin === "edited").map(f => f.key)) };
-  const raw = {};
+  const raw = {}, reloads = {};
   const inputs = a.inputs.map(spec => {
     const loaded = data.fields.find(f => f.key === spec.key);
     raw[spec.key] = draft.raw[spec.key] ?? loaded.value;
@@ -533,16 +533,36 @@ function activityForm(a, data) {
         error.textContent = `Enter a number between ${spec.min ?? "−∞"} and ${spec.max ?? "∞"} (decimal point)`;
       },
     }, spec.unit);
+    const fromDatabase = async () => {
+      const value = await api("field_value", a.key, spec.key, raw);
+      raw[spec.key] = value; delete draft.raw[spec.key]; draft.edited.delete(spec.key);
+      input.querySelector("input").value = spec.type === "number" ? String(+(+value).toFixed(4)) : value;
+      paintBadge("database"); error.hidden = true; summary.hidden = true;
+    };
+    if (spec.source) reloads[spec.key] = fromDatabase;
     const reload = spec.source ? el("button", { class: "linkish", type: "button", title: "Take the value from the database again",
+      onclick: e => busy(e.target, "…", async () => { await fromDatabase(); await canopyFollows(spec.key); }) }, "⟳ Database") : null;
+    const summary = el("span", { class: "hint", hidden: true });
+    // Series: a CSV with the format of the project series (02-Biophysic/P.csv), checked and copied by Python
+    const choose = spec.type === "series" ? el("button", { class: "linkish", type: "button", title: "Choose a CSV file with the format of the project series (02-Biophysic/P.csv)",
       onclick: e => busy(e.target, "…", async () => {
-        const value = await api("field_value", a.key, spec.key, raw);
-        raw[spec.key] = value; delete draft.raw[spec.key]; draft.edited.delete(spec.key);
-        input.querySelector("input").value = spec.type === "number" ? String(+(+value).toFixed(4)) : value;
-        paintBadge("database"); error.hidden = true;
-      }) }, "⟳ Database") : null;
+        const chosen = await api("choose_series", a.key, spec.key);
+        if (!chosen) return;
+        raw[spec.key] = draft.raw[spec.key] = chosen.value;
+        input.querySelector("input").value = chosen.value;
+        if (spec.source) draft.edited.add(spec.key);
+        paintBadge(spec.source ? "edited" : "user");
+        summary.textContent = chosen.summary; summary.hidden = false;
+        await canopyFollows(spec.key);
+      }) }, "Choose CSV…") : null;
     const hint = loaded.message && origin === "pending" ? el("span", { class: "hint" }, a.portfolio ? `${loaded.message}. It is filled when you calculate.` : loaded.message) : null;
-    return field(spec.label, input, el("span", { class: "row" }, reload, badge), error, hint);
+    return field(spec.label, input, el("span", { class: "row" }, choose, reload, badge), error, summary, hint);
   });
+  // The canopy storage from the database is made from the precipitation of the form
+  async function canopyFollows(key) {
+    const canopy = a.inputs.find(f => f.source === "series_cs");
+    if (key === "precipitation" && canopy && !draft.edited.has(canopy.key)) await reloads[canopy.key]?.();
+  }
   const outputs = el("div", { class: "stack" });
   const paintOutputs = () => outputs.replaceChildren(...Object.entries(a.indicators).map(([key, name]) => {
     const value = S.project.indicators[key].value;

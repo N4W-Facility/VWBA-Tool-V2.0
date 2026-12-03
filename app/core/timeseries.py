@@ -55,6 +55,48 @@ def read_time_series(path) -> TimeSeries:
     return TimeSeries(dates, values, warnings)
 
 
+def check_series_file(path) -> TimeSeries:
+    """Check a series chosen by the user; it must have the format of the project series.
+
+    That format (02-Biophysic/P.csv): a header row, then one row per day with
+    year, month, day and a value >= 0, days consecutive and in order. Stricter
+    than read_time_series (MATLAB: Read_TS), which is still the one used to calculate.
+
+    Raises ValueError saying what is wrong.
+    """
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = [r for r in csv.reader(f) if any(c.strip() for c in r)]
+    if not rows or not np.isnan(to_float(rows[0][0])):
+        raise ValueError("the first row must be the header (Year, Month, day, value)")
+    rows = rows[1:]
+    if not rows:
+        raise ValueError("it has no data rows")
+    for number, row in enumerate(rows, start=2):
+        if len(row) != 4:
+            raise ValueError(f"row {number} has {len(row)} columns; 4 are required")
+        numbers = [to_float(c) for c in row]
+        if any(np.isnan(numbers)):
+            raise ValueError(f"row {number} has an empty or non-numeric value")
+        if numbers[3] < 0:
+            raise ValueError(f"row {number} has a negative value")
+        if any(v != int(v) for v in numbers[:3]):
+            raise ValueError(f"row {number}: year, month and day must be whole numbers")
+    dates = []
+    for number, row in enumerate(rows, start=2):
+        year, month, day = (int(float(c)) for c in row[:3])
+        try:
+            dates.append(np.datetime64(f"{year:04d}-{month:02d}-{day:02d}", "D"))
+        except ValueError:
+            raise ValueError(f"row {number} has an invalid date ({year}, {month}, {day})") from None
+    dates = np.array(dates, dtype="datetime64[D]")
+    steps = np.diff(dates).astype(int)
+    if (steps != 1).any():
+        i = int(np.flatnonzero(steps != 1)[0])
+        what = "is repeated or out of order" if steps[i] < 1 else f"is followed by {dates[i + 1]}: missing days"
+        raise ValueError(f"the date {dates[i]} {what}")
+    return TimeSeries(dates, np.array([float(r[3]) for r in rows]), [])
+
+
 def date_parts(dates):
     """Return (year, month, day) integer arrays of a datetime64 array."""
     days = np.asarray(dates, dtype="datetime64[D]")

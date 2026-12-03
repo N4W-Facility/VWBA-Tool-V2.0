@@ -47,6 +47,12 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
   - La delimitación es un **borrador**: se dibuja sobre la cuenca guardada (punteada), con las dos áreas, y se puede repetir con otros puntos. *Discard and close* vuelve sin cambiar nada.
   - **Save and clip database** pide confirmación ("Overwrite the basin?"), recorta la base y reemplaza `01-Basins` … `04-Report` y `project.json`. Se borran los indicadores calculados, los portafolios y los valores ingresados, porque dependen de la cuenca; se conserva la información del proyecto.
   - Al volver a *Edit basin* aparece la cuenca guardada (`01-Basins/Basin.shp`). Otra cuenca en otra carpeta es un proyecto nuevo (*Change project… → New basin project*).
+- **Series de tiempo** (precipitación, evapotranspiración y almacenamiento en dosel): *Choose CSV…* abre el explorador, como el botón de MATLAB. El archivo debe tener el formato de las series del recorte (`02-Biophysic/P.csv`); si no, se rechaza con el motivo y no se carga (`timeseries.check_series_file`):
+  - una fila de encabezado y luego 4 columnas: año, mes, día y valor;
+  - valores numéricos y ≥ 0, sin celdas vacías;
+  - fechas válidas, un día por fila, consecutivas y en orden (sin repetidos ni faltantes).
+  - El archivo aceptado se copia a `02-Biophysic/User/` (si ya está dentro del proyecto, se usa tal cual), para que el proyecto siga funcionando si se mueve. Bajo el campo se ve el periodo y el número de días.
+  - El almacenamiento en dosel *⟳ Database* se calcula con la precipitación del formulario (no siempre con `P.csv`), para que las tres series del análisis estacional tengan las mismas fechas. Al elegir otra precipitación se actualiza solo, salvo que el usuario haya cambiado ese campo.
 - **Bloques temáticos:** *Agricultural practices*, *Demand management*, *Green and gray infrastructure*, *Land conservation and restoration* y *WASH*. Cada uno tiene las pestañas, descripciones, subactividades y objetivos de la app MATLAB. Cada pestaña muestra datos, botón de cálculo, resultado y método.
   - En agricultura y conservación, el área del portafolio está arriba del bloque y los píxeles cambian en el mapa al moverla. Cada actividad se recalcula por separado y queda marcada como desactualizada si cambia el área. Conservación conserva el campo *Conservation (%)*.
 - **Resumen:** los 20 indicadores agrupados por bloque, con su estado; al elegir uno se abre su pestaña.

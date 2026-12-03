@@ -134,10 +134,30 @@ def _existing_series(name):
     return source
 
 
+def canopy_rain_path(project, raw) -> Path:
+    """Precipitation series of the form (field "precipitation"), or the project P.csv."""
+    text = str((raw or {}).get("precipitation", "")).strip()
+    path = project.absolute(text) if text else None
+    return path if path is not None and path.is_file() else project.series_path("P")
+
+
+def canopy_series_path(project, raw) -> Path:
+    """CS.csv for the project P.csv; CS_<name>.csv next to a precipitation chosen by the user."""
+    rain = canopy_rain_path(project, raw)
+    if rain == project.series_path("P"):
+        return project.series_path("CS")
+    return rain.with_name(f"CS_{rain.stem}.csv")
+
+
 def _canopy_series(project, database, raw):
-    rain = _rain(project)
+    # Daily canopy storage series [mm] (MATLAB: Processing_TS_CS.m):
+    # P [mm] * mean interception of the basin (CS.tif [%] / 100).
+    # P is the precipitation of the form, so that the three series of the
+    # seasonal analysis have the same dates. Written as CS.csv (project P) or
+    # CS_<name>.csv (precipitation chosen by the user); the field gets its path
+    rain = _series(canopy_rain_path(project, raw))
     values = timeseries.canopy_storage_series(rain.values, project.layer("CS"))
-    path = project.series_path("CS")
+    path = canopy_series_path(project, raw)
     timeseries.write_time_series(path, rain.dates, values, "Canopy Storage (mm)")
     return project.relative(path)
 

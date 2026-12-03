@@ -26,7 +26,7 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `portfolio.py` | `Porfolio_AgriPrac`, `Porfolio_CR`, `Porfolio_CR_V2` | Portafolios espaciales |
 | `basin_metrics.py` | `ClipInfo.m`, `filterLinesByPolygonCoverage.m` | Área, bosque, humedales, biodiversidad, población, ríos |
 | `basin_profile.py` | — (nuevo, solo informativo) | Pantalla *Basin*: países y continente, coberturas hoy y *business as usual* (malla UTM de 300 m, como el área de bosque) y clima (medias de las capas `P` y `ETP`; gráfica mensual de las series) |
-| `timeseries.py` | `Read_TS`, `Processing_TS_*` | Lectura y escritura de series, promedio sobre la cuenca |
+| `timeseries.py` | `Read_TS`, `Processing_TS_*` | Lectura y escritura de series, promedio sobre la cuenca. `check_series_file` revisa, más estricto que `Read_TS`, las series que elige el usuario |
 | `plots.py` | `Plot_TS_SWY.m` | Figura `SPI.png` |
 | `report/` | `CreateReport.m`, `App_4_Report` | Métricas TNC, reporte HTML y `Report.csv` |
 | `numeric.py` | — | Redondeo, promedios y áreas como en MATLAB |

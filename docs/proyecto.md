@@ -10,12 +10,13 @@ Un proyecto es una carpeta con las capas de una cuenca ya recortadas. La app los
 | `Project.mat` | Proyecto de MATLAB. La app solo lo lee |
 | `01-Basins/` | Cuenca, punto de cierre y ríos |
 | `02-Biophysic/` | Rasters recortados (`.tif`) y series `P.csv`, `ETP.csv`, `CS.csv` |
+| `02-Biophysic/User/` | Series elegidas por el usuario con *Choose CSV…* (copiadas al proyecto) y `CS_<nombre>.csv`, el almacenamiento en dosel calculado con esa precipitación. Solo la crea la app nueva |
 | `03-Porfolio/` | `Portfolio_AgriPrac.tif` y `Portfolio_CR.tif` |
 | `04-Report/` | `Basin.png` y el reporte HTML y PDF |
 
 Al abrir una carpeta sin `project.json`, la app lo crea a partir de `Project.mat`.
 
-⚠️ La app **sobrescribe** los mismos archivos que MATLAB cuando se piden: portafolios (al calcular con un área nueva), `CS.csv` (si falta o con *⟳ Database*), `TS_SWY.csv`, `SPI.png`, el reporte y `Report.csv`.
+⚠️ La app **sobrescribe** los mismos archivos que MATLAB cuando se piden: portafolios (al calcular con un área nueva), `CS.csv` (si falta o con *⟳ Database*, cuando la precipitación del formulario es `P.csv`), `TS_SWY.csv`, `SPI.png`, el reporte y `Report.csv`.
 
 ## Tamaño del píxel
 

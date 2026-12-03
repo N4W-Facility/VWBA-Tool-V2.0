@@ -30,6 +30,7 @@ from app.core.project import Project
 from app.core.report import indicator_info
 from app.core.report.pdf import find_edge
 from app.core.settings import RECENT_MAX, Settings
+from app.core.timeseries import check_series_file
 from app.core.vector import read_shapes
 from app.web.api import Api
 
@@ -126,6 +127,37 @@ class RecentProjects(unittest.TestCase):
                     del os.environ["LOCALAPPDATA"]
                 else:
                     os.environ["LOCALAPPDATA"] = before
+
+
+class SeriesFormat(unittest.TestCase):
+    """Series chosen by the user: only the format of the project series is accepted."""
+
+    def check(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "series.csv"
+            path.write_text(text, encoding="utf-8")
+            return check_series_file(path)
+
+    def test_valid(self):
+        series = self.check("Year,Month,day,Precipitation (mm)\n2020,2,28,1.5\n2020,2,29,0\n2020,3,1,2\n")
+        self.assertEqual((str(series.dates[0]), series.dates.size, series.values[0]), ("2020-02-28", 3, 1.5))
+
+    def test_rejected(self):
+        header = "Year,Month,day,P (mm)\n"
+        for text, message in (
+                ("2020,1,1,1\n2020,1,2,1\n", "header"),
+                (header, "no data"),
+                (header + "2020,1,1,1,9\n", "5 columns"),
+                (header + "2020,1,1,\n", "non-numeric"),
+                (header + "2020,1,1,abc\n", "non-numeric"),
+                (header + "2020,1,1,-1\n", "negative"),
+                (header + "2020,1.5,1,1\n", "whole numbers"),
+                (header + "2021,2,29,1\n", "invalid date"),
+                (header + "2020,1,1,1\n2020,1,3,1\n", "missing days"),
+                (header + "2020,1,2,1\n2020,1,1,1\n", "out of order"),
+                (header + "2020,1,1,1\n2020,1,1,1\n", "repeated")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, message):
+                self.check(text)
 
 
 class FakeModel:
@@ -275,6 +307,29 @@ class Interface(unittest.TestCase):
         self.assertEqual(profile["location"]["continent"], "Asia")
         if (DATABASE / "Countries" / "Countries.shp").is_file():
             self.assertEqual(profile["location"]["countries"], ["China"])   # not Macao (same code)
+
+    def test_1c_choose_series(self):
+        outside = Path(self._tmp.name) / "rain.csv"
+        shutil.copyfile(self.folder / "02-Biophysic" / "P.csv", outside)
+        self.api._ask_file = lambda folder: str(outside)
+        chosen = self.call(self.api.choose_series, "cr_seasonal", "precipitation")
+        self.assertEqual(chosen["value"], "02-Biophysic/User/rain.csv")    # copied into the project
+        self.assertRegex(chosen["summary"], r"^\d{4}–\d{4} · [\d,]+ days$")
+        self.assertEqual(self.call(self.api.choose_series, "cr_seasonal", "precipitation")["value"],
+                         chosen["value"])                                    # same file: not copied again
+        # the canopy storage of the database follows the precipitation of the form
+        canopy = self.call(self.api.field_value, "cr_seasonal", "canopy", {"precipitation": chosen["value"]})
+        self.assertEqual(canopy, "02-Biophysic/User/CS_rain.csv")
+        bad = Path(self._tmp.name) / "bad.csv"
+        bad.write_text("Year,Month,day,P\n2020,1,1,1\n2020,1,3,1\n", encoding="utf-8")
+        self.api._ask_file = lambda folder: str(bad)
+        answer = self.api.choose_series("cr_seasonal", "evapotranspiration")
+        self.assertFalse(answer["ok"])
+        self.assertIn("missing days", answer["error"])
+        self.assertFalse((self.folder / "02-Biophysic" / "User" / "bad.csv").exists())
+        self.api._ask_file = lambda folder: ""
+        self.assertIsNone(self.call(self.api.choose_series, "cr_seasonal", "precipitation"))
+        self.assertFalse(self.api.choose_series("cr_seasonal", "cn_without")["ok"])   # not a series
 
     def test_2_preview_does_not_write(self):
         preview = self.call(self.api.portfolio, "agricultural", 579)
