@@ -331,6 +331,26 @@ class Interface(unittest.TestCase):
         self.assertIsNone(self.call(self.api.choose_series, "cr_seasonal", "precipitation"))
         self.assertFalse(self.api.choose_series("cr_seasonal", "cn_without")["ok"])   # not a series
 
+    def test_1d_database_values_follow_the_map_portfolio(self):
+        self.assertTrue(set(actions.PORTFOLIO_SOURCES) <= set(actions._SOURCES))
+        portfolio = self.folder / "03-Porfolio" / "Portfolio_AgriPrac.tif"
+        before = portfolio.read_bytes() if portfolio.exists() else None
+        saved = self.call(self.api.state)["project"]["portfolio"]["area_agricultural_ha"]
+        value = lambda area: float(self.call(self.api.field_value, "ap1", "cn_with", {}, area))
+        small, large = (value(a) for a in (50, 400))
+        self.assertNotAlmostEqual(small, large)              # the area on the map changes the value
+        self.call(self.api.portfolio, "agricultural", 50)    # the map shows another area...
+        self.assertEqual(value(50), small)                   # ...the value is the same
+        expected = actions.database_value(
+            "cn_agricultural", actions.PreviewProject(self.api._project, {
+                "Portfolio_AgriPrac": actions.build_portfolio("agricultural", self.api._project, 400)[0].portfolio}))
+        self.assertAlmostEqual(large, expected)
+        self.assertNotEqual(float(self.call(self.api.field_value, "ap2", "co2e_with", {}, 400)),
+                            float(self.call(self.api.field_value, "ap2", "co2e_with", {}, 50)))
+        # nothing is written: the saved portfolio and its area stay
+        self.assertEqual(portfolio.read_bytes() if portfolio.exists() else None, before)
+        self.assertEqual(self.call(self.api.state)["project"]["portfolio"]["area_agricultural_ha"], saved)
+
     def test_2_preview_does_not_write(self):
         preview = self.call(self.api.portfolio, "agricultural", 579)
         self.assertEqual(preview["pixels"], 61)

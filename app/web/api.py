@@ -117,6 +117,7 @@ class Api:
             "layers": {name: label for name, (label, _) in maps.LAYERS.items()},
             "colors": maps.PORTFOLIO_COLORS,
             "basin_steps": list(_basin_steps()),
+            "portfolio_sources": list(actions.PORTFOLIO_SOURCES),
             "state": self._state(),
         }
 
@@ -401,14 +402,21 @@ class Api:
             return self._activity(self._require(), key)
 
     @endpoint
-    def field_value(self, key, field_key, raw):
-        """The "Database" button of one field."""
+    def field_value(self, key, field_key, raw, area=None):
+        """The "Database" button of one field.
+
+        area: the area of the portfolio on the map (ha). The values that depend
+        on the portfolio (actions.PORTFOLIO_SOURCES) use the portfolio of that
+        area, even if it is not saved yet; nothing is written.
+        """
         project = self._require()
         field = next((f for f in self._activities[key].inputs
                       if f.key == field_key and f.source), None)
         if field is None:
             raise actions.ActionError("This field has no value in the database")
         with self._lock:
+            if field.source in actions.PORTFOLIO_SOURCES:
+                project = self._with_portfolio(project, key, area)
             return str(actions.database_value(
                 field.source, project, self._settings.database(), raw))
 
@@ -677,12 +685,27 @@ class Api:
         if self._is_saved(project, kind, area):
             chosen = project.portfolio_layer(name)
         elif area > 0:
-            chosen = actions.build_portfolio(
-                kind, project, self._requested(project, kind, area))[0].portfolio
+            chosen = self._preview(project, kind, area)
         pixels = 0 if chosen is None else int((np.nan_to_num(chosen.astype(float)) > 0).sum())
         return {"kind": kind, "area": area, "saved_area": saved, "max_area": maximum,
                 "pixel_ha": pixel_ha, "pixels": pixels,
                 "image": None if chosen is None else maps.portfolio_image(kind, chosen)}
+
+    def _preview(self, project, kind, area):
+        """Portfolio of an area not saved yet, as shown on the map (kept for its values)."""
+        kept = self._cache.get(("preview", kind))
+        if kept is None or abs(kept[0] - area) >= 0.01:
+            chosen = actions.build_portfolio(kind, project, self._requested(project, kind, area))[0].portfolio
+            kept = self._cache[("preview", kind)] = (area, chosen)
+        return kept[1]
+
+    def _with_portfolio(self, project, key, area):
+        """The project, or a PreviewProject with the portfolio of the area on the map."""
+        kind = actions.PORTFOLIO_ACTIVITIES.get(key)
+        if kind is None or area is None or self._is_saved(project, kind, float(area)) or not float(area) > 0:
+            return project
+        name = actions.PORTFOLIOS[kind][0]
+        return actions.PreviewProject(project, {name: self._preview(project, kind, float(area))})
 
     def _database_text(self, project, field, raw):
         """Value of a field with a source. Existing series files are not rewritten."""

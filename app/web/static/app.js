@@ -446,7 +446,7 @@ function block(view) {
   if (kind) {
     bar = portfolioBar(kind, preview => {
       map?.set({ overlay: overlayOf(kind, preview) });
-      paintTabs(); form?.paintOutputs();
+      paintTabs(); form?.paintOutputs(); form?.followPortfolio();
     });
   }
   const left = later(async () => {
@@ -534,7 +534,7 @@ function activityForm(a, data) {
       },
     }, spec.unit);
     const fromDatabase = async () => {
-      const value = await api("field_value", a.key, spec.key, raw);
+      const value = await api("field_value", a.key, spec.key, raw, a.portfolio ? UI.area[a.portfolio] : null);
       raw[spec.key] = value; delete draft.raw[spec.key]; draft.edited.delete(spec.key);
       input.querySelector("input").value = spec.type === "number" ? String(+(+value).toFixed(4)) : value;
       paintBadge("database"); error.hidden = true; summary.hidden = true;
@@ -558,6 +558,16 @@ function activityForm(a, data) {
     const hint = loaded.message && origin === "pending" ? el("span", { class: "hint" }, a.portfolio ? `${loaded.message}. It is filled when you calculate.` : loaded.message) : null;
     return field(spec.label, input, el("span", { class: "row" }, choose, reload, badge), error, summary, hint);
   });
+  // Values that depend on the portfolio follow the area on the map, unless the user changed them
+  let following = 0;
+  async function followPortfolio() {
+    const mine = ++following;
+    if (!(UI.area[a.portfolio] > 0)) return;          // no portfolio to follow
+    for (const spec of a.inputs.filter(f => C.portfolio_sources.includes(f.source) && !draft.edited.has(f.key))) {
+      if (mine !== following) return;                 // the area changed again
+      try { await reloads[spec.key](); } catch (error) { if (mine === following) report_error(error); }
+    }
+  }
   // The canopy storage from the database is made from the precipitation of the form
   async function canopyFollows(key) {
     const canopy = a.inputs.find(f => f.source === "series_cs");
@@ -579,7 +589,7 @@ function activityForm(a, data) {
     toast(answer.warnings.length ? answer.warnings.join(" · ") : "Calculated.");
     render();
   });
-  return { paintOutputs, node: el("div", { class: "card stack" },
+  return { paintOutputs, followPortfolio, node: el("div", { class: "card stack" },
     el("dl", { class: "facts" }, el("dt", {}, "Sub-activities"), el("dd", {}, a.sub_activities), el("dt", {}, "Volumetric objective"), el("dd", {}, a.objective)),
     ...inputs, button(done ? "Recalculate" : "Calculate", run, true, { id: "calculate" }), el("h2", {}, "Outputs"), outputs) };
 }

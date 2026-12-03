@@ -38,6 +38,27 @@ class Outcome(NamedTuple):
     warnings: list         # messages about the data
 
 
+class PreviewProject:
+    """A project whose portfolios are replaced by ones not saved yet.
+
+    The portfolio shown on the map while the area is being chosen is built in
+    memory (build_portfolio) and written only when calculating. The values of
+    the database that depend on it (PORTFOLIO_SOURCES) take it from here, so
+    they match the map. Everything else is the project itself.
+    """
+
+    def __init__(self, project: Project, portfolios: dict):
+        self._project, self._portfolios = project, portfolios    # {file name: layer}
+
+    def portfolio_layer(self, name: str) -> np.ndarray:
+        if name in self._portfolios:
+            return self._portfolios[name]
+        return self._project.portfolio_layer(name)
+
+    def __getattr__(self, attribute):
+        return getattr(self._project, attribute)
+
+
 def _require_project(project) -> Project:
     if project is None:
         raise ActionError("Open a project first")
@@ -222,6 +243,10 @@ _SOURCES = {
 }
 
 SOURCE_NAMES = frozenset(_SOURCES) | frozenset(_CONSTANTS)
+
+
+# Values of the database that depend on a portfolio (they change with its area)
+PORTFOLIO_SOURCES = ("cn_agricultural", "cn_conservation", "co2e_practices")
 
 
 def database_value(source: str, project: Project | None, database=None, raw: dict | None = None):
