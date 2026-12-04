@@ -253,16 +253,20 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .rail-foot .dot.linkish { color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; }
 
 /* wiki */
-.split.wiki { align-items: start; grid-template-columns: 240px minmax(0, 1fr); }
-.wiki-index { display: grid; gap: 14px; position: sticky; top: 0; }
+/* indice y pagina con su propia barra de desplazamiento; la pantalla ocupa el alto de #main (padding 24 + 40) */
+.split.wiki { align-items: stretch; grid-template-columns: 240px minmax(0, 1fr); height: calc(100vh - 64px); min-height: 320px; }
+.wiki-index { display: grid; gap: 14px; align-content: start; overflow-y: auto; min-height: 0; }
 .wiki-index > div { display: grid; gap: 2px; }
-.wiki-page { max-width: 900px; display: grid; gap: 12px; padding: 24px 28px; line-height: 1.6; }
+.wiki-page { width: 100%; max-width: 900px; display: grid; gap: 12px; align-content: start; padding: 24px 28px; line-height: 1.6; overflow-y: auto; min-height: 0; }
+.wiki-index, .wiki-page { scrollbar-width: thin; scrollbar-color: var(--border) transparent; scrollbar-gutter: stable; }
+.wiki-index:hover, .wiki-page:hover { scrollbar-color: var(--muted) transparent; }
 .wiki-page h1 { font-size: 22px; }
 .wiki-page h2 { font-size: 17px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .wiki-page h3 { font-size: 14px; margin-top: 4px; }
 .wiki-page ul, .wiki-page ol { padding-left: 22px; display: grid; gap: 4px; }
 .wiki-page code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: var(--soft); border-radius: 4px; padding: 1px 5px; }
-.wiki-page > .btn { justify-self: start; margin-top: 8px; }
+.wiki-body { display: contents; }   /* sus bloques siguen la grilla de .wiki-page */
+.wiki-body > .btn { justify-self: start; margin-top: 8px; }
 .wiki-equation { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; background: var(--soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
 .wiki-note { background: var(--active); border-radius: 8px; padding: 10px 14px; }
 .wiki-table { overflow-x: auto; }

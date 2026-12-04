@@ -717,14 +717,17 @@ function wikiBlock(b) {
 function wikiScreen() {
   const id = UI.wikiPage ??= C.wiki[0].id;
   const groups = [...new Set(C.wiki.map(p => p.group))];
-  const index = el("nav", { class: "card wiki-index" }, groups.map(g => el("div", {}, el("span", { class: "project-kicker" }, g),
+  // Each column scrolls on its own; the index keeps its position when another page opens
+  const index = el("nav", { class: "card wiki-index", onscroll: e => { UI.wikiIndexScroll = e.currentTarget.scrollTop; } }, groups.map(g => el("div", {}, el("span", { class: "project-kicker" }, g),
     C.wiki.filter(p => p.group === g).map(p => el("button", { class: "nav", type: "button", "aria-current": p.id === id ? "page" : undefined, onclick: () => openWiki(p.id) }, el("span", { class: "label" }, p.title))))));
-  const article = later(async () => {
+  // The card is fixed and only its content loads, so the layout does not jump between pages
+  const article = el("article", { class: "card wiki-page" }, later(async () => {
     const page = await api("wiki_page", id);
     const blocks = page.blocks.map(wikiBlock);
     const activity = page.activity && S.project ? button("Go to this calculation →", () => openTab(page.activity), true) : null;
-    return el("article", { class: "card wiki-page" }, ...blocks, activity);
-  });
+    return el("div", { class: "wiki-body" }, ...blocks, activity);
+  }));
+  requestAnimationFrame(() => { index.scrollTop = UI.wikiIndexScroll ?? 0; });
   return el("div", { class: "split left wiki" }, index, article);
 }
 
