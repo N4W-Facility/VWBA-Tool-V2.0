@@ -17,7 +17,7 @@ Changing flood irrigation for drip, or lining canals, reduces the water withdraw
 ## Equation
 
 ```equation
-VWB = (Q_without − Q_with) / 1000 × days × 86,400 × (1 − RF)        [m³/yr]
+\mathrm{VWB} &= \frac{Q_{\text{without}} - Q_{\text{with}}}{1000} \times \text{days} \times 86,400 \times (1 - \mathrm{RF}) && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -33,8 +33,10 @@ VWB = (Q_without − Q_with) / 1000 × days × 86,400 × (1 − RF)        [m³/
 
 Drip irrigation lowers the withdrawal from {{wcn4.without}} L/s to {{wcn4.with}} L/s during a season of {{wcn4.days}} days; {{wcn4.return}} of the water withdrawn used to return to the river.
 
-- Withdrawal saved = ({{wcn4.without}} − {{wcn4.with}}) / 1000 × {{wcn4.days}} × 86,400 = {{wcn4.withdrawal}} m³
-- VWB = {{wcn4.withdrawal}} × (1 − {{wcn4.return}}) = **{{wcn4.result}} m³/yr**
+```equation
+\text{Withdrawal saved} &= \frac{ {{wcn4.without}} - {{wcn4.with}} }{1000} \times {{wcn4.days}} \times 86,400 = {{wcn4.withdrawal}}\ \text{m}^3
+\mathrm{VWB} &= {{wcn4.withdrawal}} \times (1 - {{wcn4.return}}) = \mathbf{ {{wcn4.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Withdrawal or consumption?
 

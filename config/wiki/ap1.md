@@ -11,8 +11,8 @@ Agricultural practices such as no-tillage, cover crops or mulching let more rain
 ```flow
 1. Daily precipitation P :: The daily series of the basin (mm), from the project file P.csv or a CSV you choose.
 2. Two Curve Numbers :: CN without practices (baseline) and CN with practices, both averaged over the basin.
-3. Retention S :: For each CN: S = 25400 / CN − 254 (mm), the most water the soil can retain once runoff starts.
-4. Daily runoff Q :: For each day and each CN: Q = (P − 0.2·S)² / (P + 0.8·S), and Q = 0 when P ≤ 0.2·S.
+3. Retention S :: For each CN: $S = 25400/\mathrm{CN} - 254$ (mm), the most water the soil can retain once runoff starts.
+4. Daily runoff Q :: For each day and each CN: $Q = (P - 0.2S)^2 / (P + 0.8S)$, and $Q = 0$ when $P \le 0.2S$.
 5. Mean annual runoff :: Q of every day is added up for each year and the yearly totals are averaged (mm/yr).
 6. Volume :: Depth (mm) / 1000 × basin area (m²) = runoff volume (m³/yr), for each scenario.
 7. Benefit :: Reduced runoff = volume without practices − volume with practices.
@@ -21,13 +21,13 @@ Agricultural practices such as no-tillage, cover crops or mulching let more rain
 ## Equations
 
 ```equation
-S  = 25400 / CN − 254                       [mm]
-Q  = (P − 0.2·S)² / (P + 0.8·S)   if P > 0.2·S,   else Q = 0      [mm/day]
-V  = mean over years( Σ Q ) / 1000 × A                            [m³/yr]
-VWB = V(CN without) − V(CN with)                                  [m³/yr]
+S &= \frac{25400}{\mathrm{CN}} - 254 && [\text{mm}]
+Q &= \begin{cases} \dfrac{(P - 0.2S)^2}{P + 0.8S} & \text{if } P > 0.2S \\[4pt] 0 & \text{if } P \le 0.2S \end{cases} && [\text{mm/day}]
+V &= \frac{A}{1000} \cdot \frac{1}{n} \sum_{y=1}^{n} \sum_{t \in y} Q_t && [\text{m}^3/\text{yr}]
+\mathrm{VWB} &= V(\mathrm{CN}_{\text{without}}) - V(\mathrm{CN}_{\text{with}}) && [\text{m}^3/\text{yr}]
 ```
 
-0.2·S is the **initial abstraction**: the rain that the soil and vegetation hold before any runoff starts.
+$0.2S$ is the **initial abstraction**: the rain that the soil and vegetation hold before any runoff starts. $A$ is the basin area (m²), $n$ the number of years and $Q_t$ the runoff of day $t$ of year $y$.
 
 ## Parameters
 
@@ -59,9 +59,17 @@ Because the portfolio changes with the area on the map, this value follows the a
 
 A basin of **{{ap1.area_ha}} ha** with two years of data. Each year has three rainy days; the other days are dry. CN without practices = **{{ap1.cn_without}}**, CN with practices = **{{ap1.cn_with}}**.
 
-**Step 1 – Retention.** S = 25400 / {{ap1.cn_without}} − 254 = **{{ap1.s_without}} mm**, so runoff starts after 0.2·S = {{ap1.ia_without}} mm of rain. With practices, S = {{ap1.s_with}} mm and runoff starts after {{ap1.ia_with}} mm.
+**Step 1 – Retention.** Without practices runoff starts after $0.2S = {{ap1.ia_without}}$ mm of rain; with practices $S = {{ap1.s_with}}$ mm and runoff starts after {{ap1.ia_with}} mm.
 
-**Step 2 – Daily runoff.** For the 60 mm storm: Q = (60 − {{ap1.ia_without}})² / (60 + 0.8 × {{ap1.s_without}}) = **{{ap1.q60_without}} mm** without practices and **{{ap1.q60_with}} mm** with practices.
+```equation
+S = \frac{25400}{ {{ap1.cn_without}} } - 254 = \mathbf{ {{ap1.s_without}} }\ \text{mm}
+```
+
+**Step 2 – Daily runoff.** For the 60 mm storm, without practices (with practices: **{{ap1.q60_with}} mm**):
+
+```equation
+Q = \frac{(60 - {{ap1.ia_without}})^2}{60 + 0.8 \times {{ap1.s_without}}} = \mathbf{ {{ap1.q60_without}} }\ \text{mm}
+```
 
 | Day | P (mm) | Q without (mm) | Q with (mm) |
 |---|---|---|---|
@@ -76,11 +84,23 @@ A basin of **{{ap1.area_ha}} ha** with two years of data. Each year has three ra
 
 The 12 mm and 8 mm days produce no runoff: they are below the initial abstraction.
 
-**Step 3 – Mean annual runoff.** Without practices: ({{ap1.y2021_sum_without}} + {{ap1.y2022_sum_without}}) / 2 = **{{ap1.mean_depth_without}} mm/yr**. With practices: **{{ap1.mean_depth_with}} mm/yr**.
+**Step 3 – Mean annual runoff.** Without practices (with practices: **{{ap1.mean_depth_with}} mm/yr**):
 
-**Step 4 – Volume.** {{ap1.mean_depth_without}} mm / 1000 × {{ap1.area_ha}} ha × 10,000 m²/ha = **{{ap1.volume_without}} m³/yr** without practices and **{{ap1.volume_with}} m³/yr** with practices.
+```equation
+\frac{ {{ap1.y2021_sum_without}} + {{ap1.y2022_sum_without}} }{2} = \mathbf{ {{ap1.mean_depth_without}} }\ \text{mm/yr}
+```
 
-**Step 5 – Benefit.** {{ap1.volume_without}} − {{ap1.volume_with}} = **{{ap1.result}} m³/yr** of reduced runoff.
+**Step 4 – Volume.** Without practices (with practices: **{{ap1.volume_with}} m³/yr**):
+
+```equation
+\frac{ {{ap1.mean_depth_without}}\ \text{mm} }{1000} \times {{ap1.area_ha}}\ \text{ha} \times 10,000\ \text{m}^2/\text{ha} = \mathbf{ {{ap1.volume_without}} }\ \text{m}^3/\text{yr}
+```
+
+**Step 5 – Benefit.** The reduced runoff:
+
+```equation
+{{ap1.volume_without}} - {{ap1.volume_with}} = \mathbf{ {{ap1.result}} }\ \text{m}^3/\text{yr}
+```
 
 The figures are shown rounded; the tool keeps every decimal, so redoing the steps by hand can differ by a few cubic metres.
 

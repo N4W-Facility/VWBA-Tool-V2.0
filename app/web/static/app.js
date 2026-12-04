@@ -692,9 +692,17 @@ function report() {
 /* ---------- wiki: pages of config/wiki, as blocks from Python (core/wiki.py) ---------- */
 const wikiOf = key => C.wiki.find(p => p.activity === key)?.id;
 const openWiki = id => { UI.wikiPage = id; go("wiki"); };
+/* LaTeX drawn by KaTeX (vendor/katex); only the wiki's own .md reach it, with trust off. */
+function wikiMath(tex, display) {
+  const node = el(display ? "div" : "span", { class: display ? "wiki-equation-scroll" : "wiki-math" });
+  tex = tex.replace(/(\d),(?=\d{3}\b)/g, "$1{,}");    // 1,234: thousands separator without a space
+  katex.render(tex, node, { displayMode: display, throwOnError: false, trust: false });
+  return display ? el("div", { class: "wiki-equation" }, node) : node;   // the grid item must not scroll (see estilos.css)
+}
 function wikiSpans(spans) {
   return spans.map(([kind, text, target]) => {
     if (kind === "b") return el("b", {}, text);
+    if (kind === "math") return wikiMath(text, false);
     if (kind === "code") return el("code", {}, text);
     if (kind === "link") return target.startsWith("wiki:")
       ? el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki(target.slice(5)); } }, text)
@@ -707,7 +715,7 @@ function wikiBlock(b) {
   if (b.type === "paragraph") return el("p", {}, wikiSpans(b.text));
   if (b.type === "note") return el("p", { class: "wiki-note" }, wikiSpans(b.text));
   if (b.type === "list") return el(b.ordered ? "ol" : "ul", {}, b.items.map(item => el("li", {}, wikiSpans(item))));
-  if (b.type === "equation") return el("pre", { class: "wiki-equation" }, b.lines.join("\n"));
+  if (b.type === "equation") return wikiMath(b.tex, true);
   if (b.type === "table") return el("div", { class: "wiki-table" }, el("table", {},
     el("thead", {}, el("tr", {}, b.header.map(c => el("th", {}, wikiSpans(c))))),
     el("tbody", {}, b.rows.map(r => el("tr", {}, r.map(c => el("td", {}, wikiSpans(c))))))));

@@ -16,22 +16,22 @@ Some vegetation uses more water than the one that replaces it: dense or overgrow
 
 ## Equations
 
-The ET of Zhang et al. (2001) mixes a forest curve and a grass curve, weighted by the forest fraction f:
+The ET of Zhang et al. (2001) mixes a forest curve and a grass curve, weighted by the forest fraction $f$:
 
 ```equation
-ET/P (one curve) = (1 + w · E0/P) / (1 + w · E0/P + P/E0)
-forest curve     : w = 2.0,  E0 = 1410 mm
-grass curve      : w = 0.5,  E0 = 1100 mm
-ET = [ f · (forest curve) + (1 − f) · (grass curve) ] × P          [mm/yr]
+\frac{\mathrm{ET}}{P} &= \frac{1 + w\,E_0/P}{1 + w\,E_0/P + P/E_0} && \text{one curve}
+\mathrm{ET} &= \left[ f \cdot \text{forest curve} + (1 - f) \cdot \text{grass curve} \right] \times P && [\text{mm/yr}]
 ```
+
+Forest curve: $w = 2.0$ and $E_0 = 1410$ mm. Grass curve: $w = 0.5$ and $E_0 = 1100$ mm.
 
 ```equation
-f_without = forest area / basin area
-f_with    = (forest area − min(affected area, forest area)) / basin area
-VWB       = (ET_without − ET_with) / 1000 × A × 10,000 [× cover]     [m³/yr]
+f_{\text{without}} &= \frac{\text{forest area}}{\text{basin area}}
+f_{\text{with}} &= \frac{\text{forest area} - \min(\text{affected area},\ \text{forest area})}{\text{basin area}}
+\mathrm{VWB} &= \frac{\mathrm{ET}_{\text{without}} - \mathrm{ET}_{\text{with}}}{1000} \times A \times 10,000\ [\times\ \text{cover}] && [\text{m}^3/\text{yr}]
 ```
 
-A is the affected area (ha) and cover is the invasive species cover (0 to 1; 0 = not used).
+$A$ is the affected area (ha) and cover is the invasive species cover (0 to 1; 0 = not used).
 
 ## Parameters
 
@@ -49,9 +49,12 @@ The forest area is the number of forest pixels of the current land cover (ESA CC
 A basin of {{wcn5.basin}} ha with {{wcn5.forest}} ha of forest and a mean annual precipitation of {{wcn5.rain}} mm. Thinning treats {{wcn5.affected}} ha.
 
 - With these {{wcn5.rain}} mm, the forest curve alone gives {{wcn5.et_forest}} mm and the grass curve {{wcn5.et_grass}} mm.
-- Without project, f = {{wcn5.f_without}}: ET = **{{wcn5.et_without}} mm**.
-- With project, f = {{wcn5.f_with}}: ET = **{{wcn5.et_with}} mm**.
-- VWB = ({{wcn5.et_without}} − {{wcn5.et_with}}) / 1000 × {{wcn5.affected}} ha × 10,000 = **{{wcn5.result}} m³/yr**.
+- Without project, $f = {{wcn5.f_without}}$: $\mathrm{ET} = \mathbf{ {{wcn5.et_without}} }$ mm.
+- With project, $f = {{wcn5.f_with}}$: $\mathrm{ET} = \mathbf{ {{wcn5.et_with}} }$ mm.
+
+```equation
+\mathrm{VWB} = \frac{ {{wcn5.et_without}} - {{wcn5.et_with}} }{1000} \times {{wcn5.affected}}\ \text{ha} \times 10,000 = \mathbf{ {{wcn5.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Decisions and assumptions
 

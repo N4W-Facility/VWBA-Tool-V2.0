@@ -18,11 +18,11 @@ Appendix A-6 asks for four steps:
 ## Equations
 
 ```equation
-FI_i = improvement achieved / improvement needed, for each challenge i   (at most 1)
-VWB  = V × (1 / N) × Σ FI_i                                              [m³/yr]
+\mathrm{FI}_i &= \frac{\text{improvement achieved}}{\text{improvement needed}} \le 1 && \text{for each challenge } i
+\mathrm{VWB} &= V \cdot \frac{1}{N} \sum_{i=1}^{N} \mathrm{FI}_i && [\text{m}^3/\text{yr}]
 ```
 
-V is the annual volume treated and N the number of challenges. (1/N) × Σ FI_i is the mean of the fractions.
+$V$ is the annual volume treated and $N$ the number of challenges. $(1/N) \sum_i \mathrm{FI}_i$ is the mean of the fractions.
 
 ## Parameters
 
@@ -35,8 +35,10 @@ V is the annual volume treated and N the number of challenges. (1/N) × Σ FI_i 
 
 A constructed wetland treats {{ggi2.volume}} m³/yr of agricultural runoff with two challenges. It fully meets the nitrate target ({{ggi2.f1}}) and achieves half of the improvement needed for phosphorus ({{ggi2.f2}}):
 
-- Mean fraction = ({{ggi2.f1}} + {{ggi2.f2}}) / 2 = {{ggi2.mean}}
-- VWB = {{ggi2.volume}} × {{ggi2.mean}} = **{{ggi2.result}} m³/yr**
+```equation
+\text{Mean fraction} &= \frac{ {{ggi2.f1}} + {{ggi2.f2}} }{2} = {{ggi2.mean}}
+\mathrm{VWB} &= {{ggi2.volume}} \times {{ggi2.mean}} = \mathbf{ {{ggi2.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

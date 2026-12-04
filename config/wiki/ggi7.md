@@ -17,16 +17,16 @@ Infiltration trenches, wells, check dams or ponds capture runoff and let it infi
 ## Equations
 
 ```equation
-Supply    = P / 1000 × A × 10,000 × C                [m³/yr]
-Potential = capacity × times filled                   [m³/yr]
-Captured  = min(Supply, Potential)                    [m³/yr]
-Recharge  = Captured − Evaporation − Withdrawal       [m³/yr]
+\text{Supply} &= \frac{P}{1000} \times A \times 10,000 \times C && [\text{m}^3/\text{yr}]
+\text{Potential} &= \text{capacity} \times \text{times filled} && [\text{m}^3/\text{yr}]
+\text{Captured} &= \min(\text{Supply},\ \text{Potential}) && [\text{m}^3/\text{yr}]
+\text{Recharge} &= \text{Captured} - \text{Evaporation} - \text{Withdrawal} && [\text{m}^3/\text{yr}]
 ```
 
 What the tool subtracts as evaporation (as the original tool):
 
 ```equation
-Recharge = Captured − E / 1000 − Withdrawal
+\text{Recharge} = \text{Captured} - \frac{E}{1000} - \text{Withdrawal}
 ```
 
 > Known issue: E is a depth (mm). The tool converts it to metres and subtracts it from a volume **without multiplying by the surface of the structure**, so the evaporation loss is almost zero. It is listed as a possible error of the original tool, pending a decision. Until then, subtract the evaporation yourself in the withdrawal field (E / 1000 × water surface in m²), and enter 0 as evaporation.
@@ -47,12 +47,14 @@ Recharge = Captured − E / 1000 − Withdrawal
 
 A pond of {{ggi7.capacity}} m³ fills {{ggi7.times}} times a year. It drains {{ggi7.area}} ha with C = {{ggi7.c}} under {{ggi7.rain}} mm of rain; it loses {{ggi7.evaporation}} mm of evaporation and {{ggi7.withdrawal}} m³ are taken for livestock.
 
-- Supply = {{ggi7.rain}} / 1000 × {{ggi7.area}} × 10,000 × {{ggi7.c}} = {{ggi7.supply}} m³
-- Potential = {{ggi7.capacity}} × {{ggi7.times}} = {{ggi7.potential}} m³
-- Captured = min({{ggi7.supply}}, {{ggi7.potential}}) = {{ggi7.captured}} m³
-- Tool: {{ggi7.captured}} − {{ggi7.evaporation}} / 1000 − {{ggi7.withdrawal}} = **{{ggi7.result}} m³/yr**
+```equation
+\text{Supply} &= \frac{ {{ggi7.rain}} }{1000} \times {{ggi7.area}} \times 10,000 \times {{ggi7.c}} = {{ggi7.supply}}\ \text{m}^3
+\text{Potential} &= {{ggi7.capacity}} \times {{ggi7.times}} = {{ggi7.potential}}\ \text{m}^3
+\text{Captured} &= \min({{ggi7.supply}},\ {{ggi7.potential}}) = {{ggi7.captured}}\ \text{m}^3
+\text{Tool:}\quad \text{Recharge} &= {{ggi7.captured}} - \frac{ {{ggi7.evaporation}} }{1000} - {{ggi7.withdrawal}} = \mathbf{ {{ggi7.result}} }\ \text{m}^3/\text{yr}
+```
 
-If the pond had a water surface of {{ggi7.pond_ha}} ha, the real evaporation loss would be {{ggi7.evaporation}} / 1000 × 10,000 = {{ggi7.evaporation_m3}} m³, which the tool does not subtract.
+If the pond had a water surface of {{ggi7.pond_ha}} ha, the real evaporation loss would be ${{ggi7.evaporation}} / 1000 \times 10,000 = {{ggi7.evaporation_m3}}$ m³, which the tool does not subtract.
 
 ## Notes
 

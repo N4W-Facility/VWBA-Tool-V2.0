@@ -9,7 +9,7 @@ Non-revenue water (NRW) is water that a utility produces but loses before it rea
 ## Equation
 
 ```equation
-VWB = (NRW_without − NRW_with) / 1000 × days × 86,400        [m³/yr]
+\mathrm{VWB} &= \frac{\mathrm{NRW}_{\text{without}} - \mathrm{NRW}_{\text{with}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -26,7 +26,9 @@ The fields keep the names of the withdrawal method, but here they are the **loss
 
 Leak repair lowers the losses from {{wcn3.without}} L/s to {{wcn3.with}} L/s for {{wcn3.days}} days:
 
-VWB = ({{wcn3.without}} − {{wcn3.with}}) / 1000 × {{wcn3.days}} × 86,400 = **{{wcn3.result}} m³/yr**
+```equation
+\mathrm{VWB} = \frac{ {{wcn3.without}} - {{wcn3.with}} }{1000} \times {{wcn3.days}} \times 86,400 = \mathbf{ {{wcn3.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

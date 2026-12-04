@@ -20,17 +20,17 @@ Agricultural practices such as no-tillage, cover crops or mulching raise the soi
 ## Equations
 
 ```equation
-ΔC     = (CO₂e_with − CO₂e_without) × 1000 / 3.67             [kg C]
-RZDW   = A × d × BD                                          [kg]
-ΔSOC   = ΔC / RZDW                                           [kg/kg]
-ΔWHC   = ΔSOC × k                                            [m/m]
-ΔS     = ΔWHC × d × A                                        [m³]
-VWB    = N × ΔS                                              [m³/yr]
+\Delta C &= \frac{(\mathrm{CO_2e}_{\text{with}} - \mathrm{CO_2e}_{\text{without}}) \times 1000}{3.67} && [\text{kg C}]
+\mathrm{RZDW} &= A \cdot d \cdot \mathrm{BD} && [\text{kg}]
+\Delta\mathrm{SOC} &= \frac{\Delta C}{\mathrm{RZDW}} && [\text{kg/kg}]
+\Delta\mathrm{WHC} &= \Delta\mathrm{SOC} \cdot k && [\text{m/m}]
+\Delta S &= \Delta\mathrm{WHC} \cdot d \cdot A && [\text{m}^3]
+\mathrm{VWB} &= N \cdot \Delta S && [\text{m}^3/\text{yr}]
 ```
 
-A is the portfolio area (m²), d the root zone depth (m), BD the bulk density (kg/m³), k the plant available water coefficient and N the number of recharges per year.
+$A$ is the portfolio area (m²), $d$ the root zone depth (m), $\mathrm{BD}$ the bulk density (kg/m³), $k$ the plant available water coefficient and $N$ the number of recharges per year.
 
-> Note: A and d appear in RZDW and again in ΔS, so they cancel: **VWB = N × ΔC × k / BD**. The result does not depend on the portfolio area or the root depth themselves, only through the carbon gained (ΔC), which grows with the portfolio.
+> Note: $A$ and $d$ appear in $\mathrm{RZDW}$ and again in $\Delta S$, so they cancel: $\mathrm{VWB} = N \cdot \Delta C \cdot k / \mathrm{BD}$. The result does not depend on the portfolio area or the root depth themselves, only through the carbon gained ($\Delta C$), which grows with the portfolio.
 
 ## Parameters
 
@@ -56,17 +56,42 @@ The difference comes only from the portfolio pixels, so it grows with the area y
 
 The case study of Appendix A-14: regenerative agriculture on {{ap2.area_ha}} ha ({{ap2.area_m2}} m²), root zone depth {{ap2.depth}} m, bulk density {{ap2.density}} kg/m³, coefficient {{ap2.coefficient}} and {{ap2.recharges}} recharges per year. The CO₂e goes from {{ap2.co2e_baseline}} t to {{ap2.co2e_with}} t.
 
-**Step 1 – Carbon gained.** ΔC = {{ap2.delta_co2e}} t × 1000 / 3.67 = **{{ap2.carbon}} kg**.
+**Step 1 – Carbon gained.**
 
-**Step 2 – Dry weight.** RZDW = {{ap2.area_m2}} m² × {{ap2.depth}} m × {{ap2.density}} kg/m³ = **{{ap2.dry_weight}} kg**.
+```equation
+\Delta C = \frac{ {{ap2.delta_co2e}}\ \text{t} \times 1000}{3.67} = \mathbf{ {{ap2.carbon}} }\ \text{kg}
+```
 
-**Step 3 – Relative gain.** ΔSOC = {{ap2.carbon}} / {{ap2.dry_weight}} = **{{ap2.relative}} kg/kg**.
+**Step 2 – Dry weight.**
 
-**Step 4 – Capacity gained.** ΔWHC = {{ap2.relative}} × {{ap2.coefficient}} = **{{ap2.whc}} m/m**.
+```equation
+\mathrm{RZDW} = {{ap2.area_m2}}\ \text{m}^2 \times {{ap2.depth}}\ \text{m} \times {{ap2.density}}\ \text{kg/m}^3 = \mathbf{ {{ap2.dry_weight}} }\ \text{kg}
+```
 
-**Step 5 – Storage gained.** ΔS = {{ap2.whc}} × {{ap2.depth}} m × {{ap2.area_m2}} m² = **{{ap2.storage}} m³**.
+**Step 3 – Relative gain.**
 
-**Step 6 – Volume captured.** {{ap2.recharges}} × {{ap2.storage}} = **{{ap2.result}} m³/yr**. With the short form: {{ap2.recharges}} × {{ap2.carbon}} × {{ap2.coefficient}} / {{ap2.density}} = {{ap2.shortcut}} m³/yr.
+```equation
+\Delta\mathrm{SOC} = \frac{ {{ap2.carbon}} }{ {{ap2.dry_weight}} } = \mathbf{ {{ap2.relative}} }\ \text{kg/kg}
+```
+
+**Step 4 – Capacity gained.**
+
+```equation
+\Delta\mathrm{WHC} = {{ap2.relative}} \times {{ap2.coefficient}} = \mathbf{ {{ap2.whc}} }\ \text{m/m}
+```
+
+**Step 5 – Storage gained.**
+
+```equation
+\Delta S = {{ap2.whc}} \times {{ap2.depth}}\ \text{m} \times {{ap2.area_m2}}\ \text{m}^2 = \mathbf{ {{ap2.storage}} }\ \text{m}^3
+```
+
+**Step 6 – Volume captured.** Then the same with the short form:
+
+```equation
+\mathrm{VWB} &= {{ap2.recharges}} \times {{ap2.storage}} = \mathbf{ {{ap2.result}} }\ \text{m}^3/\text{yr}
+&= \frac{ {{ap2.recharges}} \times {{ap2.carbon}} \times {{ap2.coefficient}} }{ {{ap2.density}} } = {{ap2.shortcut}}\ \text{m}^3/\text{yr}
+```
 
 > Error in the appendix: its step (4) divides by a dry weight of {{ap2.appendix_dry_weight}} kg, ten times the product of its own inputs ({{ap2.dry_weight}} kg). That is why the appendix reports 261,200 m³, ten times less than the correct result. The tool uses the right dry weight.
 

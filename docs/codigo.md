@@ -50,6 +50,7 @@ página (static/*.js) ──window.pywebview.api──► api.py ──► core/
 | `static/app.js` | Pantallas |
 | `static/componentes.js` | Utilidades, mapa (Leaflet, con mapas base) y gráficas |
 | `static/vendor/leaflet/` | Leaflet 1.9.4 (licencia BSD-2), guardado en la app: no depende de un CDN |
+| `static/vendor/katex/` | KaTeX 0.19.1 (licencia MIT): dibuja las fórmulas LaTeX de la wiki sin internet. Solo `katex.min.js`, `katex.min.css` y las fuentes `.woff2` |
 | `static/asistente.js` | Panel del chat |
 
 La página no calcula nada. Todo texto se inserta como texto (nunca como HTML). Las imágenes del mapa las prepara `core/maps.py` y los shapefiles los lee `core/vector.py`.
@@ -77,9 +78,22 @@ Páginas en inglés que explican cada método al usuario: flujo de cálculo, ecu
 | `config/wiki/<id>.md` | Contenido en un markdown reducido |
 | `core/wiki.py` | Lee el markdown y lo entrega como bloques; `api.wiki_page(id)` lo pasa a la página, que lo dibuja sin insertar HTML |
 
-Bloques admitidos: títulos (`#`, `##`, `###`), párrafos, listas (`-` o `1.`), tablas, `> nota`, ` ```equation ` (texto monoespaciado) y ` ```flow ` (pasos `Título :: texto` unidos con flechas). Dentro del texto: `**negrita**`, `` `código` `` y enlaces `wiki:<id>`, `appendix:<actividad>` (el apéndice de la guía, URL tomada de `Info_html.csv`) o `http(s)`. Cualquier otra cosa lanza `WikiError`.
+Bloques admitidos: títulos (`#`, `##`, `###`), párrafos, listas (`-` o `1.`), tablas, `> nota`, ` ```equation ` (fórmulas, ver abajo) y ` ```flow ` (pasos `Título :: texto` unidos con flechas). Dentro del texto: `**negrita**`, `` `código` ``, `$fórmula$` y enlaces `wiki:<id>`, `appendix:<actividad>` (el apéndice de la guía, URL tomada de `Info_html.csv`) o `http(s)`. Cualquier otra cosa lanza `WikiError`.
 
 Las cifras de los ejemplos no se escriben a mano: `{{ap1.area_ha}}` se reemplaza con `wiki.examples()`, que las calcula con las mismas funciones de la app. Si cambia un cálculo, el ejemplo cambia solo; una cifra desconocida es un error. `tests/test_wiki.py` comprueba que todas las páginas se leen, que los enlaces existen y rehace a mano el ejemplo de AP1.
+
+### Fórmulas
+
+Se escriben en LaTeX y las dibuja KaTeX (`wikiMath` en `app.js`), con aspecto de libro:
+
+- **Dentro del texto:** `$S = 25400/\mathrm{CN} - 254$`. Usar `/` y no `\frac`: una fracción apilada dentro de una línea de texto sale diminuta.
+- **Bloque:** ` ```equation `, una ecuación por línea. Con varias líneas, o si hay `&`, se alinean (`aligned`): `&=` alinea los signos igual y `&& [\text{m}^3/\text{yr}]` pone las unidades en su columna. Las notas largas van en un párrafo debajo, no dentro del bloque.
+- **Ejemplos resueltos:** cada cálculo en su propio bloque, con el resultado en `\mathbf{...}`. Las cifras `{{...}}` van con espacios dentro de llaves de LaTeX: `\frac{ {{ap1.cn_without}} }{2}`. La coma de miles (`1,000`) se dibuja sin espacio.
+- **Convenciones:** nombres de varias letras en `\mathrm{VWB}`, palabras en `\text{...}`, subíndices descriptivos en `Q_{\text{with}}`, `\%` para el porcentaje. No usar los caracteres `× − · ² Σ ≤` dentro de una fórmula: escribir `\times`, `-`, `\cdot`, `^2`, `\sum`, `\le`.
+
+Cada bloque de ecuación son dos cajas: `.wiki-equation` (fondo y borde, hijo de la grilla de la página) y `.wiki-equation-scroll` (desplazamiento horizontal si la fórmula no cabe). Si la caja de la grilla tuviera desplazamiento, la grilla le reservaría altura casi nula y el texto siguiente quedaría encima.
+
+Pruebas: `test_formulas_are_latex` falla si queda una fórmula en texto plano, y `Rendering` abre todas las páginas en Edge sin ventana (`tests/web_bridge.py`) y falla si KaTeX no entiende una fórmula, si una ecuación queda más baja que su caja o si un bloque se monta sobre el siguiente. Si no hay Edge, se omite.
 
 ## Asistente (`app/assistant/`)
 

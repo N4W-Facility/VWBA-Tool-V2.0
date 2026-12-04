@@ -53,10 +53,11 @@ Each restoration step raises the cover one level.
 The share of rainfall that the canopy holds depends on the leaf area index (LAI). The table CN.csv gives one value per land cover class (column CS, % of rainfall). It is built in three steps:
 
 ```equation
-Kc  : crop coefficient of the class (InVEST data sources, FAO-56)
-LAI = 3 · Kc                                   (Allen et al. 1998: Kc = LAI / 3 when LAI ≤ 3)
-CS  = round( 20.5 · (1 − e^(−0.6 · LAI))^1.2 )   [% of rainfall]
+\mathrm{LAI} &= 3\,K_c
+\mathrm{CS} &= \operatorname{round}\left( 20.5 \left( 1 - e^{-0.6\,\mathrm{LAI}} \right)^{1.2} \right) && [\%\ \text{of rainfall}]
 ```
+
+$K_c$ is the crop coefficient of the class (InVEST data sources, FAO-56). $\mathrm{LAI} = 3\,K_c$ inverts the relation of Allen et al. (1998), $K_c = \mathrm{LAI}/3$ when $\mathrm{LAI} \le 3$.
 
 | Class | Kc | LAI | CS (%) |
 |---|---|---|---|

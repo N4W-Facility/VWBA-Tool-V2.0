@@ -19,10 +19,12 @@ Conserving forest that would be lost, and restoring degraded land to shrubland o
 ## Equations
 
 ```equation
-S   = 25400 / CN − 254                                   [mm]
-Q   = (P − 0.2·S)² / (P + 0.8·S)   if P > 0.2·S, else 0   [mm/day]
-VWB = [ mean over years(Σ Q_without) − mean over years(Σ Q_with) ] / 1000 × A    [m³/yr]
+S &= \frac{25400}{\mathrm{CN}} - 254 && [\text{mm}]
+Q &= \begin{cases} \dfrac{(P - 0.2S)^2}{P + 0.8S} & \text{if } P > 0.2S \\[4pt] 0 & \text{if } P \le 0.2S \end{cases} && [\text{mm/day}]
+\mathrm{VWB} &= \frac{A}{1000} \cdot \frac{1}{n} \sum_{y=1}^{n} \Big( \sum_{t \in y} Q_t^{\text{without}} - \sum_{t \in y} Q_t^{\text{with}} \Big) && [\text{m}^3/\text{yr}]
 ```
+
+$A$ is the basin area (m²), $n$ the number of years and $Q_t$ the runoff of day $t$ of year $y$, with the Curve Number without and with activities.
 
 ## Parameters
 
@@ -48,7 +50,10 @@ The rain series of the [AP1 example](wiki:ap1), on a basin of {{cr_runoff.area_h
 
 - Mean annual runoff volume without activities: {{cr_runoff.volume_without}} m³
 - With activities: {{cr_runoff.volume_with}} m³
-- VWB = {{cr_runoff.volume_without}} − {{cr_runoff.volume_with}} = **{{cr_runoff.result}} m³/yr**
+
+```equation
+\mathrm{VWB} = {{cr_runoff.volume_without}} - {{cr_runoff.volume_with}} = \mathbf{ {{cr_runoff.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Assumptions
 

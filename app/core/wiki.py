@@ -2,7 +2,10 @@
 
 The page never inserts HTML: a small Markdown subset becomes a list of blocks
 (heading, paragraph, list, table, equation, flow, note) whose text is a list
-of spans (text, bold, code, link).
+of spans (text, bold, code, link, math).
+
+Formulas are LaTeX, drawn by KaTeX (static/vendor/katex): $...$ inside a
+text, and a ```equation block with one equation per line (align them with &).
 
 Worked examples are not typed by hand: {{name}} in a page is replaced by a
 figure computed with the functions of the app (examples()), so the wiki
@@ -21,7 +24,7 @@ from .paths import BASE, load_json
 
 WIKI_DIR = BASE / "config" / "wiki"
 _PLACEHOLDER = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
-_INLINE = re.compile(r"\*\*(.+?)\*\*|`(.+?)`|\[(.+?)\]\((.+?)\)")
+_INLINE = re.compile(r"\*\*(.+?)\*\*|`(.+?)`|\[(.+?)\]\((.+?)\)|\$(.+?)\$")
 
 
 class WikiError(Exception):
@@ -57,7 +60,7 @@ def fill(text: str) -> str:
 # ------------------------------------------------------------------ parsing
 
 def spans(text: str) -> list[list]:
-    """Inline Markdown as [["text", s], ["b", s], ["code", s], ["link", s, target]]."""
+    """Inline Markdown as [["text", s], ["b", s], ["code", s], ["link", s, target], ["math", tex]]."""
     out, last = [], 0
     for m in _INLINE.finditer(text):
         if m.start() > last:
@@ -66,6 +69,8 @@ def spans(text: str) -> list[list]:
             out.append(["b", m.group(1)])
         elif m.group(2) is not None:
             out.append(["code", m.group(2)])
+        elif m.group(5) is not None:
+            out.append(["math", m.group(5)])
         else:
             out.append(["link", m.group(3), _target(m.group(4))])
         last = m.end()
@@ -116,7 +121,10 @@ def parse(text: str) -> list[dict]:
                     steps.append({"title": spans(title.strip()), "text": spans(detail.strip())})
                 blocks.append({"type": "flow", "steps": steps})
             elif kind == "equation":
-                blocks.append({"type": "equation", "lines": [r for r in body if r.strip()]})
+                rows = [r.strip() for r in body if r.strip()]       # one LaTeX equation per line
+                single = len(rows) == 1 and "&" not in rows[0]       # & (columns) needs aligned
+                tex = rows[0] if single else r"\begin{aligned}" + r" \\[6pt] ".join(rows) + r"\end{aligned}"
+                blocks.append({"type": "equation", "tex": tex})
             else:
                 raise WikiError(f"Unknown block: {kind}")
         elif line.startswith("#"):

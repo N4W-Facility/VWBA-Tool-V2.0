@@ -15,8 +15,8 @@ Stormwater practices (BMPs) such as rain gardens, bioretention, green roofs, per
 ## Equations
 
 ```equation
-Supply = P / 1000 × A × 10,000 × C            [m³/yr]
-VWB    = Supply × RRF                         [m³/yr]
+\text{Supply} &= \frac{P}{1000} \times A \times 10,000 \times C && [\text{m}^3/\text{yr}]
+\mathrm{VWB} &= \text{Supply} \times \mathrm{RRF} && [\text{m}^3/\text{yr}]
 ```
 
 P is the mean annual rainfall (mm), A the area draining to the practice (ha), C the runoff coefficient and RRF the runoff reduction factor of the practice.
@@ -36,8 +36,10 @@ If the area mixes pervious and impervious surfaces, the appendix computes the su
 
 A bioretention cell receives the runoff of {{ggi1.area}} ha of roofs and parking (C = {{ggi1.c}}) under {{ggi1.rain}} mm of annual rain, and removes {{ggi1.rrf}} of it:
 
-- Supply = {{ggi1.rain}} / 1000 × {{ggi1.area}} × 10,000 × {{ggi1.c}} = {{ggi1.supply}} m³
-- VWB = {{ggi1.supply}} × {{ggi1.rrf}} = **{{ggi1.result}} m³/yr**
+```equation
+\text{Supply} &= \frac{ {{ggi1.rain}} }{1000} \times {{ggi1.area}} \times 10,000 \times {{ggi1.c}} = {{ggi1.supply}}\ \text{m}^3
+\mathrm{VWB} &= {{ggi1.supply}} \times {{ggi1.rrf}} = \mathbf{ {{ggi1.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

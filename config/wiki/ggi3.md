@@ -8,7 +8,7 @@ New infrastructure can provide water to people who did not have it: a well, a ra
 ## Equation
 
 ```equation
-VWB = beneficiaries × litres per person per day × days / 1000        [m³/yr]
+\mathrm{VWB} &= \frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -23,7 +23,9 @@ VWB = beneficiaries × litres per person per day × days / 1000        [m³/yr]
 
 A new supply serves {{ggi3.people}} people with {{ggi3.litres}} L/person/day all year ({{ggi3.days}} days):
 
-VWB = {{ggi3.people}} × {{ggi3.litres}} × {{ggi3.days}} / 1000 = **{{ggi3.result}} m³/yr**
+```equation
+\mathrm{VWB} = \frac{ {{ggi3.people}} \times {{ggi3.litres}} \times {{ggi3.days}} }{1000} = \mathbf{ {{ggi3.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

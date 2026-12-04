@@ -17,10 +17,10 @@ Water rights can be leased or bought so that the water stays in the river instea
 ## Equation
 
 ```equation
-VWB = Q / 1000 × days × 86,400        [m³/yr]
+\mathrm{VWB} &= \frac{Q}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
 ```
 
-Q is in L/s: dividing by 1000 gives m³/s, and 86,400 is the number of seconds in a day.
+$Q$ is in L/s: dividing by 1000 gives m³/s, and 86,400 is the number of seconds in a day.
 
 ## Parameters
 
@@ -33,7 +33,9 @@ Q is in L/s: dividing by 1000 gives m³/s, and 86,400 is the number of seconds i
 
 A lease keeps {{wcn1.flow}} L/s in the river during the {{wcn1.days}} driest days of the year:
 
-VWB = {{wcn1.flow}} / 1000 × {{wcn1.days}} × 86,400 = **{{wcn1.result}} m³/yr**
+```equation
+\mathrm{VWB} = \frac{ {{wcn1.flow}} }{1000} \times {{wcn1.days}} \times 86,400 = \mathbf{ {{wcn1.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Recommendations of the appendix
 

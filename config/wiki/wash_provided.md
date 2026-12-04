@@ -8,7 +8,7 @@ Water access projects (a tap, a well, a treatment unit, rainwater harvesting) gi
 ## Equation
 
 ```equation
-VWB = beneficiaries × litres per person per day × days / 1000        [m³/yr]
+\mathrm{VWB} &= \frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -23,7 +23,9 @@ VWB = beneficiaries × litres per person per day × days / 1000        [m³/yr]
 
 A community system serves {{wash_provided.people}} people with {{wash_provided.litres}} L/person/day all year:
 
-VWB = {{wash_provided.people}} × {{wash_provided.litres}} × {{wash_provided.days}} / 1000 = **{{wash_provided.result}} m³/yr**
+```equation
+\mathrm{VWB} = \frac{ {{wash_provided.people}} \times {{wash_provided.litres}} \times {{wash_provided.days}} }{1000} = \mathbf{ {{wash_provided.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

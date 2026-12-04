@@ -17,7 +17,7 @@ Operational efficiency, low-flow fixtures, water reuse or changes in industrial 
 ## Equation
 
 ```equation
-VWB = (Q_without − Q_with) / 1000 × days × 86,400        [m³/yr]
+\mathrm{VWB} &= \frac{Q_{\text{without}} - Q_{\text{with}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -32,7 +32,9 @@ VWB = (Q_without − Q_with) / 1000 × days × 86,400        [m³/yr]
 
 A plant reduces its withdrawal from {{wcn2.without}} L/s to {{wcn2.with}} L/s all year ({{wcn2.days}} days):
 
-VWB = ({{wcn2.without}} − {{wcn2.with}}) / 1000 × {{wcn2.days}} × 86,400 = **{{wcn2.result}} m³/yr**
+```equation
+\mathrm{VWB} = \frac{ {{wcn2.without}} - {{wcn2.with}} }{1000} \times {{wcn2.days}} \times 86,400 = \mathbf{ {{wcn2.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

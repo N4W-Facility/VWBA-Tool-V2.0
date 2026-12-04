@@ -7,8 +7,8 @@ The soil layers start from SoilGrids250m (Hengl et al. 2017), which predicts san
 Computed from the sand, silt and clay percentages with the equations of Bodman & Mahmud (1932):
 
 ```equation
-FC  = 0.023 · %Sand + 0.25 · %Silt + 0.61 · %Clay      [%]
-PWP = 0.001 · %Sand + 0.12 · %Silt + 0.57 · %Clay      [%]
+\mathrm{FC} &= 0.023\,\%\text{Sand} + 0.25\,\%\text{Silt} + 0.61\,\%\text{Clay} && [\%]
+\mathrm{PWP} &= 0.001\,\%\text{Sand} + 0.12\,\%\text{Silt} + 0.57\,\%\text{Clay} && [\%]
 ```
 
 ## Saturated water content (Smax)
@@ -38,7 +38,7 @@ Decisions:
 ## Saturated hydraulic conductivity (Ks)
 
 ```equation
-Ks = 10^(2.039 − 0.00874 · %Silt − 0.00723 · %Clay)      [cm/d]   (Ottoni et al. 2019)
+K_s &= 10^{\,2.039 - 0.00874\,\%\text{Silt} - 0.00723\,\%\text{Clay}} && [\text{cm/d}] \quad \text{(Ottoni et al. 2019)}
 ```
 
 > Decision: Ks was first taken per texture class as the mean of the median of Rudiyanto et al. (2021) and the mean of SoilKsatDB (Gupta et al. 2021). For some classes those values were too high (for example 4.4 m/d for sandy clay loam), so the pedotransfer function of Ottoni et al. (2019) was chosen instead. It was fitted with temperate and tropical soils. The Ks layer of the database is computed pixel by pixel with this function, from the silt and clay of SoilGrids; the earlier version by texture class is kept apart (folder Ks_Old) and is not used.

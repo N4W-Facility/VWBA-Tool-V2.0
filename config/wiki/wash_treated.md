@@ -8,10 +8,10 @@ Sanitation projects connect households to a septic system, a sewer or a fecal sl
 ## Equation
 
 ```equation
-VWB = V × (1 / N) × Σ FI_i        [m³/yr]
+\mathrm{VWB} &= V \cdot \frac{1}{N} \sum_{i=1}^{N} \mathrm{FI}_i && [\text{m}^3/\text{yr}]
 ```
 
-V is the annual volume of wastewater treated and FI_i the fraction of the target met for each challenge i.
+$V$ is the annual volume of wastewater treated and $\mathrm{FI}_i$ the fraction of the target met for each challenge i.
 
 ## Parameters
 
@@ -36,9 +36,11 @@ For example, a household with a conventional flushing toilet connected to a sept
 
 ## Worked example
 
-{{wash_treated.people}} people are connected to a septic system, with {{wash_treated.litres}} L/person/day: V = {{wash_treated.people}} × {{wash_treated.litres}} × 365 / 1000 = {{wash_treated.volume}} m³/yr. The system meets the target for fecal coliforms ({{wash_treated.f1}}) and achieves {{wash_treated.f2}} of the improvement needed for nutrients:
+{{wash_treated.people}} people are connected to a septic system, with {{wash_treated.litres}} L/person/day: $V = {{wash_treated.people}} \times {{wash_treated.litres}} \times 365 / 1000 = {{wash_treated.volume}}$ m³/yr. The system meets the target for fecal coliforms ({{wash_treated.f1}}) and achieves {{wash_treated.f2}} of the improvement needed for nutrients:
 
-VWB = {{wash_treated.volume}} × ({{wash_treated.f1}} + {{wash_treated.f2}}) / 2 = **{{wash_treated.result}} m³/yr**
+```equation
+\mathrm{VWB} = {{wash_treated.volume}} \times \frac{ {{wash_treated.f1}} + {{wash_treated.f2}} }{2} = \mathbf{ {{wash_treated.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes
 

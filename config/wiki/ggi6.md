@@ -9,9 +9,9 @@ Green infrastructure such as buffers, grassed waterways or blind inlets can cont
 ## Equations
 
 ```equation
-FI  = IIA / TIN                         (at most 1)
-FCA = NA / NL                           (NL from 1 to 4)
-VWB = Q × FI × FCA                      [m³/yr]
+\mathrm{FI} &= \frac{\mathrm{IIA}}{\mathrm{TIN}} \le 1
+\mathrm{FCA} &= \frac{\mathrm{NA}}{\mathrm{NL}}, \qquad 1 \le \mathrm{NL} \le 4
+\mathrm{VWB} &= Q \cdot \mathrm{FI} \cdot \mathrm{FCA} && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -26,7 +26,11 @@ VWB = Q × FI × FCA                      [m³/yr]
 
 ## Worked example
 
-With the figures of the AP3 example: {{ap3.runoff}} × ({{ap3.iia}} / {{ap3.tin}}) × ({{ap3.na}} / {{ap3.nl}}) = **{{ap3.result}} m³/yr**.
+With the figures of the AP3 example:
+
+```equation
+\mathrm{VWB} = {{ap3.runoff}} \times \frac{ {{ap3.iia}} }{ {{ap3.tin}} } \times \frac{ {{ap3.na}} }{ {{ap3.nl}} } = \mathbf{ {{ap3.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## References
 

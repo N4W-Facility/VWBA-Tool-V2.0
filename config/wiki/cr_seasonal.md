@@ -25,27 +25,27 @@ Vegetation that is conserved or restored changes how rain is split between runof
 The soil starts at field capacity. Every day:
 
 ```equation
-I  = P − ET − CS − Q                                  [mm]  infiltration
-SW = SW_previous + I   (never below 0; a negative I takes water from the soil)
+I &= P - \mathrm{ET} - \mathrm{CS} - Q && [\text{mm}] \quad \text{infiltration}
+\mathrm{SW} &= \mathrm{SW}_{\text{previous}} + I && \text{never below 0; a negative } I \text{ takes water from the soil}
 ```
 
-Then, depending on the soil water SW:
+Then, depending on the soil water $\mathrm{SW}$:
 
 ```equation
-SW ≥ SAT        →  R = I,  SW = SAT                          (saturated: all infiltration recharges)
-FC < SW < SAT   →  R = min(Rr, I),  SW = SW − R              (percolation by Darcy's law)
-SW ≤ FC         →  R = 0                                     (the soil keeps the water)
+\mathrm{SW} \ge \mathrm{SAT} &\;\Rightarrow\; R = I, \quad \mathrm{SW} = \mathrm{SAT} && \text{saturated: all infiltration recharges}
+\mathrm{FC} < \mathrm{SW} < \mathrm{SAT} &\;\Rightarrow\; R = \min(R_r,\ I), \quad \mathrm{SW} = \mathrm{SW} - R && \text{percolation by Darcy's law}
+\mathrm{SW} \le \mathrm{FC} &\;\Rightarrow\; R = 0 && \text{the soil keeps the water}
 ```
 
-The percolation Rr uses the unsaturated conductivity of van Genuchten–Mualem:
+The percolation $R_r$ uses the unsaturated conductivity of van Genuchten–Mualem:
 
 ```equation
-Se = (SW − PWP) / (SAT − PWP)                                    relative saturation
-K  = Ks · Se^0.5 · [1 − (1 − Se^(1/m))^m]²,   m = 1 − 1/n,  n = 1.56
-Rr = I / (SAT − FC) · K                                          [mm/day]
+S_e &= \frac{\mathrm{SW} - \mathrm{PWP}}{\mathrm{SAT} - \mathrm{PWP}} && \text{relative saturation}
+K &= K_s \, S_e^{0.5} \left[ 1 - \left( 1 - S_e^{1/m} \right)^{m} \right]^2, \qquad m = 1 - \frac{1}{n}, \quad n = 1.56
+R_r &= \frac{I}{\mathrm{SAT} - \mathrm{FC}} \, K && [\text{mm/day}]
 ```
 
-n = 1.56 is the van Genuchten parameter of a loam soil (Fan et al.). The hydraulic gradient is taken as proportional to the water infiltrated relative to the storage between field capacity and saturation.
+$n = 1.56$ is the van Genuchten parameter of a loam soil (Fan et al.). The hydraulic gradient is taken as proportional to the water infiltrated relative to the storage between field capacity and saturation.
 
 ## Step 3: dry months with the SPI
 
@@ -60,13 +60,13 @@ The Standardized Precipitation Index compares the rain of each month with the ra
 ## Step 4 and 5: indicators
 
 ```equation
-ΔR_d   = max(R_with − R_without, 0) / 1000 × A                                      [m³]
-ΔSWA_d = max([(SW_with − PWP)⁺ + R_with] − [(SW_without − PWP)⁺ + R_without], 0) / 1000 × A   [m³]
-Recharge         = Σ ΔR_d   over dry days / number of years                         [m³/yr]
-Seasonal storage = Σ ΔSWA_d over dry days / number of years                         [m³/yr]
+\Delta R_d &= \frac{A}{1000} \max\left( R_{\text{with}} - R_{\text{without}},\ 0 \right) && [\text{m}^3]
+\Delta\mathrm{SWA}_d &= \frac{A}{1000} \max\Big( \big[ (\mathrm{SW}_{\text{with}} - \mathrm{PWP})^+ + R_{\text{with}} \big] - \big[ (\mathrm{SW}_{\text{without}} - \mathrm{PWP})^+ + R_{\text{without}} \big],\ 0 \Big) && [\text{m}^3]
+\text{Recharge} &= \frac{1}{n} \sum_{d \in \text{dry days}} \Delta R_d && [\text{m}^3/\text{yr}]
+\text{Seasonal storage} &= \frac{1}{n} \sum_{d \in \text{dry days}} \Delta\mathrm{SWA}_d && [\text{m}^3/\text{yr}]
 ```
 
-(x)⁺ means max(x, 0) and A is the basin area (m²).
+$(x)^+$ means $\max(x, 0)$, $A$ is the basin area (m²) and $n$ the number of years of the series.
 
 - **Available water.** The appendix multiplies the soil water by a "% Available"; the tool counts the water above the permanent wilting point, which is the water plants can use.
 - **Seasonal storage is much larger than recharge.** The water kept in the soil counts again on each dry day it stays there, while recharge counts once.

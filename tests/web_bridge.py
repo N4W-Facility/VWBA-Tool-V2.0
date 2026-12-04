@@ -12,7 +12,8 @@ from app.web import STATIC
 
 BRIDGE = """window.pywebview = { api: new Proxy({}, { get: (_, name) => (...args) =>
   fetch(`/api/${name}`, { method: "POST", body: JSON.stringify(args) }).then(r => r.json()) }) };"""
-TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png"}
+TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png",
+         ".woff2": "font/woff2"}
 
 
 def serve(api, script: str = ""):

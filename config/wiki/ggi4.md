@@ -17,7 +17,7 @@ Removing a barrier, reconnecting a side channel or changing the operation of a d
 ## Equation
 
 ```equation
-VWB = (Q_with − Q_without) / 1000 × days × 86,400        [m³/yr]
+\mathrm{VWB} &= \frac{Q_{\text{with}} - Q_{\text{without}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -32,7 +32,9 @@ VWB = (Q_with − Q_without) / 1000 × days × 86,400        [m³/yr]
 
 A side channel reconnection raises the flow for spawning trout from {{ggi4.without}} L/s to {{ggi4.with}} L/s during {{ggi4.days}} days:
 
-VWB = ({{ggi4.with}} − {{ggi4.without}}) / 1000 × {{ggi4.days}} × 86,400 = **{{ggi4.result}} m³/yr**
+```equation
+\mathrm{VWB} = \frac{ {{ggi4.with}} - {{ggi4.without}} }{1000} \times {{ggi4.days}} \times 86,400 = \mathbf{ {{ggi4.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Notes of the appendix
 

@@ -28,9 +28,9 @@ Appendix A-13 applies only when a water quality problem is known. Its five steps
 ## Equations
 
 ```equation
-FI  = IIA / TIN                         (at most 1)
-FCA = NA / NL                           (NL from 1 to 4)
-VWB = Q × FI × FCA                      [m³/yr]
+\mathrm{FI} &= \frac{\mathrm{IIA}}{\mathrm{TIN}} \le 1
+\mathrm{FCA} &= \frac{\mathrm{NA}}{\mathrm{NL}}, \qquad 1 \le \mathrm{NL} \le 4
+\mathrm{VWB} &= Q \cdot \mathrm{FI} \cdot \mathrm{FCA} && [\text{m}^3/\text{yr}]
 ```
 
 ## Parameters
@@ -49,9 +49,11 @@ IIA and TIN only need the same unit, because only their ratio is used: tons per 
 
 Runoff of {{ap3.runoff}} m³/yr leaves fields that cause two challenges (nitrogen and sediments). The practices cut the nitrogen load by {{ap3.iia}} t/yr, while {{ap3.tin}} t/yr are needed to meet the standard; they do not change the sediments.
 
-- FI = {{ap3.iia}} / {{ap3.tin}} = **{{ap3.fraction_improved}}**
-- FCA = {{ap3.na}} / {{ap3.nl}} = **{{ap3.fraction_challenges}}**
-- VWB = {{ap3.runoff}} × {{ap3.fraction_improved}} × {{ap3.fraction_challenges}} = **{{ap3.result}} m³/yr**
+```equation
+\mathrm{FI} &= \frac{ {{ap3.iia}} }{ {{ap3.tin}} } = \mathbf{ {{ap3.fraction_improved}} }
+\mathrm{FCA} &= \frac{ {{ap3.na}} }{ {{ap3.nl}} } = \mathbf{ {{ap3.fraction_challenges}} }
+\mathrm{VWB} &= {{ap3.runoff}} \times {{ap3.fraction_improved}} \times {{ap3.fraction_challenges}} = \mathbf{ {{ap3.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## Decisions
 
