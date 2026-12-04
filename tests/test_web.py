@@ -357,7 +357,7 @@ class Interface(unittest.TestCase):
         self.assertFalse((self.folder / "03-Porfolio" / "_preview.tif").exists())
         self.assertEqual(self.call(self.api.state)["project"]["portfolio"]["area_agricultural_ha"], 0)
         limited = self.call(self.api.portfolio, "conservation", 1000)
-        self.assertEqual((round(limited["max_area"]), limited["pixels"]), (235, 25))
+        self.assertEqual((round(limited["max_area"]), limited["pixels"]), (150, 16))
         answer = self.api.calculate("ap1", {}, [], 0)
         self.assertFalse(answer["ok"])
         self.assertIn("area", answer["error"])
@@ -390,15 +390,15 @@ class Interface(unittest.TestCase):
         self.call(self.api.calculate, "ap1", {}, [], 579)
 
     def test_4b_limited_portfolio_keeps_its_pixels(self):
-        """249 ha are limited to 235 ha (25 pixels); recalculating keeps the 25."""
-        for area in (100, 249, 235, 235):
+        """249 ha are limited to 150 ha (16 pixels); recalculating keeps the 16."""
+        for area in (100, 249, 150, 150):
             self.call(self.api.calculate, "cr_runoff", {}, [], area)
         preview = self.call(self.api.portfolio, "conservation", None)
-        self.assertEqual((preview["area"], preview["pixels"]), (235, 25))
+        self.assertEqual((preview["area"], preview["pixels"]), (150, 16))
         self.call(self.api.calculate, "cr_runoff", {}, [], 100)
-        self.assertEqual(self.call(self.api.portfolio, "conservation", 235)["pixels"], 25)
-        self.call(self.api.calculate, "cr_runoff", {}, [], 235)
-        self.assertEqual(self.call(self.api.portfolio, "conservation", None)["pixels"], 25)
+        self.assertEqual(self.call(self.api.portfolio, "conservation", 150)["pixels"], 16)
+        self.call(self.api.calculate, "cr_runoff", {}, [], 150)
+        self.assertEqual(self.call(self.api.portfolio, "conservation", None)["pixels"], 16)
 
     def test_5_typed_activity(self):
         raw = {"flow_reduced_ls": "10", "duration_days": "365"}

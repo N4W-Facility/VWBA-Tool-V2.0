@@ -157,8 +157,12 @@ class SampleProject(unittest.TestCase):
             *layers_, 249, literal, self.project.basin["area_m2"])
         np.testing.assert_array_equal(
             ap.portfolio == 1, np.array(self.ref["saved_portfolio_ap"], float) == 1)
-        np.testing.assert_array_equal(
-            cr.portfolio, np.nan_to_num(np.array(self.ref["saved_portfolio_cr"], float)))
+        # The saved CR comes from the original app, without the CR correction (24 pixels).
+        # With it, only forest lost in BaU is kept: a subset of 16 of those pixels, same values.
+        saved = np.nan_to_num(np.array(self.ref["saved_portfolio_cr"], float))
+        chosen = cr.portfolio > 0
+        self.assertEqual((int(chosen.sum()), int((saved > 0).sum())), (16, 24))
+        np.testing.assert_array_equal(cr.portfolio[chosen], saved[chosen])
 
     def test_2_portfolios(self):
         """Pixel by pixel against MATLAB with the corrections applied."""
@@ -208,9 +212,9 @@ class SampleProject(unittest.TestCase):
             reopened, DATABASE, included=[k in reopened.results for k in INDICATORS],
             include_metrics=True, selected_metrics=(True,) * 4,
             include_biodiversity=True, include_carbon=True).read_text(encoding="utf-8")
-        # The basin only has 25 pixels for conservation: 249 ha are limited to 235 ha
-        self.assertEqual(reopened.portfolio["area_conservation_ha"], 235)
-        for text in ("117.50", "522.56", "7725.69", "17.64", "4783.50", "9868"):
+        # Only 16 pixels are forest lost in BaU (MATLAB with the CR correction): 249 ha are limited to 150 ha
+        self.assertEqual(reopened.portfolio["area_conservation_ha"], 150)
+        for text in ("75.00", "522.56", "7725.69", "17.64", "4783.50", "9868"):
             self.assertIn(text, html)
 
     def test_5_portfolio_without_pixels(self):

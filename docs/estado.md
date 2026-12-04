@@ -22,7 +22,6 @@ Actualizado: 2026-11-30
 | El `.exe` no abre en este PC | Windows respondió *Acceso denegado*. Causa probable: política de seguridad (sin confirmar). Consultar con TI. |
 | `.exe` sin verificar | No se ha compilado desde que se añadieron `scipy` y `matplotlib`. Antes pesaba 216 MB. |
 | Encabezado y pestañas | Las pestañas no tienen separación uniforme. |
-| `Project_Dummy` modificado | El 2026-12-01 (15:09) se volvió a delimitar su cuenca con la app nueva: cambiaron las capas y `project.json` (cuenca de 17,489 ha), pero `Project.mat` sigue siendo el de MATLAB (7,726 ha). Las pruebas copian el proyecto sin `project.json`, así que leen `Project.mat` con capas de otra cuenca. Por eso fallan 5 pruebas de `tests.test_web` (portafolios, `ap1`, reporte y asistente). Hay que restaurar el original de MATLAB. |
 | Precipitación de capa y de serie | En `Project_Dummy`, la capa `P` da en promedio unos 1,100 mm/año y la serie `P.csv` 1,288 mm/año (2013–2022). Deben ser fuentes o periodos distintos. La pestaña *Climate* usa la capa para las medias y la serie para la gráfica mensual. |
 | Lagos y humedales | En `Project_Dummy`, `LakesArea` es el 65 % de la cuenca (11,414 de 17,489 ha), aunque el mapa es casi todo agricultura. Revisar la capa `Lakes` o cómo se calcula. |
 
@@ -52,7 +51,7 @@ Aprobados el 2026-11-30. **Los archivos de MATLAB no se modificaron**; las refer
 
 - AP1 y AP2 cambian por el píxel real (el portafolio agrícola pasa a 61 píxeles). Recarga y almacenamiento, por el SPI y el píxel.
 - Capacidad de campo, punto de marchitez y `Smax` bajan 5.5 %.
-- La cuenca solo tiene 25 píxeles disponibles para conservación: son **235 ha**, no las 249 que mostraba MATLAB.
+- Con la corrección de la etapa de conservación (2026-12-03), la cuenca solo tiene 16 píxeles de bosque que se pierde en BaU: **150 ha**, no las 235 de la etapa anterior (−36 %) ni las 249 que mostraba MATLAB. Son un subconjunto de los 24 píxeles que guardó la app MATLAB, con los mismos valores. MATLAB con la corrección (`use_corrections.m`) da el mismo resultado; las referencias se regeneraron el 2026-12-04 con el `Project_Dummy` original restaurado. CR escorrentía, recarga y almacenamiento no cambian en las pruebas.
 
 ## Posibles errores en MATLAB (pendientes de decisión)
 

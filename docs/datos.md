@@ -40,7 +40,8 @@ El origen de cada capa y tabla, sus citas y las decisiones con que se armó est�
 - `MSA`: GLOBIO 4, año 2015 (https://www.globio.info/globio-data-downloads).
 - `ETP`: variable ETos (pasto) de Hobbins et al. (2023).
 - `Ks`: función de Ottoni et al. (2019) a partir de las texturas de SoilGrids; `Ks_Old/` es la versión anterior por clase textural.
-- `FactorCO2Eq.csv`: factores de mitigación por país (t CO₂e/ha·año) de Naturebase, plataforma de TNC con los factores de cada actividad a nivel mundial (https://www.naturebase.org). Falta confirmar el origen del mapa `Countries`.
+- `FactorCO2Eq.csv`: factores de mitigación por país (t CO₂e/ha·año) de Naturebase, plataforma de TNC con los factores de cada actividad a nivel mundial (https://www.naturebase.org).
+- `Countries`: *World Administrative Boundaries – Countries and Territories* del Programa Mundial de Alimentos (WFP), publicado en OpenDataSoft (https://public.opendatasoft.com/explore/dataset/world-administrative-boundaries/). Se identificó por sus columnas (`iso3`, `status`, `color_code`, `name`, `continent`, `region`, `iso_3166_1`, `french_sho`; 256 registros), que no son las de geoBoundaries. El autor añadió `ISO` y `Code` (`Code` = fila del país en `FactorCO2Eq.csv`).
 
 ## Cómo la usa MATLAB
 

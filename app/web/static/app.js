@@ -171,7 +171,8 @@ function home() {
     el("div", { class: "tiles" },
       el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
         el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of the MATLAB tool.")),
-      tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); }, !databaseReady(), databaseReady() ? null : "Needs the global database (above).")),
+      tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); }, !databaseReady(), databaseReady() ? null : "Needs the global database (above)."),
+      tile("Wiki: methods and data", "How each indicator is calculated and where each dataset comes from. No project needed.", () => go("wiki"))),
     recent.length ? el("h2", {}, "Recent") : null,
     recent.length ? el("div", { class: "tiles" }, ...recent.map(folder => tile(folder.split(/[\\/]/).filter(Boolean).pop(), folder, open("open_project", folder)))) : null);
 }

@@ -54,12 +54,12 @@ These layers are clipped to the basin and used for the basin figures and the TNC
 
 The report estimates the climate mitigation of the interventions with two files of the database:
 
-- **Countries:** a map with the code of the country of each pixel (the row of the table below).
+- **Countries:** country polygons of *World Administrative Boundaries – Countries and Territories* (World Food Programme, distributed by OpenDataSoft), 256 countries and territories. The author added the fields `ISO` and `Code`: `Code` is the row of each country in the table below.
 - **FactorCO2Eq.csv:** factors of Naturebase, the platform of The Nature Conservancy with the mitigation of nature-based activities worldwide. For 205 countries, the mitigation per hectare and year (t CO₂e/ha·yr) of conservation, reforestation, best management practices (BMPs) and removal of invasive species. The report uses the first three.
 
 The factor of the basin is the mean of the countries weighted by the share of the basin in each one. A factor of 0 (no data for that country) is replaced by the global mean of the non-zero factors. The mitigation is that factor × the area of each intervention.
 
-> Source pending: the origin of the Countries map is not documented in the original tool. It will be added once confirmed.
+> Countries: the original tool does not document this source. It was identified by the fields of the file (iso3, status, color_code, name, continent, region, iso_3166_1, french_short), which are those of the OpenDataSoft dataset.
 
 ## References
 
@@ -80,3 +80,4 @@ The factor of the basin is the mean of the countries weighted by the share of th
 - Rudiyanto, Minasny, B., Chaney, N. W., Maggi, F., Giap, S. G. E., Shah, R. M., Fiantis, D., & Setiawan, B. I. (2021). Pedotransfer functions for estimating soil hydraulic properties from saturation to dryness. Geoderma, 403, 115194. [Article](https://www.sciencedirect.com/science/article/pii/S0016706121002743)
 - Schipper, A. M. et al. (2020). Projecting terrestrial biodiversity intactness with GLOBIO 4. Global Change Biology, 26(2), 760–771. [Article](https://doi.org/10.1111/gcb.14848) – data: [GLOBIO downloads](https://www.globio.info/globio-data-downloads)
 - USDA NRCS. General guide for estimating moist bulk density. [Guide](https://www.nrcs.usda.gov/wps/portal/nrcs/detail/soils/survey/office/ssr10/tr/?cid=nrcs144p2_074844)
+- World Food Programme. World Administrative Boundaries – Countries and Territories. OpenDataSoft. [Dataset](https://public.opendatasoft.com/explore/dataset/world-administrative-boundaries/)
