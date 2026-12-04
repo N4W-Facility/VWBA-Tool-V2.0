@@ -1,5 +1,6 @@
 /* Colores de la interfaz (temas claro y oscuro). */
 :root {
+  color-scheme: light;
   --bg: #f7f7f5; --panel: #ffffff; --soft: #f2f2f0; --active: #edf4f5;
   --accent: #0b5e6e; --accent-hover: #084a57; --on-accent: #ffffff;
   --border: #e2e8ea; --text: #1a1a1a; --muted: #6b6b6b;
@@ -7,6 +8,7 @@
   --wet: #2a78d6; --dry: #e34948; --s1: #2a78d6; --s2: #eb6834;
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;   /* controles y barras nativas en oscuro */
   --bg: #14171a; --panel: #1b1f23; --soft: #252a2f; --active: #17323a;
   --accent: #4fb3c4; --accent-hover: #71c6d4; --on-accent: #06262d;
   --border: #30373d; --text: #ececea; --muted: #a2a8ac;
@@ -22,15 +24,23 @@ a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 #app { display: grid; grid-template-columns: 216px minmax(0, 1fr) auto; height: 100%; }
-#main { overflow: auto; padding: 24px 28px 40px; }
+/* la app ocupa justo la ventana: sin esto, el alto del contenido de la barra lateral (~940 px)
+   fija el alto de todo y en pantallas bajas se desplaza la pagina entera */
+#app > * { min-height: 0; }
+/* barras de desplazamiento finas con los colores del tema, en toda la app */
+* { scrollbar-width: thin; }
+html { scrollbar-color: var(--border) transparent; }
+#rail:hover, #main:hover, #chat:hover, .wiki-index:hover, .wiki-page:hover { scrollbar-color: var(--muted) transparent; }
+/* abajo deja sitio al boton flotante Assistant (20 px + ~44 px de alto) para que no tape el final del contenido */
+#main { overflow: auto; padding: 24px 28px 84px; }
 #main:focus { outline: none; }
 
 /* barra lateral */
-#rail { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; gap: 4px; }
+#rail { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 12px; gap: 4px; overflow-y: auto; }
 .brand { font-weight: 700; font-size: 15px; padding: 0 8px; }
 .brand small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
 /* pasos del panel: numero en circulo, linea vertical que los une, bloqueado atenuado */
-.steps { display: grid; gap: 2px; margin-top: 14px; overflow-y: auto; min-height: 0; }
+.steps { display: grid; gap: 2px; margin-top: 14px; flex-shrink: 0; }   /* si no cabe, se desplaza toda la barra */
 .step { position: relative; padding: 0 0 12px 0; }
 .step:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 26px; bottom: 2px; width: 2px; background: var(--border); }
 .step.done:not(:last-child)::before { background: var(--accent); opacity: .45; }
@@ -253,13 +263,12 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .rail-foot .dot.linkish { color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; }
 
 /* wiki */
-/* indice y pagina con su propia barra de desplazamiento; la pantalla ocupa el alto de #main (padding 24 + 40) */
-.split.wiki { align-items: stretch; grid-template-columns: 240px minmax(0, 1fr); height: calc(100vh - 64px); min-height: 320px; }
+/* indice y pagina con su propia barra de desplazamiento; la pantalla ocupa el alto de #main (padding 24 + 84) */
+.split.wiki { align-items: stretch; grid-template-columns: 240px minmax(0, 1fr); height: calc(100vh - 108px); min-height: 320px; }
 .wiki-index { display: grid; gap: 14px; align-content: start; overflow-y: auto; min-height: 0; }
 .wiki-index > div { display: grid; gap: 2px; }
 .wiki-page { width: 100%; max-width: 900px; display: grid; gap: 12px; align-content: start; padding: 24px 28px; line-height: 1.6; overflow-y: auto; min-height: 0; }
-.wiki-index, .wiki-page { scrollbar-width: thin; scrollbar-color: var(--border) transparent; scrollbar-gutter: stable; }
-.wiki-index:hover, .wiki-page:hover { scrollbar-color: var(--muted) transparent; }
+.wiki-index, .wiki-page { scrollbar-gutter: stable; }
 .wiki-page h1 { font-size: 22px; }
 .wiki-page h2 { font-size: 17px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .wiki-page h3 { font-size: 14px; margin-top: 4px; }

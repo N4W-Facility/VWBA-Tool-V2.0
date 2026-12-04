@@ -456,5 +456,18 @@ class Interface(unittest.TestCase):
         self.assertTrue(maps.project_vectors(self.folder)["outlet"])
 
 
+
+class WindowSize(unittest.TestCase):
+    """The window fits screens with Windows scaling (logical pixels)."""
+
+    def test_fits_the_screen(self):
+        from app.web import MIN_WINDOW, WINDOW, window_sizes
+        self.assertEqual(window_sizes(None), (WINDOW, MIN_WINDOW))
+        self.assertEqual(window_sizes((1920, 1032)), ((1440, 900), (900, 560)))   # 1080p at 100 %
+        for area in ((1536, 824), (1280, 688), (1366, 728), (1093, 582)):       # 125 %, 150 %, 1366x768
+            (w, h), (mw, mh) = window_sizes(area)
+            self.assertTrue(w <= area[0] and h <= area[1] and mw <= w and mh <= h, area)
+
+
 if __name__ == "__main__":
     unittest.main()

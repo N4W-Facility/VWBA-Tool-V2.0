@@ -121,6 +121,15 @@ Páginas: *How the tool works*; grupo *Global database* (Overview, Land cover, C
 
 Criterio de contenido (pedido del usuario, 2026-12-03): explicativa pero técnica. De cada dato se dice de dónde sale, con la cita del artículo, y cada decisión metodológica queda escrita. El grupo *Global database* resume `References/DataBase.xlsx` (hojas DataBase, Params_LULC, Params_Soil y Params_Methods, incluidas las fórmulas de sus celdas) y lo cruza con cómo el código usa cada capa.
 
+## Pantallas pequeñas y escala de Windows
+
+pywebview mide la ventana en píxeles lógicos y los multiplica por la escala de Windows (125 %, 150 %...). Por eso una pantalla de 1920×1080 al 150 % solo tiene unos 1280×688 lógicos útiles.
+
+- **Tamaño de la ventana** (`app/web/__init__.py`, `window_sizes`): 1440×900 si cabe; si no, el 92 % del área útil del monitor principal (sin barra de tareas). El mínimo es 900×560, o menos si la pantalla no lo permite.
+- **Alto de la app:** la interfaz ocupa justo la ventana (`#app > * { min-height: 0 }`). La barra lateral, el contenido y el chat se desplazan cada uno por su cuenta. Antes, el contenido de la barra lateral (unos 940 px) fijaba el alto de todo; en pantallas bajas se desplazaba la página entera y se perdían el paso 3 y el pie de la barra.
+- **Barras de desplazamiento:** finas y con los colores del tema en toda la app; `color-scheme` hace que los controles nativos sigan el tema oscuro.
+- Revisado el 2026-12-04 con Edge sin ventana y escala forzada, de 1424×860 a 911×450 px de CSS (equivale a 1366×768 al 125 % con zoom de Ctrl+): sin cortes ni desplazamiento horizontal. El contenido deja 84 px libres abajo (la wiki termina a esa altura) para que el botón flotante *Assistant* no tape el final de ninguna pantalla.
+
 ## Probar la interfaz sin ventana
 
 `tests/web_bridge.py` publica la misma página en `127.0.0.1` y la conecta con un `Api` real, para recorrerla con un navegador. La app normal no abre puertos.
