@@ -215,3 +215,35 @@ class Figure(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SoilWaterBalance(unittest.TestCase):
+    """A-15 balance (corrected): it closes every day and the soil stays between PWP and SAT."""
+
+    def test_balance_closes(self):
+        from app.core.methods import method_a1, method_a15
+        rng = np.random.default_rng(3)
+        P = np.where(rng.random(1500) < 0.35, rng.gamma(0.8, 15, 1500), 0.0)
+        ET, CS = rng.uniform(1, 6, 1500), 0.15 * P
+        Q = method_a1(P - CS, 85.0)
+        smax, fc, pwp, ks = 320.0, 135.0, 100.0, 330.0
+        R, Sw, AET = method_a15(P, ET, CS, Q, smax, fc, pwp, ks)
+        start = Sw[0] - (P[0] - CS[0] - Q[0] - AET[0] - R[0])
+        change = np.diff(np.concatenate([[start], Sw]))
+        np.testing.assert_allclose(P, CS + AET + Q + R + change, atol=1e-9)
+        self.assertTrue(np.all(Sw >= pwp - 1e-9) and np.all(Sw <= smax + 1e-9))
+        self.assertTrue(np.all(AET <= np.maximum(ET - CS, 0) + 1e-9))
+
+    def test_dry_soil_and_drainage(self):
+        from app.core.methods import method_a15
+        zero = np.zeros(3)
+        # No rain: the soil dries ever more slowly towards the wilting point, never below it
+        _, Sw, AET = method_a15(zero, np.full(3, 50.0), zero, zero, 200, 120, 50, 100,
+                                spin_up=False)
+        self.assertTrue(np.all(np.diff(Sw) < 0) and np.all(Sw > 50.0))
+        self.assertTrue(np.all(np.diff(AET) < 0))
+        # Above field capacity it percolates also on days without rain
+        P = np.array([150.0, 0.0, 0.0])
+        R, Sw, _ = method_a15(P, zero, zero, zero, 300, 120, 50, 100, spin_up=False)
+        self.assertTrue(np.all(R > 0))
+        np.testing.assert_allclose(R.sum() + Sw[-1], 120 + 150)

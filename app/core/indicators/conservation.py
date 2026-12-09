@@ -92,8 +92,11 @@ def cr_seasonal_analysis(dates, precipitation, evapotranspiration, canopy_storag
     (conductivity in mm/d).
     """
     P = np.asarray(precipitation, dtype=float)
-    runoff_bau = method_a1(P, cn_without)
-    runoff_nbs = method_a1(P, cn_with)
+    # Corrected (docs/estado.md): the runoff of the balance comes from the net
+    # precipitation P - CS (Appendix A-15, equation 4), so CS + Q never exceeds P
+    net = P - np.asarray(canopy_storage, dtype=float)
+    runoff_bau = method_a1(net, cn_without)
+    runoff_nbs = method_a1(net, cn_with)
     soil = (max_storage, field_capacity, wilting_point, conductivity)
     r_bau, sw_bau, _ = method_a15(P, evapotranspiration, canopy_storage, runoff_bau, *soil)
     r_nbs, sw_nbs, _ = method_a15(P, evapotranspiration, canopy_storage, runoff_nbs, *soil)

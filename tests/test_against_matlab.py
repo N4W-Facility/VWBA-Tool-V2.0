@@ -64,11 +64,11 @@ class Methods(Base):
         _, P, ET, CS = series()
         for case in REF["a15"]:
             s = case["soil"]
-            R, Sw, Rr = method_a15(P, ET, CS, method_a1(P, case["CN"]),
-                                   s["Smax"], s["FC"], s["PWP"], s["Ks"])
+            R, Sw, AET = method_a15(P, ET, CS, method_a1(P - CS, case["CN"]),
+                                    s["Smax"], s["FC"], s["PWP"], s["Ks"])
             self.close(R, arr(case["R"]))
             self.close(Sw, arr(case["Sw"]))
-            self.close(Rr, arr(case["Rr"]))
+            self.close(AET, arr(case["AET"]))
 
 
 class DroughtIndex(Base):

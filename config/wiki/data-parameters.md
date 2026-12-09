@@ -22,8 +22,9 @@ Some values of the methods are not maps but numbers from the literature or decis
 | Initial abstraction | 0.2 · S | Standard ratio of the SCS Curve Number method | [AP1](wiki:ap1), [CR](wiki:cr_runoff), [CR seasonal](wiki:cr_seasonal) |
 | Evapotranspiration curves | forest: w = 2.0, E0 = 1410 mm; grass: w = 0.5, E0 = 1100 mm | Zhang et al. (2001), the equation suggested by Appendix A-2 | [WCN5](wiki:wcn5) |
 | Maximum soil depth | 500 mm | Design of the tool: the soil water of the methods is that of the first half metre | [CR seasonal](wiki:cr_seasonal) |
-| Van Genuchten n | 1.56 (loam) | Parameter of a loam soil (Fan et al.), used for the unsaturated conductivity in every basin | [CR seasonal](wiki:cr_seasonal) |
-| Initial soil water | Field capacity | Decision of the tool: the balance starts with the soil at field capacity | [CR seasonal](wiki:cr_seasonal) |
+| Percolation travel time | (saturation − field capacity) / Ks | SWAT (Neitsch et al. 2011): each day the soil loses 1 − e^(−1/TT) of its water above field capacity | [CR seasonal](wiki:cr_seasonal) |
+| Water stress of the evapotranspiration | Linear from field capacity (1) to wilting point (0) | FAO-56 (Allen et al. 1998): a drying soil evapotranspires less than the reference ET | [CR seasonal](wiki:cr_seasonal) |
+| Initial soil water | State after the first year | Spin-up: the first year is run from field capacity and its final soil water starts the series | [CR seasonal](wiki:cr_seasonal) |
 | Dry months | SPI < 0 | Decision of the tool: the "season of interest" of Appendix A-15 is the months drier than usual | [CR seasonal](wiki:cr_seasonal) |
 | Distributions of the SPI | 12, best by RMSE | Each calendar month is fitted with 12 distributions by maximum likelihood and the closest to the empirical one is kept | [CR seasonal](wiki:cr_seasonal) |
 
@@ -37,11 +38,12 @@ These values come from tables and are explained with their data:
 
 ## References
 
+- Allen, R. G., Pereira, L. S., Raes, D., & Smith, M. (1998). Crop evapotranspiration: guidelines for computing crop water requirements. FAO Irrigation and Drainage Paper 56, chapter 8. [Chapter 8](https://www.fao.org/4/x0490e/x0490e0e.htm)
 - Bagnall, D. K. et al. (2022). Carbon-sensitive pedotransfer functions for plant available water. Soil Science Society of America Journal, 86(3), 612–629. [Article](https://acsess.onlinelibrary.wiley.com/doi/10.1002/saj2.20395)
-- Fan, Y., Gong, J., Wang, Y., Shao, X., & Zhao, T. (2019). Application of Philip infiltration model to film hole irrigation. Water Supply, 19(3), 978–985. [Article](https://doi.org/10.2166/ws.2018.185)
 - Francaviglia, R., Almagro, M., & Vicente-Vicente, J. L. (2023). Conservation agriculture and soil organic carbon: principles, processes, practices and policy options. Soil Systems, 7(1), 17. [Article](https://www.mdpi.com/2571-8789/7/1/17)
 - Haberle, J., & Svoboda, P. (2015). Calculation of available water supply in crop root zone and the water balance of crops. Contributions to Geophysics and Geodesy, 45(4), 285–298. [Article](https://journal.geo.sav.sk/cgg/article/view/138/132)
 - Jayaraman, S. et al. (2022). Conservation agricultural practices impact on soil organic carbon, soil aggregation and greenhouse gas emission in a vertisol. Agriculture, 12(7), 1004. [Article](https://www.mdpi.com/2077-0472/12/7/1004)
+- Neitsch, S. L., Arnold, J. G., Kiniry, J. R., & Williams, J. R. (2011). Soil and Water Assessment Tool Theoretical Documentation, Version 2009. Texas Water Resources Institute. [Report](https://oaktrust.library.tamu.edu/handle/1969.1/128050)
 - Okolo, C. C. et al. (2023). Soil organic carbon, total nitrogen stocks and CO2 emissions in top- and subsoils with contrasting management regimes in semi-arid environments. Scientific Reports, 13, 1117.
 - Powlson, D. S., Stirling, C. M., Thierfelder, C., White, R. P., & Jat, M. L. (2016). Does conservation agriculture deliver climate change mitigation through soil carbon sequestration in tropical agro-ecosystems? Agriculture, Ecosystems & Environment, 220, 164–174. [Article](https://www.sciencedirect.com/science/article/pii/S0167880916300056)
 - Sun, Y., Zeng, Y., Shi, Q., Pan, X., & Huang, S. (2015). No-tillage controls on runoff: a meta-analysis. Soil and Tillage Research, 153, 1–6. [Article](https://www.sciencedirect.com/science/article/pii/S0167198715000884)

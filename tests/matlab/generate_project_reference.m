@@ -91,7 +91,7 @@ r.ap1 = annual((Method_A1(P,v.cn_without)/1000)*app.BasinArea) - annual((Method_
 RootArea = 579*1E4;
 r.ap2 = Method_A14(v.co2e_practices*1000, v.co2e_baseline*1000, (RootArea*0.15)*v.bulk_density, 3, 0.15, RootArea, 2);
 r.cr_runoff = ((annual(Method_A1(P,v.cn_without)) - annual(Method_A1(P,v.cn_conservation)))/1000)*app.BasinArea;
-QH = Method_A1(P, v.cn_without);  QF = Method_A1(P, v.cn_conservation);
+QH = Method_A1(P - CS, v.cn_without);  QF = Method_A1(P - CS, v.cn_conservation);
 [RH,SwH] = Method_A15(P, ET, CS, QH, v.max_storage, v.field_capacity, v.wilting_point, v.conductivity);
 [RF,SwF] = Method_A15(P, ET, CS, QF, v.max_storage, v.field_capacity, v.wilting_point, v.conductivity);
 [DateSPI, SPI, Class] = Index_SPI(Date, P, 'Index','SPI','SizeStep',1);

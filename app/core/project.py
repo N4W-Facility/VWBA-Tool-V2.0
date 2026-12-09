@@ -121,6 +121,26 @@ def _upgrade_ggi7(data: dict) -> None:
         data["results"].pop("ggi7", None)
 
 
+# Version of the soil water balance of A-15 (docs/estado.md). Results of CR recharge and
+# seasonal storage calculated with an older balance are removed when the project opens.
+A15_BALANCE = "swat-2026-12-09"
+A15_DEPENDENT = ("cr_recharge", "cr_soil_water")
+
+
+def _upgrade_a15(data: dict) -> None:
+    """CR recharge and seasonal storage saved before the correction of the A-15 balance.
+
+    The old balance took the whole potential ET also from a dry soil and did not
+    close; its results are removed so that the tabs ask to calculate again.
+    """
+    methods = data.setdefault("methods", {})
+    if methods.get("a15") == A15_BALANCE:
+        return
+    for key in A15_DEPENDENT:
+        data["results"].pop(key, None)
+    methods["a15"] = A15_BALANCE
+
+
 class Project:
     def __init__(self, folder, data: dict):
         self.folder = Path(folder)
@@ -130,6 +150,7 @@ class Project:
         data.setdefault("results", {})
         _upgrade_ggi5(data)
         _upgrade_ggi7(data)
+        _upgrade_a15(data)
 
     # -- opening and saving ------------------------------------------------
 

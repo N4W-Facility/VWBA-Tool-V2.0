@@ -118,8 +118,14 @@ Base de datos: CN con actividades a partir de las coberturas del portafolio sobr
 
 ### CR: Recarga y almacenamiento estacional (A-15) ⚠️
 
-1. Escorrentía diaria de ambos escenarios (A-1).
-2. Balance diario de agua en el suelo (A-15) con precipitación, evapotranspiración, almacenamiento en dosel y los parámetros del suelo.
+1. Escorrentía diaria de ambos escenarios (A-1), sobre la precipitación neta `P − CS`.
+2. Balance diario de agua en el suelo (A-15), una capa, con las ecuaciones de SWAT (`methods/a15_recharge.py`). Cada día:
+   - entra `P − CS − Q`;
+   - ET real = `(ETP − CS)⁺ × k`, con `k = (SW − PMP)/(CC − PMP)` entre 0 y 1 (FAO-56), sin bajar de PMP;
+   - recarga = exceso sobre saturación + `(SW − CC)⁺ × (1 − e^(−1/TT))`, `TT = (Smax − CC)/Ks` días (SWAT);
+   - el suelo arranca con el estado al que llega tras correr el primer año desde CC.
+
+   El balance cierra cada día: `P = CS + ET real + Q + R + ΔSW`. Corregido el 2026-12-09: MATLAB restaba la ETP completa aunque el suelo estuviera seco (y lo ponía en 0), restaba además la intercepción, recargaba toda la entrada del día con el suelo saturado y solo percolaba los días con lluvia (van Genuchten con n = 1.56 fijo). El balance no cerraba.
 3. SPI mensual de la precipitación (el mejor de 12 distribuciones), con los totales de cada año (corregido respecto a MATLAB).
 4. Solo cuentan los días de los meses con SPI < 0 (decisión metodológica: la temporada de interés del Apéndice A-15 son los periodos secos). Las ganancias son netas (con − sin), sin poner en cero los días negativos.
    - **Recarga** = suma de la recarga ganada en esos días / **años de la serie** (es un flujo).

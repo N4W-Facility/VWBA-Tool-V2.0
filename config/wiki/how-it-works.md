@@ -67,6 +67,7 @@ Each method follows its appendix. Where the appendix leaves room for interpretat
 
 | Where | What the tool does | Why |
 |---|---|---|
+| [CR – Recharge and seasonal storage](wiki:cr_seasonal) | Daily soil water balance with the equations of SWAT: actual evapotranspiration limited by the soil water, canopy storage within the same demand, percolation every day the soil is above field capacity, one year of spin-up. | Appendix A-15 asks for evapotranspiration, soil water and recharge "as calculated by a method such as SWAT". The balance closes every day: no water is created or lost. |
 | [CR – Recharge and seasonal storage](wiki:cr_seasonal) | Soil water is averaged over the dry days; recharge is added. | Soil water is a stock: 1 mm more during the whole season is 1 mm, not 1 mm per day. Recharge is a flow. |
 | [CR – Recharge and seasonal storage](wiki:cr_seasonal) | Net differences, with project minus baseline, also on days when the project gives less. | Appendix A-15: VWB = with project − baseline. Setting negative days to zero would count shifts in time as gains. |
 | Conservation portfolio | Only forest of today that is lost in the baseline (BaU) is conserved. | Forest that would remain forest gives no benefit. |
@@ -79,7 +80,7 @@ Each method follows its appendix. Where the appendix leaves room for interpretat
 | Daily precipitation and evapotranspiration of the basin | Each climate cell weighs the area of the basin inside it. | A cell that holds most of the basin counts most; a cell that only touches the box around the basin does not count ([Climate](wiki:data-climate)). |
 | Lakes and wetlands of the report | Share of each cell covered (GLWD v2) × its real area, on the grid of the layer. | Each cell counts once and with its own area ([Overview](wiki:data-overview)). |
 
-Projects saved before a change of a form are updated when they are opened: GGI5 keeps its values in both conditions; GGI7 with evaporation must be calculated again after entering the water surface. Projects saved before the real pixel areas get their basin area again when they are opened, and AP1, AP2, WCN5 and CR must be calculated again; the wetland area is updated when the global database is connected. Create the portfolios again to choose them with the real pixel areas.
+Projects saved before a change of a form are updated when they are opened: GGI5 keeps its values in both conditions; GGI7 with evaporation must be calculated again after entering the water surface. CR – Recharge and seasonal storage must be calculated again: the results of the earlier soil water balance are removed. Projects saved before the real pixel areas get their basin area again when they are opened, and AP1, AP2, WCN5 and CR must be calculated again; the wetland area is updated when the global database is connected. Create the portfolios again to choose them with the real pixel areas.
 
 ### Estimation options
 

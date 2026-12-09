@@ -368,7 +368,7 @@ class Interface(unittest.TestCase):
             self.call(self.api.calculate, key, raw, [], area)
         results = Project.open(self.folder).results
         expected = {"ap1": 126550, "ap2": 6323, "cr_runoff": 239149,
-                    "cr_recharge": 711, "cr_soil_water": 19918}
+                    "cr_recharge": 43142, "cr_soil_water": 43449}
         for key, value in expected.items():
             self.assertAlmostEqual(results[key], value, delta=1, msg=key)
         saved = raster.read_raster(self.folder / "03-Porfolio" / "Portfolio_AgriPrac.tif")

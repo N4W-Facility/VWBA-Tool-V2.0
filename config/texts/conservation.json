@@ -114,7 +114,7 @@
       ],
       "method": {
         "title": "Appendix A-15: Soil Water Balance",
-        "body": "Daily soil water balance for both scenarios. Only the dry periods count (months with SPI < 0).\n\nRecharge: net extra recharge of the dry days, per year of the series.\nSeasonal storage: mean extra water available in the soil (above the wilting point) on the dry days, plus that recharge.\n\nWrites TS_SWY.csv and SPI.png in the project."
+        "body": "Daily soil water balance for both scenarios (SWAT equations): actual evapotranspiration limited by the soil water, canopy storage inside the same demand, daily percolation above field capacity, one year of spin-up. Only the dry periods count (months with SPI < 0).\n\nRecharge: net extra recharge of the dry days, per year of the series.\nSeasonal storage: mean extra water available in the soil (above the wilting point) on the dry days, plus that recharge.\n\nWrites TS_SWY.csv and SPI.png in the project."
       },
       "indicators": {
         "cr_recharge": "Recharge",

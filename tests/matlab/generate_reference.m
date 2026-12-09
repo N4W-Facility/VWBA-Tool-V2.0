@@ -41,13 +41,13 @@ out.a14 = Method_A14(9.1e6, 8.4e6, 2.3e8, 3, 0.15, 1.2e6, 4);
 f       = [0 0.25 0.6 1];
 out.zhang = struct('P',1830,'f',f,'ET',ETP_Zhang(1830,f));
 
-QH = Method_A1(P, 78.3);
-QF = Method_A1(P, 66.1);
+QH = Method_A1(P - CS, 78.3);     % escorrentía del balance desde P - CS (corrección de A-15)
+QF = Method_A1(P - CS, 66.1);
 soil = {struct('Smax',150,'FC',100,'PWP',50,'Ks',20), struct('Smax',60,'FC',45,'PWP',10,'Ks',300)};
 for k = 1:numel(soil)
     s = soil{k};
-    [R,Sw,Rr] = Method_A15(P, ET, CS, QH, s.Smax, s.FC, s.PWP, s.Ks);
-    out.a15{k} = struct('soil',s,'CN',78.3,'R',R,'Sw',Sw,'Rr',Rr);
+    [R,Sw,AET] = Method_A15(P, ET, CS, QH, s.Smax, s.FC, s.PWP, s.Ks);
+    out.a15{k} = struct('soil',s,'CN',78.3,'R',R,'Sw',Sw,'AET',AET);
 end
 
 %% SPI

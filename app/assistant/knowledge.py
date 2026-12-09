@@ -26,8 +26,11 @@ of today that is lost in the business-as-usual scenario, then sparse vegetation 
 to forest, bare areas to sparse vegetation and grassland to shrubland.
 - Values marked "From database" are filled by the app; the others are written by \
 the user. A result is "outdated" when the portfolio area changed after it.
-- Maintained recharge tab: daily runoff and soil water balance for both scenarios, \
-then a monthly SPI. Only dry months (SPI < 0) count. Recharge adds the daily extra \
+- Maintained recharge tab: daily runoff (from rain minus canopy storage) and a soil \
+water balance for both scenarios with SWAT equations: actual ET limited by soil water \
+(never below wilting point), canopy storage evaporates first, water above field \
+capacity percolates every day, the series starts after a one-year spin-up and the \
+balance closes. Then a monthly SPI. Only dry months (SPI < 0) count. Recharge adds the daily extra \
 water that percolates with the project on those days, per year. Seasonal storage \
 is the mean extra water available in the soil (above wilting point) on the dry \
 days plus that recharge. Differences are net (with minus without).

@@ -383,16 +383,18 @@ def _cr_seasonal_example() -> dict[str, str]:
     out = _figures("cr_seasonal", soil)
     for name, cn in (("without", 80.0), ("with", 74.0)):
         out[f"cr_seasonal.cn_{name}"] = _f(cn)
-        q = method_a1(rain, cn)
-        r, sw, _ = method_a15(rain, et, canopy, q, soil["smax"], soil["fc"], soil["pwp"],
-                              soil["ks"])
+        q = method_a1(rain - canopy, cn)
+        r, sw, aet = method_a15(rain, et, canopy, q, soil["smax"], soil["fc"], soil["pwp"],
+                                soil["ks"], spin_up=False)
         for i in range(rain.size):
             key = f"cr_seasonal.d{i + 1}"
             out[f"{key}_p"] = _f(rain[i])
             out[f"{key}_cs"] = _f(canopy[i], 1)
             out[f"{key}_q_{name}"] = _f(float(q[i]), 2)
-            out[f"{key}_i_{name}"] = _f(max(rain[i] - et[i] - canopy[i] - q[i], 0.0), 2)
+            out[f"{key}_i_{name}"] = _f(float(rain[i] - canopy[i] - q[i]), 2)
+            out[f"{key}_et_{name}"] = _f(float(aet[i]), 2)
             out[f"{key}_sw_{name}"] = _f(float(sw[i]), 1)
             out[f"{key}_r_{name}"] = _f(float(r[i]), 2)
         out[f"cr_seasonal.r_total_{name}"] = _f(float(r.sum()), 2)
+    out["cr_seasonal.drain"] = _f(100 * (1 - np.exp(-soil["ks"] / (soil["smax"] - soil["fc"]))), 0)
     return out
