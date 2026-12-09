@@ -36,6 +36,8 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 
 La plantilla del reporte está en `config/report/`.
 
+`report/location.py` arma el mapa de ubicación del reporte (`04-Report/Location.jpg`) con las teselas de *World Imagery* de Esri que cubren la cuenca (como mucho 64, en paralelo), y dibuja encima la cuenca (el exterior oscurecido), los ríos, el punto de salida, la escala, el norte y la atribución. Se descarga al exportar el primer reporte y se reutiliza mientras `Basin.shp` no cambie. Sin internet devuelve `False` y el reporte usa el relieve sombreado `Basin.png` de `basin/figure.py`. La MATLAB no tenía mapa satelital. `create_report` además descarta los indicadores sin resultado aunque lleguen marcados.
+
 ## Interfaz web (`app/web/`)
 
 ```

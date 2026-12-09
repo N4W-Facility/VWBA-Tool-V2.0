@@ -45,6 +45,40 @@ class Catalog(unittest.TestCase):
         self.assertEqual(set(load_activities()), actions.ACTIVITY_KEYS)
 
 
+@unittest.skipUnless((SAMPLE / "01-Basins" / "Basin.shp").is_file(), "sample project not available")
+class LocationMap(unittest.TestCase):
+    """Satellite map of the report, with tiles drawn here (no internet)."""
+
+    def test_map_and_offline(self):
+        from PIL import Image
+
+        from app.core.report import location
+        asked = []
+
+        def tile(z, x, y):
+            asked.append((z, x, y))
+            return Image.new("RGB", (256, 256), (40, 90, 40))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Location.jpg"
+            self.assertTrue(location.save_location_figure(path, SAMPLE, fetch=tile))
+            width, height = Image.open(path).size
+            self.assertGreater(width, 800)
+            self.assertLess(height, width)                       # landscape
+            self.assertLessEqual(len(asked), location.MAX_TILES)
+
+            def offline(*_):
+                raise OSError("no internet")
+            self.assertFalse(location.save_location_figure(Path(folder) / "x.png", SAMPLE, fetch=offline))
+            self.assertFalse((Path(folder) / "x.png").exists())
+
+    def test_web_mercator(self):
+        from app.core.report.location import _lonlat, _pixel
+        self.assertEqual(_pixel(-180, 0, 0), (0, 128))
+        lon, lat = _lonlat(*_pixel(-74.1, 4.6, 12), 12)
+        self.assertAlmostEqual(lon, -74.1)
+        self.assertAlmostEqual(lat, 4.6)
+
+
 class Figures(unittest.TestCase):
     SOURCES = "Basin area: 7,726 ha; result 126,363 m3/yr; SPI -0.99; CN 83.62"
 
@@ -440,8 +474,17 @@ class Interface(unittest.TestCase):
         options = {"include": {k: True for k in INDICATORS}, "metrics": True,
                    "metric": [True] * 4, "endowment": "150", "own_total": False, "total": "",
                    "bio": True, "carbon": True}
-        path = Path(self.call(self.api.report, options, "html"))
+        from app.core.report import location
+        def offline(*_):
+            raise OSError("no internet")
+        download, location._download = location._download, offline  # no internet: the shaded relief
+        try:
+            path = Path(self.call(self.api.report, options, "html"))
+        finally:
+            location._download = download
         html = path.read_text(encoding="utf-8")
+        self.assertIn("Basin.png", html)
+        self.assertNotIn("Not calculated", html)                  # only indicators with a result
         for text in ("126549.63", "TNC &lt;Asia&gt;", "Accounting year: 2026", "6846.16"):
             self.assertIn(text, html)
         self.assertEqual(self.opened[-1], str(path))

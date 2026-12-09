@@ -492,6 +492,17 @@ def create_portfolio(kind: str, project: Project | None, area_ha: float):
     return result, path
 
 
+def _location_figure(folder):
+    """Satellite location map (report/location.py), made once per basin; the shaded relief without internet."""
+    from .report.location import save_location_figure
+    report, basin = folder / "04-Report", folder / "01-Basins" / "Basin.shp"
+    satellite = report / "Location.jpg"
+    fresh = satellite.is_file() and (not basin.is_file() or satellite.stat().st_mtime >= basin.stat().st_mtime)
+    if fresh or save_location_figure(satellite, folder):
+        return satellite
+    return report / "Basin.png"
+
+
 def create_report(project: Project | None, database, *, included, include_metrics=False,
                   selected_metrics=(False, False, False, False), user_total_vwb_m3=None,
                   endowment_l_day=150.0, include_biodiversity=False, include_carbon=False) -> Path:
@@ -504,7 +515,9 @@ def create_report(project: Project | None, database, *, included, include_metric
     basin, areas = project.basin, project.portfolio
     if include_metrics and not endowment_l_day > 0:
         raise ActionError("The volume per person must be greater than zero")
-    figure = project.folder / "04-Report" / "Basin.png"
+    figure = _location_figure(project.folder)
+    # Only indicators with a result enter the report
+    included = [inc and k in project.results for inc, k in zip(included, INDICATORS)]
     try:
         data = ReportData(
             project_name=project.name, description=project.info.get("description", ""),

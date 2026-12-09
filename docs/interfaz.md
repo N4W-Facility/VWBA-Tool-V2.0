@@ -61,6 +61,8 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
     - Los valores de la base que dependen del portafolio (`actions.PORTFOLIO_SOURCES`: número de curva con prácticas, número de curva con conservación y CO2e con prácticas) usan el portafolio del mapa, por medio de `actions.PreviewProject`. Se actualizan solos al soltar la barra, salvo que el usuario los haya editado. *⟳ Database* también envía el área.
 - **Resumen:** los 20 indicadores agrupados por bloque, con su estado; al elegir uno se abre su pestaña.
 - **Reporte:** no se muestra dentro de la app. Tiene las mismas opciones que la ventana de MATLAB (`App_4_Report`): indicadores a incluir, métricas de TNC (consumo por persona, cuatro métricas y volumen propio), biodiversidad y carbono. Exporta a HTML o PDF.
+  - Solo se pueden incluir indicadores con resultado: la casilla de uno sin calcular queda desactivada (MATLAB permitía marcarlo y mostraba "Not calculated"). Biodiversidad y carbono llevan una nota que explica qué agregan, y un enlace a la página *Report* de la wiki.
+  - El mapa de ubicación del reporte es satelital (Esri World Imagery), con el relieve como respaldo sin internet (2026-12-09).
   - El consumo por persona vale 150 L/persona/día por defecto. El proyecto guarda el valor que se escribió al exportar; si es otro, junto al campo aparece *Use 150* para volver al de defecto, y la nota enlaza a la justificación en la wiki (*Method parameters*) (2026-12-09).
 - **Organización y año contable:** son datos del proyecto; hay que añadirlos a la plantilla.
 - **Asistente:** empieza leyendo el proyecto; las acciones que cambian algo piden aprobación.

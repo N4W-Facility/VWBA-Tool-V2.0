@@ -710,7 +710,9 @@ function report() {
     el("tbody", {}, C.indicators.map(i => el("tr", {},
       el("td", {}, i.activity), el("td", {}, i.name),
       el("td", { class: "center" }, S.project.indicators[i.key].value === null ? "—" : isStale(i.key) ? el("span", { class: "chip stale" }, "Outdated") : "✓"),
-      el("td", { class: "center" }, box(`Include ${i.name}`, r.include[i.key], v => { r.include[i.key] = v; }, { "data-include": i.key })))))));
+      el("td", { class: "center" }, box(`Include ${i.name}`, r.include[i.key] && S.project.indicators[i.key].value !== null, v => { r.include[i.key] = v; },
+        // Only indicators with a result can enter the report
+        { "data-include": i.key, disabled: S.project.indicators[i.key].value === null, title: S.project.indicators[i.key].value === null ? "Calculate this indicator to include it" : "" })))))));
   const metrics = el("fieldset", { class: "stack", disabled: !r.metrics },
     el("p", { class: "note" }, "Freshwater metrics are estimated using the global databases recommended by the Freshwater Metrics Guidance for 2030 Goals."),
     endowmentField(r),
@@ -726,7 +728,12 @@ function report() {
       stale ? el("div", { class: "card warn" }, `${stale} results are outdated. Recalculate them before sharing the report.`) : null,
       indicators,
       el("div", { class: "card stack" }, option("The Nature Conservancy - Impact Metrics", r.metrics, v => { r.metrics = v; render(); }, true), metrics),
-      el("div", { class: "card stack" }, option("Areas of biodiversity importance", r.bio, v => { r.bio = v; }, true), option("Total carbon equivalent storage", r.carbon, v => { r.carbon = v; }, true)),
+      el("div", { class: "card stack" },
+        option("Areas of biodiversity importance", r.bio, v => { r.bio = v; }, true),
+        el("p", { class: "hint" }, "Adds a table with the share of the basin in five classes of global importance for conserving biodiversity, carbon and water (Jung et al. 2021): from very high (top 20 % of the world) to very low."),
+        option("Total carbon equivalent storage", r.carbon, v => { r.carbon = v; }, true),
+        el("p", { class: "hint" }, "Adds the climate mitigation (t CO₂e/yr) of the portfolio areas: conservation, reforestation and agricultural practices, each area times the factor of Naturebase (TNC) for the countries of the basin."),
+        el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki("report"); } }, "Open in wiki → how the report is made")),
       el("div", { class: "export-bar" }, el("span", { class: "note" }, "The report is saved in the folder 04-Report of the project."),
         create("html", "Export HTML"), create("pdf", "Export PDF", true))));
 }

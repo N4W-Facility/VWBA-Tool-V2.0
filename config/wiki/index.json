@@ -1,6 +1,7 @@
 {
   "pages": [
     {"id": "how-it-works", "title": "How the tool works", "group": "Overview"},
+    {"id": "report", "title": "Report", "group": "Overview"},
     {"id": "data-overview", "title": "Overview", "group": "Global database"},
     {"id": "data-land-cover", "title": "Land cover", "group": "Global database"},
     {"id": "data-curve-number", "title": "Curve Number", "group": "Global database"},
