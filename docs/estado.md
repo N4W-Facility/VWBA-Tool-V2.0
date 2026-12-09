@@ -73,6 +73,7 @@ Dos detalles de formato del reporte sí se corrigieron porque no cambian resulta
 - Los valores escritos y los resultados se guardan en el proyecto.
 - Las tablas de fracciones (GGI2 y WASH) se escriben en un campo separado por `;`.
 - Los campos sin valor o fuera de los límites de MATLAB muestran un mensaje.
+- Los campos que el usuario escribe empiezan con el valor inicial de `config/texts` (`default`) mientras no se hayan guardado. Se había perdido al retirar la interfaz clásica y se restituyó el 2026-12-09. AP2 empieza con 1 recarga por año: es el valor más conservador que aún da beneficio, porque el resultado crece en proporción a ese número.
 - Se quitó el campo *TNC acres*, que no intervenía en ningún cálculo.
 - Si un portafolio no puede elegir ningún píxel (cuenca sin área disponible, o área menor que un píxel), se muestra un mensaje en lugar de calcular sobre un portafolio vacío.
 - AP3 y GGI6 (A-13): la escorrentía post-proyecto ya no sale de la base de datos y la ingresa el usuario. MATLAB la calculaba con el CN **sin** actividades, que no es post-proyecto. Se aplican los límites del apéndice: `IIA ≤ TIN`, `TIN > 0` (MATLAB pedía ≥ 1, lo que impedía metas de concentración como 0.05 mg/L), `NL` entero de 1 a 4 y `NA` entero ≤ `NL`. Aprobado el 2026-12-03.

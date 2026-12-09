@@ -78,7 +78,8 @@
           "label": "Number of times recharged",
           "unit": "per year",
           "min": 0,
-          "integer": true
+          "integer": true,
+          "default": 1
         }
       ],
       "method": {

@@ -732,7 +732,8 @@ class Api:
         edited = set(project.data.get("edited", {}).get(key, []))
         raw, fields = {}, []
         for field in activity.inputs:
-            value, origin, message = str(stored.get(field.key, "")), "user", ""
+            # Never saved: the initial value of config/texts (field.default; "" = the user fills it)
+            value, origin, message = str(stored.get(field.key, field.default)), "user", ""
             if field.key in edited:
                 origin = "edited"
             elif field.source:

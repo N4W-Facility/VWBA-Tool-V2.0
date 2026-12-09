@@ -4,7 +4,7 @@ Agricultural practices such as no-tillage, cover crops or mulching raise the soi
 
 - **Indicator:** Volume captured (m³/yr).
 - **Method:** Soil Water Holding Capacity Method, [Appendix A-14 of the VWBA guide](appendix:ap2).
-- **Area:** the area of the agricultural portfolio (not the whole basin): the root zone that changes is only that of the practices.
+- **Unit of analysis:** the whole basin (see [How the tool works](wiki:how-it-works)). The carbon gained is the basin total: only the portfolio pixels change, so it equals the gain of the portfolio. The portfolio area enters the root zone dry weight and the storage, where it cancels out (see below); the result would be the same with the basin area.
 
 ## Calculation flow
 
@@ -40,7 +40,7 @@ $A$ is the portfolio area (m²), $d$ the root zone depth (m), $\mathrm{BD}$ the 
 | CO₂e with activities | t CO₂e | Database, or you | The same, with the SOC of the portfolio pixels raised by 2.7 % ([Method parameters](wiki:data-parameters)). Follows the portfolio area | ≥ 0 |
 | Plant available water coefficient | (m/m)/(kg/kg) | Default 3, or you | Bagnall et al. (2022), see [Method parameters](wiki:data-parameters) | ≥ 0 |
 | Root zone depth | m | Default 0.15, or you | Haberle & Svoboda (2015) and Jayaraman et al. (2022), see [Method parameters](wiki:data-parameters) | > 0 |
-| Number of times recharged | per year | You | Rain events of a representative year that refill the soil in the season when plants use the water (Appendix A-14) | Integer ≥ 0 |
+| Number of times recharged | per year | You | Rain events of a representative year that refill the soil in the season when plants use the water (Appendix A-14). Default 1 | Integer ≥ 0 |
 | Bulk density | kg/m³ | Project (not shown in the form) | Mean of the map BD over the basin; values below 1,000 kg/m³ are taken as no data ([Soil](wiki:data-soil)) | – |
 | Portfolio area | ha | Portfolio | Area chosen for the agricultural portfolio | – |
 
@@ -101,7 +101,7 @@ The case study of Appendix A-14: regenerative agriculture on {{ap2.area_ha}} ha 
 - **Same increase everywhere.** Every pixel of the portfolio gains 2.7 % of its own stock, whatever the soil or climate.
 - **Basin mean bulk density.** One value of BD for all the portfolio.
 - **The coefficient does not depend on texture.** Bagnall et al. (2022) give 3 as the mean over all texture classes of non-calcareous soils.
-- **Recharges are your judgement.** The appendix asks for the qualifying rain events of a representative year; the tool has no default.
+- **Recharges are your judgement.** The appendix asks for the qualifying rain events of a representative year. The tool starts at 1, the most conservative value that still gives a benefit: one refill a year. The result grows in proportion to this number, so raise it only with evidence of more refills.
 
 ## References
 
