@@ -121,7 +121,21 @@ The project only moved the same millimetre one day earlier, so the benefit is 0.
 
 ## Outputs
 
-The calculation writes in the project TS_SWY.csv (daily SPI, recharge and soil water of both scenarios, in m³) and SPI.png (monthly SPI).
+The calculation writes in the project:
+
+- **TS_SWY.csv:** daily SPI, recharge and soil water of both scenarios, in m³.
+- **Balance.csv:** every daily variable of the soil water balance of both scenarios, in mm: SPI, P, canopy storage (CS), potential ET, and runoff (Q), actual evapotranspiration from the soil (ETa), recharge (R) and soil water (SW) without and with the project. Each day P = CS + Q + ETa + R + change of SW.
+- **SPI.png:** monthly SPI.
+
+## Water balance of both scenarios
+
+Below the charts, the tab shows the water balance of both scenarios from the last calculation, to compare where the water goes:
+
+- **Table** of the annual means (mm/yr) of each flow without and with the project, their difference and the difference as a volume (m³/yr). The last row, the closure, is P minus all the rest: 0 when the balance closes. Below, the soil state: mean soil water, water available to plants, days a year above field capacity (draining) and days with water stress (less than half of the available water, the FAO-56 threshold).
+- **Whole year / Dry days only.** The dry days are those of the months with SPI < 0, the days the indicators count: the recharge difference of the dry days × basin area is the Recharge indicator.
+- **Monthly chart** of the chosen variable (runoff, actual evapotranspiration, recharge or soil water), with both scenarios and the dry months shaded.
+
+The scenarios differ only in the Curve Number: the project leaves less runoff, and that water goes to the soil, evapotranspiration and recharge. Precipitation, canopy storage and potential ET are the same in both.
 
 ## Notes and known issues
 

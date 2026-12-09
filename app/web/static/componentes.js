@@ -296,8 +296,22 @@ function niceTicks(min, max, count = 4) {
   for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) ticks.push(+v.toFixed(6));
   return ticks;
 }
-function frame(height, min, max, series) {
-  const W = 640, m = { l: 62, r: 8, t: 8, b: 20 };
+/* A chart drawn at the real width of its box, so its text keeps the same size at any window size
+   (an SVG scaled as a whole made the text 11 px in a small window and 40 px in a large one).
+   draw(width) returns the <svg>; it is drawn again when the box changes width. */
+function fitted(draw) {
+  const box = el("div", { class: "fit" });
+  let width = 0;
+  const paint = w => { width = w; box.replaceChildren(draw(w)); };
+  paint(640);
+  new ResizeObserver(([entry]) => {
+    const w = Math.round(entry.contentRect.width);
+    if (w > 0 && Math.abs(w - width) > 4) paint(w);
+  }).observe(box);
+  return box;
+}
+function frame(height, min, max, series, W = 640) {
+  const m = { l: 62, r: 8, t: 8, b: 20 };
   const root = svg("svg", { viewBox: `0 0 ${W} ${height}`, role: "img" });
   const x = i => m.l + (i + .5) * (W - m.l - m.r) / series.length;
   const y = v => m.t + (max - v) * (height - m.t - m.b) / (max - min || 1);
@@ -322,28 +336,92 @@ function hover(chart, series, text) {
 function seasonalCharts(s) {
   const label = r => `${r[0]}-${String(r[1]).padStart(2, "0")}`;
   const spiMax = Math.max(1, Math.ceil(Math.max(...s.map(r => Math.abs(r[2] ?? 0)))));
-  const spi = frame(170, -spiMax, spiMax, s);
-  s.forEach((r, i) => {
-    if (r[2] === null) return;
-    const top = spi.y(Math.max(r[2], 0)), bottom = spi.y(Math.min(r[2], 0));
-    spi.root.append(svg("rect", { x: spi.x(i) - spi.step * .4, y: top, width: spi.step * .8, height: Math.max(bottom - top, .5), fill: `var(${r[2] < 0 ? "--dry" : "--wet"})` }));
+  const spi = fitted(w => {
+    const c = frame(170, -spiMax, spiMax, s, w);
+    s.forEach((r, i) => {
+      if (r[2] === null) return;
+      const top = c.y(Math.max(r[2], 0)), bottom = c.y(Math.min(r[2], 0));
+      c.root.append(svg("rect", { x: c.x(i) - c.step * .4, y: top, width: c.step * .8, height: Math.max(bottom - top, .5), fill: `var(${r[2] < 0 ? "--dry" : "--wet"})` }));
+    });
+    hover(c, s, r => `${label(r)}\nSPI ${fmt(r[2], 2)}`);
+    return c.root;
   });
-  hover(spi, s, r => `${label(r)}\nSPI ${fmt(r[2], 2)}`);
   const max = Math.max(...s.map(r => Math.max(r[3], r[4])), 1);
-  const rec = frame(170, 0, max * 1.05, s);
-  for (const [col, color] of [[3, "--s1"], [4, "--s2"]]) {
-    rec.root.append(svg("polyline", { fill: "none", "stroke-width": 2, stroke: `var(${color})`, points: s.map((r, i) => `${rec.x(i)},${rec.y(r[col])}`).join(" ") }));
-  }
-  hover(rec, s, r => `${label(r)}\nWithout project ${fmt(r[3])} m³\nWith project ${fmt(r[4])} m³`);
+  const rec = fitted(w => {
+    const c = frame(170, 0, max * 1.05, s, w);
+    for (const [col, color] of [[3, "--s1"], [4, "--s2"]]) {
+      c.root.append(svg("polyline", { fill: "none", "stroke-width": 2, stroke: `var(${color})`, points: s.map((r, i) => `${c.x(i)},${c.y(r[col])}`).join(" ") }));
+    }
+    hover(c, s, r => `${label(r)}\nWithout project ${fmt(r[3])} m³\nWith project ${fmt(r[4])} m³`);
+    return c.root;
+  });
   const key = (color, text) => el("span", {}, el("span", { class: "swatch", style: `background:var(${color})` }), text);
   return el("div", { class: "stack chart" },
-    el("div", {}, el("h2", {}, "Monthly SPI"), el("div", { class: "legend-row" }, key("--wet", "Wet month (SPI ≥ 0)"), key("--dry", "Dry month (SPI < 0)")), spi.root),
-    el("div", {}, el("h2", {}, "Monthly recharge (m³)"), el("div", { class: "legend-row" }, key("--s1", "Without project"), key("--s2", "With project")), rec.root));
+    el("div", {}, el("h2", {}, "Monthly SPI"), el("div", { class: "legend-row" }, key("--wet", "Wet month (SPI ≥ 0)"), key("--dry", "Dry month (SPI < 0)")), spi),
+    el("div", {}, el("h2", {}, "Monthly recharge (m³)"), el("div", { class: "legend-row" }, key("--s1", "Without project"), key("--s2", "With project")), rec));
+}
+
+/* Water balance of both scenarios (CR tab): annual table and monthly chart of a chosen variable.
+   b: balance_summary of the core (flows in mm/yr; monthly rows [y, m, SPI, P, CS, PET, Q0, Q1, ETa0, ETa1, R0, R1, SW0, SW1]). */
+const BALANCE_VARIABLES = {
+  q: ["Runoff (Q), mm/month", 6], eta: ["Actual evapotranspiration from the soil (ETa), mm/month", 8],
+  r: ["Recharge (R), mm/month", 10], sw: ["Soil water (SW), mean mm", 12],
+};
+function balancePanel(b) {
+  const state = { period: "all", variable: "r" }, body = el("div", { class: "stack" });
+  const toM3 = b.area_m2 / 1000;
+  const segmented = (options, key) => el("div", { class: "segmented" }, ...options.map(([value, label]) =>
+    el("button", { type: "button", "aria-pressed": String(state[key] === value), onclick: () => { state[key] = value; paint(); } }, label)));
+  const row = (cells, cls) => el("tr", { class: cls || "" }, ...cells.map((c, i) => el(i ? "td" : "th", { class: i ? "num" : "" }, c)));
+  function table(p) {
+    const head = el("tr", {}, ...["Variable (mm/yr)", "Without project", "With project", "Difference", "Difference (m³/yr)"].map((h, i) => el("th", { class: i ? "num" : "" }, h)));
+    const flows = p.flows.map(([name, a, c], i) => row([name, fmt(a, 1), fmt(c, 1), fmt(c - a, 2), fmt((c - a) * toM3)], i === p.flows.length - 1 ? "group-row" : ""));
+    const stocks = p.stocks.map(([name, a, c]) => row([name, fmt(a, 1), fmt(c, 1), fmt(c - a, 2), "—"]));
+    return el("div", { class: "table-card" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...flows,
+      stocks.length ? row([p === b.periods.dry ? "Over the dry days" : "Over the whole series", "", "", "", ""], "group-row") : null, ...stocks)));
+  }
+  function chart() {
+    const s = b.monthly, col = BALANCE_VARIABLES[state.variable][1];
+    const values = s.flatMap(r => [r[col], r[col + 1]]), max = Math.max(...values, 1e-9), min = Math.min(0, ...values);
+    const plot = fitted(w => {
+      const c = frame(190, min, max * 1.05, s, w);
+      s.forEach((r, i) => { if (r[2] < 0) c.root.prepend(svg("rect", { x: c.x(i) - c.step / 2, y: 0, width: c.step, height: c.height - 20, fill: "var(--dry)", opacity: .08 })); });
+      for (const [k, color] of [[0, "--s1"], [1, "--s2"]]) {
+        c.root.append(svg("polyline", { fill: "none", "stroke-width": 2, stroke: `var(${color})`, points: s.map((r, i) => `${c.x(i)},${c.y(r[col + k])}`).join(" ") }));
+      }
+      hover(c, s, r => `${r[0]}-${String(r[1]).padStart(2, "0")}${r[2] < 0 ? " (dry month)" : ""}\nP ${fmt(r[3], 1)} mm, PET ${fmt(r[5], 1)} mm\nWithout project ${fmt(r[col], 2)}\nWith project ${fmt(r[col + 1], 2)}\nDifference ${fmt(r[col + 1] - r[col], 2)}`);
+      return c.root;
+    });
+    const key = (color, text, style) => el("span", {}, el("span", { class: "swatch", style: style || `background:var(${color})` }), text);
+    const select = el("select", { "aria-label": "Variable", onchange: e => { state.variable = e.target.value; paint(); } },
+      ...Object.entries(BALANCE_VARIABLES).map(([v, [label]]) => el("option", { value: v, selected: v === state.variable }, label)));
+    return el("div", { class: "stack chart" }, select,
+      el("div", { class: "legend-row" }, key("--s1", "Without project"), key("--s2", "With project"), key(null, "Dry month (SPI < 0)", "background:var(--dry);opacity:.25")), plot);
+  }
+  function paint() {
+    const p = b.periods[state.period];
+    body.replaceChildren(
+      segmented([["all", "Whole year"], ["dry", "Dry days only"]], "period"),
+      el("p", { class: "note" }, state.period === "dry"
+        ? `Only the days of the months with SPI < 0 (${fmt(p.days)} days in ${b.years} years), as mm per year: the days the indicators count. The change of soil water is that of those days.`
+        : `Mean of the ${b.years} years of the series. Each day P = CS + Q + ETa + R + ΔSW, so the closure is 0.`),
+      table(p), chart());
+  }
+  paint();
+  return el("div", { class: "card stack" }, el("h2", {}, "Water balance of both scenarios"), body,
+    el("p", { class: "note" }, "From the last calculation (Balance.csv in 02-Biophysic, every daily variable in mm). The scenarios differ only in the Curve Number: less runoff leaves more water for the soil, evapotranspiration and recharge."));
 }
 
 /* Monthly means of the basin: precipitation (bars) and PET (line), in mm. */
 function climateChart(rain, pet) {
-  const W = 360, H = 180, m = { l: 34, r: 6, t: 8, b: 20 }, months = "JFMAMJJASOND";
+  return el("div", { class: "chart" }, climateLegend(pet), fitted(W => climatePlot(rain, pet, W)));
+}
+function climateLegend(pet) {
+  const key = (color, text) => el("span", {}, el("span", { class: "swatch", style: `background:var(${color})` }), text);
+  return el("div", { class: "legend-row" }, key("--wet", "Precipitation (mm)"), pet ? key("--dry", "PET (mm)") : null);
+}
+function climatePlot(rain, pet, W) {
+  const H = 180, m = { l: 34, r: 6, t: 8, b: 20 }, months = "JFMAMJJASOND";
   const ticks = niceTicks(0, Math.max(...rain, ...(pet ?? []), 1)), top = ticks[ticks.length - 1];
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Monthly precipitation and PET" });
   const step = (W - m.l - m.r) / 12, x = i => m.l + (i + .5) * step, y = v => m.t + (1 - v / top) * (H - m.t - m.b);
@@ -362,6 +440,5 @@ function climateChart(rain, pet) {
     hit.addEventListener("pointerleave", () => tip(null));
     root.append(hit);
   });
-  const key = (color, text) => el("span", {}, el("span", { class: "swatch", style: `background:var(${color})` }), text);
-  return el("div", { class: "chart" }, el("div", { class: "legend-row" }, key("--wet", "Precipitation (mm)"), pet ? key("--dry", "PET (mm)") : null), root);
+  return root;
 }

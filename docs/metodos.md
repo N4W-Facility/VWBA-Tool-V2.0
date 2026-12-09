@@ -133,7 +133,7 @@ Base de datos: CN con actividades a partir de las coberturas del portafolio sobr
 
    Corregido el 2026-12-09: MATLAB sumaba el agua del suelo día a día (contaba la misma agua cada día) y recortaba los días negativos (ver [estado.md](estado.md#errores-de-matlab-corregidos-en-python)).
 
-Genera `02-Biophysic/TS_SWY.csv` y `SPI.png`. Base de datos: series `P.csv`, `ETP.csv` y `CS.csv`, y promedios de `Smax`, `CC`, `PMP`, `Soil_Depth` y `Ks`.
+Genera `02-Biophysic/TS_SWY.csv`, `02-Biophysic/Balance.csv` (todas las variables diarias del balance de ambos escenarios, en mm) y `SPI.png`. Base de datos: series `P.csv`, `ETP.csv` y `CS.csv`, y promedios de `Smax`, `CC`, `PMP`, `Soil_Depth` y `Ks`.
 
 ## WASH
 

@@ -18,7 +18,7 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `indicators/agricultural.py` | botones AP1–AP3 | Prácticas agrícolas |
 | `indicators/demand.py` | botones WCN1–WCN5 | Gestión de la demanda |
 | `indicators/infrastructure.py` | botones GGI1–GGI7 | Infraestructura verde y gris, con los métodos de los apéndices A-3, A-4, A-5, A-6 y A-12 y las correcciones de GGI5 y GGI7 |
-| `indicators/conservation.py` | botones CR, `Plot_TS_SWY.m` | Escorrentía evitada, recarga, agua en el suelo, `TS_SWY.csv` |
+| `indicators/conservation.py` | botones CR, `Plot_TS_SWY.m` | Escorrentía evitada, recarga, agua en el suelo, `TS_SWY.csv`; `Balance.csv` y su resumen (`balance_summary`) para el panel de balance hídrico |
 | `indicators/wash.py` | botones WASH | Los 2 indicadores WASH: son las funciones de GGI3 y GGI2 (mismos apéndices y métodos) |
 | `indicators/common.py` | — | Cálculos compartidos y factores de conversión |
 | `parameters/` | `CN_*`, `BD_*`, `CO2e_*`, `CC_Avg`, `PWP_Avg`, `Smax_Avg`, `Ks_Avg` | Parámetros promedio de la cuenca ("Global Database") |

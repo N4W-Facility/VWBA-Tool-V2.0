@@ -465,7 +465,8 @@ function block(view) {
   }) : null;
   const chart = key === "cr_seasonal" ? later(async () => {
     const data = await api("activity", key);
-    return data.series.length ? el("div", { class: "card stack" }, seasonalCharts(data.series), el("p", { class: "note" }, "From the last calculation (TS_SWY.csv).")) : el("span");
+    const charts = data.series.length ? el("div", { class: "card stack" }, seasonalCharts(data.series), el("p", { class: "note" }, "From the last calculation (TS_SWY.csv).")) : null;
+    return el("div", { class: "stack" }, charts, data.balance ? balancePanel(data.balance) : null);
   }) : null;
   return el("div", {}, head(b.title, b.description), bar?.node, tabs,
     el("div", { class: "split block" }, left, el("div", { class: "stack" }, mapPlace, method, chart)));

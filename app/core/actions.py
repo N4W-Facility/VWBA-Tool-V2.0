@@ -376,10 +376,12 @@ def _cr_seasonal(project, v):
         project.basin["area_m2"])
     table = project.series_path("TS_SWY")
     figure = project.folder / "SPI.png"
+    balance = project.series_path("Balance")
     conservation.write_seasonal_csv(table, result)
+    conservation.write_balance_csv(balance, result)
     plots.save_seasonal_figure(figure, result)
     return Outcome({"cr_recharge": result.recharge_m3, "cr_soil_water": result.soil_water_m3},
-                   [figure, table], rain.warnings + et.warnings + canopy.warnings)
+                   [figure, table, balance], rain.warnings + et.warnings + canopy.warnings)
 
 
 def _single(indicator, function):

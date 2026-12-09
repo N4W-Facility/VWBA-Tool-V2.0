@@ -373,7 +373,21 @@ class Interface(unittest.TestCase):
             self.assertAlmostEqual(results[key], value, delta=1, msg=key)
         saved = raster.read_raster(self.folder / "03-Porfolio" / "Portfolio_AgriPrac.tif")
         self.assertEqual(int(np.nansum(saved.data == 1)), 69)
-        self.assertTrue(self.call(self.api.activity, "cr_seasonal")["series"])
+        seasonal = self.call(self.api.activity, "cr_seasonal")
+        self.assertTrue(seasonal["series"])
+        # Water balance of both scenarios: it closes, and the project has less runoff and
+        # more recharge than the baseline (the same values as the indicator, on dry days)
+        balance = seasonal["balance"]
+        self.assertTrue((self.folder / "02-Biophysic" / "Balance.csv").is_file())
+        for name, period in balance["periods"].items():
+            flows = {row[0].split(" (")[0]: row[1:] for row in period["flows"]}
+            for k in (0, 1):
+                self.assertAlmostEqual(flows["Balance closure"][k], 0, places=3, msg=name)
+            self.assertLess(flows["Runoff"][1], flows["Runoff"][0])
+        dry = {row[0].split(" (")[0]: row[1:] for row in balance["periods"]["dry"]["flows"]}
+        self.assertAlmostEqual((dry["Recharge"][1] - dry["Recharge"][0]) * balance["area_m2"] / 1000,
+                               results["cr_recharge"], delta=1)
+        self.assertEqual(len(balance["monthly"]), 120)
 
     def test_4_outdated_and_edited_values(self):
         state = self.call(self.api.calculate, "ap1", {}, [], 300)["state"]["project"]

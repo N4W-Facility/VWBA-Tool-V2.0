@@ -758,6 +758,7 @@ class Api:
         result = {"key": key, "fields": fields}
         if key == "cr_seasonal":
             result["series"] = _monthly_series(project.series_path("TS_SWY"))
+            result["balance"] = _balance(project)
         return result
 
     def _calculate(self, project, key, raw, edited, area):
@@ -779,6 +780,23 @@ class Api:
         outcome = actions.calculate(key, values, project)
         actions.store(project, key, raw, outcome, edited)
         return outcome.warnings
+
+
+def _balance(project):
+    """Water balance of both scenarios from Balance.csv of the last calculation (None if absent)."""
+    from ..core.indicators.conservation import balance_summary
+    path = project.series_path("Balance")
+    if not path.is_file() or "cr_recharge" not in project.results:
+        return None
+    stored = project.data["inputs"].get("cr_seasonal", {})
+    try:
+        fc, pwp = float(stored["field_capacity"]), float(stored["wilting_point"])
+    except (KeyError, TypeError, ValueError):
+        fc = pwp = None
+    try:
+        return balance_summary(path, project.basin["area_m2"], fc, pwp)
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def _monthly_series(path) -> list:

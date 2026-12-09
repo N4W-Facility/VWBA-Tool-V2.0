@@ -54,6 +54,7 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
   - El archivo aceptado se copia a `02-Biophysic/User/` (si ya está dentro del proyecto, se usa tal cual), para que el proyecto siga funcionando si se mueve. Bajo el campo se ve el periodo y el número de días.
   - El almacenamiento en dosel *⟳ Database* se calcula con la precipitación del formulario (no siempre con `P.csv`), para que las tres series del análisis estacional tengan las mismas fechas. Al elegir otra precipitación se actualiza solo, salvo que el usuario haya cambiado ese campo.
 - **Validación de los campos:** cada campo numérico muestra su error al escribir y al abrir el formulario (rango, mínimo exclusivo como CN > 0, enteros). Las reglas entre campos de la actividad (`rules`, por ejemplo `NA ≤ NL`) se muestran sobre el botón. *Calculate* queda desactivado mientras haya un error, y Python vuelve a revisar todo al calcular.
+- **Balance hídrico de ambos escenarios (pestaña CR – Recharge and seasonal storage, 2026-12-09):** debajo de las gráficas de SPI y recarga. Tabla con las medias anuales (mm/año) de lluvia, intercepción, escorrentía, ET real, recarga, cambio de agua en el suelo y cierre, sin y con proyecto, su diferencia y la diferencia en m³/año; debajo, el estado del suelo (agua media, agua disponible, días sobre capacidad de campo y con estrés). Botones *Whole year / Dry days only* y gráfica mensual de la variable elegida con los meses secos sombreados. Sale de `Balance.csv` (`Api._balance` → `conservation.balance_summary`; componente `balancePanel` en `componentes.js`).
 - **Bloques temáticos:** *Agricultural practices*, *Demand management*, *Green and gray infrastructure*, *Land conservation and restoration* y *WASH*. Cada uno tiene las pestañas, descripciones, subactividades y objetivos de la app MATLAB. Cada pestaña muestra datos, botón de cálculo, resultado y método.
   - En agricultura y conservación, el área del portafolio está arriba del bloque y los píxeles cambian en el mapa al moverla. Cada actividad se recalcula por separado y queda marcada como desactualizada si cambia el área. Conservación conserva el campo *Conservation (%)*.
     - Al mover el área se vuelve a armar el portafolio con su priorización completa (`actions.build_portfolio`). Ese portafolio se guarda en memoria y no se escribe en el proyecto hasta calcular.
@@ -131,6 +132,14 @@ pywebview mide la ventana en píxeles lógicos y los multiplica por la escala de
 - **Alto de la app:** la interfaz ocupa justo la ventana (`#app > * { min-height: 0 }`). La barra lateral, el contenido y el chat se desplazan cada uno por su cuenta. Antes, el contenido de la barra lateral (unos 940 px) fijaba el alto de todo; en pantallas bajas se desplazaba la página entera y se perdían el paso 3 y el pie de la barra.
 - **Barras de desplazamiento:** finas y con los colores del tema en toda la app; `color-scheme` hace que los controles nativos sigan el tema oscuro.
 - Revisado el 2026-12-04 con Edge sin ventana y escala forzada, de 1424×860 a 911×450 px de CSS (equivale a 1366×768 al 125 % con zoom de Ctrl+): sin cortes ni desplazamiento horizontal. El contenido deja 84 px libres abajo (la wiki termina a esa altura) para que el botón flotante *Assistant* no tape el final de ninguna pantalla.
+
+### Tamaño de letra, wiki y gráficas (2026-12-09)
+
+Revisado con Edge sin ventana en seis tamaños, de 2560×1400 a 876×468 px de CSS (`tests/test_layout.py` lo comprueba en tres).
+
+- **Letra:** todos los tamaños de letra están en `rem`. La raíz mide `clamp(14px, 0.3vw + 9.6px, 16px)`: 14 px hasta unos 1450 px de ancho y hasta 16 px desde unos 2100 px. La barra lateral (15.5 rem) y el índice de la wiki (17 rem) crecen con la letra.
+- **Wiki:** la página ocupa todo el ancho junto al índice (antes, fija en 900 px). Solo el texto corrido se limita a 120 caracteres por línea para que se pueda leer; tablas, ecuaciones y diagramas usan todo el ancho. La cuadrícula de la página es `minmax(0, 1fr)`: una tabla o ecuación ancha se desplaza en su recuadro en vez de ensanchar la página (antes, en ventanas angostas, el texto se salía por la derecha).
+- **Gráficas:** se dibujan al ancho real de su recuadro y se redibujan al cambiar el tamaño (`fitted` en `componentes.js`). Antes eran SVG de 640 unidades escalados enteros: la letra medía 11 px en una ventana chica y 41 px en una grande, y cada gráfica unos 470 px de alto. Ahora la letra mide lo mismo en cualquier tamaño y el alto es fijo.
 
 ## Probar la interfaz sin ventana
 
