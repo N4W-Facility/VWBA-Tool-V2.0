@@ -15,7 +15,13 @@ The methods take the climate of the basin from two daily series: precipitation (
 
 **Files in the database.** Both series come from the files published by each product, unchanged except for the layout: one netCDF file per year and variable (P/Daily/P_YYYY.nc and ETP/Daily/ETP_YYYY.nc), in mm/day, with latitude from north to south and longitude from −180 to 180 like the rest of the layers. Values keep the full precision of the source. Cells without data are empty; so are the small negative values of ETos (−1 to 0 mm/day, condensation in polar cells), which are not evapotranspiration. Each file is stored in blocks of one year × 32 × 32 cells, so the tool reads only the cells around the basin.
 
-**Basin series.** The tool takes the grid cells whose centre falls inside the bounding box of the basin and averages them day by day. If no centre falls inside (a basin smaller than one cell), the box is widened by 0.05° steps until one does. The result is P.csv and ETP.csv in the project.
+**Basin series.** Each day, the tool averages the grid cells that overlap the basin, and each cell weighs the real area of the basin inside it:
+
+```equation
+X_{\text{basin}} &= \frac{\sum_c A_c \, X_c}{\sum_c A_c} && [\text{mm/day}]
+```
+
+where $A_c$ is the area of the basin inside cell $c$ (km², on the WGS 84 ellipsoid) and $X_c$ the daily value of the cell. A basin smaller than one cell takes that cell's value; a basin split between cells takes more from the cell that holds more of it. A cell without data on a day is left out of that day and the others keep their weights. The result is P.csv and ETP.csv in the project.
 
 > Decision: a single series represents the whole basin. With cells of about 55 km, a small basin usually takes one or two cells, so the series describes the regional climate rather than the climate of each hillslope.
 

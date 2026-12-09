@@ -3,7 +3,7 @@
 When a project is created, the tool clips a global database to the basin. These pages list every layer and table: what it holds, where it comes from, how it was prepared and which decisions were taken to build it. The methods pages link to the page of each parameter.
 
 - **Coverage:** the whole world, split into 57 regions to read it by parts.
-- **Coordinates:** WGS 84 (degrees). Every layer is brought to the grid of the land cover map (about 300 m) by nearest neighbour when the basin is clipped. The wetland layer is read on its own grid.
+- **Coordinates:** WGS 84 (degrees). Every layer is brought to the grid of the land cover map (about 300 m) when the basin is clipped. A coarser layer gives each pixel the value of the cell it falls in. A finer layer (soil group and soil depth, about 230 m) is aggregated over each pixel: the soil group that covers the largest area, and the soil depth averaged by the area each cell covers, so no cell is dropped. The wetland layer is read on its own grid.
 - **Pixel areas:** a pixel in degrees covers less ground the farther it is from the equator (a 300 m pixel at 60° covers half the area of one at the equator). Every area uses the real area of each pixel on the WGS 84 ellipsoid. Quantities that add up (basin area, portfolio area, soil water volume, wetlands) are summed with those areas; intensities (Curve Number, Ks, bulk density, canopy interception) are averaged weighted by them.
 - **Documentation of origin:** the file DataBase.xlsx of the tool (sheets DataBase, Params_LULC, Params_Soil and Params_Methods), summarized here.
 
@@ -11,7 +11,7 @@ When a project is created, the tool clips a global database to the basin. These 
 
 ```flow
 Global layers :: Rasters by region (DEM, land cover, soils, climate…) and daily series of precipitation and evapotranspiration for the whole world (one netCDF file per year).
-Clip :: The basin polygon cuts each layer, which is resampled by nearest neighbour to the land cover grid.
+Clip :: The basin polygon cuts each layer, which is brought to the land cover grid: the cell under each pixel for coarser layers, the class with the largest area or the area-weighted mean for finer ones.
 Derived maps :: Curve Number, soil organic carbon and canopy storage are computed pixel by pixel from land cover, soil group and the table CN.csv.
 Basin series :: The daily precipitation and evapotranspiration of the basin are the mean of the grid cells over it (P.csv, ETP.csv).
 Database buttons :: Each method reads these project files and returns a basin value: an average weighted by the real area of each pixel, a total or a series.

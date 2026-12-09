@@ -114,3 +114,55 @@ class Source:
             window = change(window)
         out[np.ix_(in_rows, in_cols)] = window[np.ix_(rows[in_rows] - r0, cols[in_cols] - c0)]
         return out
+
+    def finer_than(self, grid: "Grid") -> bool:
+        """True if the pixels of this layer are smaller than those of grid."""
+        return self.grid.dx < grid.dx * 0.999 or self.grid.dy < grid.dy * 0.999
+
+    def aggregate(self, lons, lats, dx, dy, categorical=False, change=None) -> np.ndarray:
+        """Value of a finer layer over every pixel of a block (centres lons, lats; size dx, dy).
+
+        Each source pixel weighs the share of the target pixel it covers (corrected,
+        docs/estado.md; MATLAB took the nearest source pixel and dropped the rest):
+            continuous  -- mean weighted by the covered area;
+            categorical -- the class that covers the largest area.
+        Source pixels without data are left out; a pixel with none at all is NaN.
+        """
+        wx, c0, c1 = _overlaps(np.asarray(lons) - dx / 2, dx, self.grid.west, self.grid.dx,
+                               self.grid.cols)
+        wy, r0, r1 = _overlaps(self.grid.north - (np.asarray(lats) + dy / 2), dy, 0.0,
+                               self.grid.dy, self.grid.rows)
+        out = np.full((len(lats), len(lons)), np.nan, np.float32)
+        if c1 <= c0 or r1 <= r0:
+            return out
+        window = self.read(c0, r0, c1 - c0, r1 - r0)
+        if change is not None:
+            window = change(window)
+        valid = ~np.isnan(window)
+        covered = wy @ valid @ wx.T
+        with np.errstate(invalid="ignore", divide="ignore"):
+            if not categorical:
+                out[:] = (wy @ np.where(valid, window, 0) @ wx.T) / covered
+            else:
+                classes = np.unique(window[valid])
+                if classes.size:
+                    scores = np.stack([wy @ (window == c) @ wx.T for c in classes])
+                    out[:] = classes[np.argmax(scores, axis=0)]
+        out[~(covered > 0)] = np.nan
+        return out
+
+
+def _overlaps(starts, size, origin, step, count):
+    """Share of each target interval [start, start + size) covered by each source cell.
+
+    Source cell k spans [origin + k*step, origin + (k+1)*step). Returns (weights, k0, k1):
+    weights[target, k - k0] for the source cells k0..k1-1 that touch the block.
+    """
+    k0 = max(0, int(np.floor((starts.min() - origin) / step)))
+    k1 = min(count, int(np.ceil((starts.max() + size - origin) / step)))
+    if k1 <= k0:
+        return np.zeros((len(starts), 0)), k0, k0
+    edges = origin + np.arange(k0, k1 + 1) * step
+    low = np.maximum(starts[:, None], edges[None, :-1])
+    high = np.minimum(starts[:, None] + size, edges[None, 1:])
+    return np.clip(high - low, 0, None) / size, k0, k1

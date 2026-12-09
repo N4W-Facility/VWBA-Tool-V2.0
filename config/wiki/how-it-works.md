@@ -76,6 +76,7 @@ Each method follows its appendix. Where the appendix leaves room for interpretat
 | [GGI2](wiki:ggi2) and WASH – Volume treated | Every fraction improved is required. | An empty fraction leaves the mean undefined. |
 | Basin, portfolio and soil water | The real area of each pixel on the WGS 84 ellipsoid. | A pixel in degrees covers less ground away from the equator: 12 % less at 28°, half at 60°. |
 | Basin averages (CN, soil, canopy) | Averages weighted by the real area of each pixel. | Each pixel weighs as much as the ground it covers. |
+| Daily precipitation and evapotranspiration of the basin | Each climate cell weighs the area of the basin inside it. | A cell that holds most of the basin counts most; a cell that only touches the box around the basin does not count ([Climate](wiki:data-climate)). |
 | Lakes and wetlands of the report | Share of each cell covered (GLWD v2) × its real area, on the grid of the layer. | Each cell counts once and with its own area ([Overview](wiki:data-overview)). |
 
 Projects saved before a change of a form are updated when they are opened: GGI5 keeps its values in both conditions; GGI7 with evaporation must be calculated again after entering the water surface. Projects saved before the real pixel areas get their basin area again when they are opened, and AP1, AP2, WCN5 and CR must be calculated again; the wetland area is updated when the global database is connected. Create the portfolios again to choose them with the real pixel areas.

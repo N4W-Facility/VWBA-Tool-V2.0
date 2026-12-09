@@ -135,6 +135,47 @@ class PointsInPolygon(unittest.TestCase):
 
 
 @unittest.skipUnless(AVAILABLE, "sample project or flow directions not available")
+class ClimateSeries(unittest.TestCase):
+    """Each cell of the daily series weighs the real area of the basin inside it."""
+
+    def test_weights_follow_the_basin_area(self):
+        from osgeo import ogr
+
+        from app.core.basin.series import basin_weights, weighted_series
+        from app.core.numeric import cell_areas_m2
+        # Basin covering the whole of the first cell and a quarter of the second (0.5 deg cells)
+        basin = ogr.CreateGeometryFromWkt("POLYGON ((0 0, 0.625 0, 0.625 0.5, 0 0.5, 0 0))")
+        weights = basin_weights(np.array([0.25, 0.75]), np.array([0.25]), (0.5, 0.5), basin)
+        full = float(cell_areas_m2(0.5, 0.0, 0.5))
+        np.testing.assert_allclose(weights, [[full, full / 4]])
+        block = np.array([[[10.0, 20.0]], [[10.0, np.nan]], [[np.nan, np.nan]]])   # [time, lat, lon]
+        np.testing.assert_allclose(weighted_series(block, weights), [12.0, 10.0, np.nan])
+
+
+class FinerLayers(unittest.TestCase):
+    """A layer finer than the land cover is aggregated over each pixel, not sampled at its centre."""
+
+    def test_mean_and_class_by_area(self):
+        from osgeo import gdal
+
+        from app.core.basin.grid import Source
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fine.tif"
+            data = gdal.GetDriverByName("GTiff").Create(str(path), 3, 3, 1, gdal.GDT_Float32)
+            data.SetGeoTransform((0.0, 1.0, 0.0, 3.0, 0.0, -1.0))         # 1 x 1 pixels
+            data.GetRasterBand(1).WriteArray(np.arange(1, 10, dtype=np.float32).reshape(3, 3))
+            data = None
+            source = Source(path)
+            # Target pixel of 1.5 x 1.5 at the top left: covers 1, 1/2, 1/2 and 1/4 of
+            # the source pixels 1, 2, 4 and 5
+            lons, lats = np.array([0.75]), np.array([2.25])
+            mean = source.aggregate(lons, lats, 1.5, 1.5)
+            self.assertAlmostEqual(float(mean[0, 0]), (1 + 2 / 2 + 4 / 2 + 5 / 4) / 2.25, places=5)
+            self.assertEqual(float(source.aggregate(lons, lats, 1.5, 1.5, categorical=True)[0, 0]), 1)
+            self.assertEqual(float(source.at(lons, lats)[0, 0]), 1)       # nearest: one pixel only
+            source = None
+
+
 class Basin(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

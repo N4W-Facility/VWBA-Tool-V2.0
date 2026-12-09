@@ -9,9 +9,9 @@ Módulo `app/core/basin/`. Reemplaza a `App_3_CreateBasins` y `ClipInfo.m` de MA
 | 1. Región | Busca en `Basin/Basin_WGS84.shp` el polígono que contiene el punto (campo `Label`) y comprueba que estén todas sus capas |
 | 2. Ajuste al río | Lleva el punto a la celda de río más cercana, como `snap2stream` |
 | 3. Delimitación | `pygeoprocessing` toma las celdas que drenan a esa celda, con las direcciones de flujo originales de HydroSHEDS |
-| 4. Recorte | Pone cada capa en la malla de la cobertura (vecino más cercano), la recorta a la cuenca y la escribe por bloques |
+| 4. Recorte | Pone cada capa en la malla de la cobertura (celda que cae debajo si la capa es más gruesa; si es más fina, como `SG` y `Soil_Depth`, clase de mayor área o promedio ponderado por área), la recorta a la cuenca y la escribe por bloques |
 | 5. Cifras | Área, bosque, ríos, humedales, biodiversidad y personas |
-| 6. Series | `P.csv` y `ETP.csv` desde `P/Daily` y `ETP/Daily` (solo los bloques de la cuenca), y `CS.csv` |
+| 6. Series | `P.csv` y `ETP.csv` desde `P/Daily` y `ETP/Daily` (solo los bloques de la cuenca; cada celda pesa el área de la cuenca dentro de ella), y `CS.csv` |
 | 7. Archivos | `01-Basins/`, `02-Biophysic/`, `04-Report/Basin.png` y `project.json` |
 
 El proyecto se arma en una subcarpeta temporal: si algo falla o se cancela, la carpeta elegida queda como estaba. Solo se aceptan carpetas nuevas o vacías.

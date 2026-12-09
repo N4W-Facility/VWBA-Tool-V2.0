@@ -57,6 +57,9 @@ SOIL_DEPTH_LIMIT = 500            # mm, as MATLAB for the water balance
 FOREST = 2
 
 
+# Layers of classes: aggregated by the class with the largest area, never averaged
+CATEGORICAL = {"LULC", "LULC_BaU", "SG", "ImpBio"}
+
 class Builder:
     def __init__(self, database: BasinDatabase, region: str, geometry, folder: Path,
                  progress=None, cancel: threading.Event | None = None):
@@ -118,8 +121,19 @@ class Builder:
         target.FlushCache()
 
     def clip(self, name: str, change=None, visit=None) -> None:
+        """Layer of the database on the land cover grid.
+
+        A coarser (or equal) layer takes the source pixel under each pixel. A finer one
+        (SG and Soil_Depth, 7.5" against 10") is aggregated over each pixel: the class with
+        the largest area, or the mean weighted by area (corrected, docs/estado.md).
+        """
         source = self.source(name)
-        self.write(name, lambda window, x, y: source.at(x, y, change), visit)
+        if source.finer_than(self.grid):
+            dx, dy, kind = self.grid.dx, self.grid.dy, name in CATEGORICAL
+            self.write(name, lambda window, x, y: source.aggregate(x, y, dx, dy, kind, change),
+                       visit)
+        else:
+            self.write(name, lambda window, x, y: source.at(x, y, change), visit)
 
     def read(self, name: str, window) -> np.ndarray:
         dataset = gdal.Open(str(self.path(name)))     # GDAL needs the dataset kept alive
@@ -333,12 +347,10 @@ class Builder:
         self.canopy_mean = total[0] / total[1] if total[1] else np.nan
 
     def series(self):
-        west, east, south, north = self.geometry.GetEnvelope()
-        bbox = (west, south, east, north)
-        dates, rain = basin_series(self.db.root / "P" / "Daily", bbox)
+        dates, rain = basin_series(self.db.root / "P" / "Daily", self.geometry)
         write_time_series(self.biophysic / "P.csv", dates, rain, "Precipitation (mm)")
         self.check()
-        et_dates, et = basin_series(self.db.root / "ETP" / "Daily", bbox)
+        et_dates, et = basin_series(self.db.root / "ETP" / "Daily", self.geometry)
         write_time_series(self.biophysic / "ETP.csv", et_dates, et, "Evapotranspiration (mm)")
         canopy = canopy_storage_series(rain, np.array([self.canopy_mean]))
         write_time_series(self.biophysic / "CS.csv", dates, canopy, "Canopy Storage (mm)")

@@ -14,6 +14,8 @@ Conversiones: `1 ha = 10 000 m²`, `1 día = 86 400 s`, `1 m³ = 1 000 L`, `1 m 
 - **Regla de agregación:**
   - lo que se acumula (área de la cuenca, área del portafolio, volumen de agua del suelo, humedales) se **suma** con el área real de cada píxel;
   - lo que es una intensidad (CN, Ks, densidad aparente, intercepción) se **promedia ponderado** por esa área.
+- **Cambio de malla:** las capas más gruesas que la cobertura toman la celda que cae bajo cada píxel. Las más finas (`SG` y `Soil_Depth`, 7.5″ frente a 10″) se agregan sobre el píxel: `SG` con la clase de mayor área y `Soil_Depth` con el promedio ponderado por el área cubierta (`Source.aggregate`). MATLAB tomaba el vecino más cercano y descartaba el resto.
+- **Series diarias de P y ETP:** promedio de las celdas de clima que tocan la cuenca, ponderado por el área real de la cuenca dentro de cada celda (`basin/series.py`). MATLAB promediaba por igual las celdas cuyo centro cae en el rectángulo de la cuenca.
 - **Portafolio:** toma los píxeles priorizados mientras su área acumulada cabe en el área pedida.
 - **Humedales:** densidad de GLWD v2 (% de la celda) × área real de la celda, en la malla de 15″ de la propia capa, sin remuestrear ([datos.md](datos.md#2026-12-09-capa-nueva-wetlands-densidad-de-humedales-de-glwd-v2)).
 
