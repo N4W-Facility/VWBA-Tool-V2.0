@@ -54,7 +54,7 @@ def read_co2_factors(path) -> np.ndarray:
 
 
 def carbon_mitigation(country_layer, factors, area_conservation_ha, area_agricultural_ha,
-                      conservation_percent: float = DEFAULT_CONSERVATION_PERCENT):
+                      conservation_percent: float = DEFAULT_CONSERVATION_PERCENT, pixel_areas=None):
     """Mitigation potential (tCO2eq/yr) of each intervention.
 
     Factors are weighted by the fraction of the basin in each country; a zero
@@ -63,12 +63,18 @@ def carbon_mitigation(country_layer, factors, area_conservation_ha, area_agricul
     Params:
         country_layer -- Country code per pixel (row of the table, from 1), NaN outside.
         factors       -- Output of read_co2_factors().
+        pixel_areas   -- Real area of the pixels (raster.cell_areas, a column per row),
+                         so each country weighs by its area. None counts pixels, as
+                         MATLAB (only for the reference tests).
 
     Returns [(intervention, area_ha, tco2eq)].
     """
     layer = np.asarray(country_layer, dtype=float)
-    codes, counts = np.unique(layer[~np.isnan(layer)], return_counts=True)
-    fraction = counts / counts.sum()
+    weight = np.broadcast_to(1.0 if pixel_areas is None else np.asarray(pixel_areas, float), layer.shape)
+    inside = ~np.isnan(layer)
+    codes, index = np.unique(layer[inside], return_inverse=True)
+    area = np.bincount(index, weights=weight[inside])
+    fraction = area / area.sum()
     weighted = np.sum(factors[codes.astype(int) - 1] * fraction[:, None], axis=0)
     global_mean = np.array([np.nanmean(col[col != 0]) for col in factors.T])
     weighted = weighted + global_mean * (weighted == 0)

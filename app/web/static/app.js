@@ -730,9 +730,9 @@ function report() {
       el("div", { class: "card stack" }, option("The Nature Conservancy - Impact Metrics", r.metrics, v => { r.metrics = v; render(); }, true), metrics),
       el("div", { class: "card stack" },
         option("Areas of biodiversity importance", r.bio, v => { r.bio = v; }, true),
-        el("p", { class: "hint" }, "Adds a table with the share of the basin in five classes of global importance for conserving biodiversity, carbon and water (Jung et al. 2021): from very high (top 20 % of the world) to very low."),
+        el("p", { class: "hint" }, "Adds a table with the share of the basin in five classes of global importance for conserving terrestrial biodiversity (Jung et al. 2021): from very high (top 20 % of the world) to very low."),
         option("Total carbon equivalent storage", r.carbon, v => { r.carbon = v; }, true),
-        el("p", { class: "hint" }, "Adds the climate mitigation (t CO₂e/yr) of the portfolio areas: conservation, reforestation and agricultural practices, each area times the factor of Naturebase (TNC) for the countries of the basin."),
+        el("p", { class: "hint" }, "Adds the climate mitigation (t CO₂e/yr) of the portfolio areas: conservation, reforestation and agricultural practices, each area times the factor of Naturebase (TNC) for the countries of the basin, weighted by their share of the basin area."),
         el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki("report"); } }, "Open in wiki → how the report is made")),
       el("div", { class: "export-bar" }, el("span", { class: "note" }, "The report is saved in the folder 04-Report of the project."),
         create("html", "Export HTML"), create("pdf", "Export PDF", true))));

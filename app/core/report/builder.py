@@ -48,6 +48,7 @@ class ReportData:
     include_biodiversity: bool = False
     include_carbon: bool = False
     country_layer: object = None
+    country_areas: object = None          # real pixel areas of country_layer (raster.cell_areas)
     co2_factors: object = None
     conservation_percent: float = DEFAULT_CONSERVATION_PERCENT
 
@@ -61,7 +62,7 @@ class ReportData:
         if not self.include_carbon:
             return None
         return carbon_mitigation(self.country_layer, self.co2_factors, self.area_conservation_ha,
-                                 self.area_agricultural_ha, self.conservation_percent)
+                                 self.area_agricultural_ha, self.conservation_percent, self.country_areas)
 
 
 def _num(x) -> str:

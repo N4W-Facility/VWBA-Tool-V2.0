@@ -516,6 +516,7 @@ def create_report(project: Project | None, database, *, included, include_metric
     if include_metrics and not endowment_l_day > 0:
         raise ActionError("The volume per person must be greater than zero")
     figure = _location_figure(project.folder)
+    countries = project.raster("Countries") if include_carbon else None
     # Only indicators with a result enter the report
     included = [inc and k in project.results for inc, k in zip(included, INDICATORS)]
     try:
@@ -534,7 +535,8 @@ def create_report(project: Project | None, database, *, included, include_metric
             include_metrics=include_metrics, selected_metrics=tuple(selected_metrics),
             user_total_vwb_m3=user_total_vwb_m3, endowment_l_day=endowment_l_day,
             include_biodiversity=include_biodiversity, include_carbon=include_carbon,
-            country_layer=project.layer("Countries") if include_carbon else None,
+            country_layer=countries.data if countries else None,
+            country_areas=cell_areas(countries) if countries else None,
             co2_factors=read_co2_factors(database / "FactorCO2Eq.csv") if include_carbon else None,
             conservation_percent=areas["conservation_percent"],
             basin_figure=str(figure), logos_dir=str(database / "Report"))

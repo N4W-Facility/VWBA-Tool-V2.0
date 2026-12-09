@@ -37,7 +37,7 @@ Database buttons :: Each method reads these project files and returns a basin va
 | BD | Bulk density | kg/m³ | Texture class of SoilGrids + USDA guide | [Soil](wiki:data-soil) |
 | People | Population density (converted to people per m²) | people/km² | GPWv4 rev. 11, CIESIN (2018) | This page |
 | Wetlands | Share of each cell covered by lakes and wetlands | % × 100 | GLWD v2 (Lehner et al. 2025), 15″ | This page |
-| Bio | Areas of importance for biodiversity, carbon and water (rank 1–100) | – | Jung et al. (2021) | This page |
+| Bio | Areas of importance for biodiversity (rank 1–100, 10 km) | – | Jung et al. (2021) | This page |
 | MSA | Mean species abundance | – | GLOBIO 4, year 2015 (Schipper et al. 2020) | This page |
 
 ## Other layers
@@ -48,7 +48,7 @@ These layers are clipped to the basin and used for the basin figures and the TNC
 - **Rivers:** HydroRIVERS, every river with a catchment of at least 10 km² or a mean flow of at least 0.1 m³/s.
 - **People:** GPWv4 rev. 11 population density (people/km²), converted to people per m² and summed over the basin on a UTM grid.
 - **Wetlands:** lakes and wetlands of GLWD v2 (Lehner et al. 2025) at 15″ (about 500 m). See below.
-- **Bio:** areas of global importance for biodiversity, carbon and water of Jung et al. (2021), ranked from 1 to 100.
+- **Bio:** areas of global importance for conserving terrestrial biodiversity of Jung et al. (2021), the layer of biodiversity alone (*BiodiversityOnly*), ranked from 1 (highest importance) to 100, on cells of about 10 km.
 - **MSA:** mean species abundance of GLOBIO 4 for 2015 (Schipper et al. 2020): the fraction of the original species abundance that remains, from 0 (none) to 1 (intact).
 
 ## Lakes and wetlands

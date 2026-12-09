@@ -79,6 +79,20 @@ class LocationMap(unittest.TestCase):
         self.assertAlmostEqual(lat, 4.6)
 
 
+class CarbonByArea(unittest.TestCase):
+    """Each country weighs by its area in the basin, not by its number of pixels."""
+
+    def test_country_weights(self):
+        from app.core.report import carbon_mitigation
+        factors = np.array([[1.0, 2.0, 3.0], [3.0, 6.0, 9.0]])
+        layer = np.array([[1.0, np.nan], [2.0, 2.0]])
+        by_count = carbon_mitigation(layer, factors, 100, 0, 100)
+        self.assertAlmostEqual(by_count[0][2], 100 * (1 / 3 * 1 + 2 / 3 * 3))
+        areas = np.array([[3.0], [1.0]])                       # the row of country 1 covers more ground
+        by_area = carbon_mitigation(layer, factors, 100, 0, 100, areas)
+        self.assertAlmostEqual(by_area[0][2], 100 * (3 / 5 * 1 + 2 / 5 * 3))
+
+
 class Figures(unittest.TestCase):
     SOURCES = "Basin area: 7,726 ha; result 126,363 m3/yr; SPI -0.99; CN 83.62"
 
