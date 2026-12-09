@@ -5,20 +5,48 @@ Sanitation projects connect households to a septic system, a sewer or a fecal sl
 - **Indicator:** Volume treated (m³/yr).
 - **Method:** Volume Treated Method, [Appendix A-6 of the VWBA guide](appendix:wash_treated). Same equation as [GGI2](wiki:ggi2). Choose in the tab where the annual volume comes from; **Metered or known annual volume** is the default.
 
-## Equation
+## Calculation flow
+
+```flow
+1. Annual volume :: From the estimation method you choose: metered, design capacity or number of beneficiaries.
+2. Fraction improved :: For each water quality challenge, improvement achieved / improvement needed. At most 1.
+3. Volume treated :: Annual volume × mean of the fractions of all challenges.
+```
+
+## Equations
+
+For every estimation method, the volume counts only the share of the water quality target that is met:
 
 ```equation
+\mathrm{FI}_i &= \frac{\text{improvement achieved}}{\text{improvement needed}} \le 1 && \text{for each challenge } i
 \mathrm{VWB} &= V \cdot \frac{1}{N} \sum_{i=1}^{N} \mathrm{FI}_i && [\text{m}^3/\text{yr}]
 ```
 
-$V$ is the annual volume of wastewater treated and $\mathrm{FI}_i$ the fraction of the target met for each challenge i. $V$ is metered when possible; otherwise:
+$V$ is the annual volume of wastewater treated and $N$ the number of challenges; $(1/N) \sum_i \mathrm{FI}_i$ is the mean of the fractions. The estimation method sets $V$:
+
+### Metered or known annual volume
 
 ```equation
-\text{Design capacity:}\quad V &= \frac{Q \times \text{hours} \times 3600 \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
-\text{Beneficiaries:}\quad V &= \min\left(\frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000},\ \text{design capacity}\right) && [\text{m}^3/\text{yr}]
+V &= \text{metered or known annual volume} && [\text{m}^3/\text{yr}]
 ```
 
-The design capacity of the beneficiaries method is optional: left empty, the minimum is not applied. The appendix recommends counting the lower volume when both apply.
+The appendix prefers this method whenever the volume can be metered.
+
+### Design capacity of the system
+
+```equation
+V &= \frac{Q \times \text{hours} \times 3600 \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
+```
+
+$Q$ is the treatment or pumping capacity (L/s), run the average hours per day and days per year of operation.
+
+### Number of beneficiaries
+
+```equation
+V &= \min\left(\frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000},\ \text{design capacity}\right) && [\text{m}^3/\text{yr}]
+```
+
+The design capacity is optional: left empty, the minimum is not applied. The appendix counts the lower volume when both apply.
 
 ## Parameters
 

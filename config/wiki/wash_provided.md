@@ -5,18 +5,47 @@ Water access projects (a tap, a well, a treatment unit, rainwater harvesting) gi
 - **Indicator:** Volume provided (m³/yr).
 - **Method:** Volume Provided Method, [Appendix A-3 of the VWBA guide](appendix:wash_provided). Choose the estimation method in the tab; **Number of beneficiaries** is the default and the same equation as [GGI3](wiki:ggi3).
 
-## Equation
+## Calculation flow
 
-The appendix prefers a metered volume. When metering is not possible, it gives three estimates:
-
-```equation
-\text{Beneficiaries:}\quad \mathrm{VWB} &= \min\left(\frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000},\ \text{supply capacity}\right) && [\text{m}^3/\text{yr}]
-\text{Metered:}\quad \mathrm{VWB} &= \text{metered annual volume} && [\text{m}^3/\text{yr}]
-\text{System capacity:}\quad \mathrm{VWB} &= \frac{Q \times \text{hours} \times 3600 \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
-\text{Rainwater harvesting:}\quad \mathrm{VWB} &= \min(\text{storage} \times \text{times filled},\ \text{available supply}) && [\text{m}^3/\text{yr}]
+```flow
+1. Annual volume :: From the estimation method you choose: beneficiaries, metered volume, system capacity or rainwater harvesting.
+2. Optional limits :: If you enter a limit (capacity or available supply), the lower volume is counted.
+3. Volume provided :: The resulting annual volume (m³/yr).
 ```
 
-The supply capacity and the available supply are optional: left empty, the minimum is not applied. With them, the appendix counts the lower volume, so that the benefit is not overstated. $Q$ is the delivery or pumping capacity of the system (or the average flow, if it will run below capacity), in L/s.
+## Equations
+
+The appendix prefers a metered volume. When metering is not possible, it gives three estimates. Optional limits left empty are not applied; with them, the appendix counts the lower volume, so that the benefit is not overstated.
+
+### Number of beneficiaries
+
+```equation
+\mathrm{VWB} &= \min\left(\frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000},\ \text{supply capacity}\right) && [\text{m}^3/\text{yr}]
+```
+
+20 litres per person per day is the reasonable access of WHO and UNICEF (2000), the default of Appendix A-3.
+
+### Metered volume
+
+```equation
+\mathrm{VWB} &= \text{metered annual volume} && [\text{m}^3/\text{yr}]
+```
+
+### System capacity (pipes and pumps)
+
+```equation
+\mathrm{VWB} &= \frac{Q \times \text{hours} \times 3600 \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
+```
+
+$Q$ is the delivery or pumping capacity of the system (or the average flow, if it will run below capacity), in L/s.
+
+### Rainwater harvesting
+
+```equation
+\mathrm{VWB} &= \min(\text{storage} \times \text{times filled},\ \text{available supply}) && [\text{m}^3/\text{yr}]
+```
+
+The available supply is the rain that falls on the catchment surface of the system (roof area × rainfall × runoff coefficient).
 
 ## Parameters
 

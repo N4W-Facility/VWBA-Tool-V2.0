@@ -61,7 +61,7 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 |---|---|
 | `key` | Nombre del parámetro de la función de cálculo |
 | `type` | `number` (por defecto), `series` (CSV), `fractions` o `choice` (selector de método) |
-| `options` | Opciones de un `choice`: `value`, `label` y `formula` (se muestra bajo el selector) |
+| `options` | Opciones de un `choice`: `value` y `label`. Cada `label` es un título `###` de la sección *Equations* de la página de la wiki, cuyas ecuaciones muestra la tarjeta *Method* |
 | `when` | `{clave del choice: [valores]}`: el campo solo se muestra, se revisa y se pasa con esas opciones (`actions.applicable_inputs`) |
 | `optional` | Se puede dejar vacío; la función recibe `None` |
 | `default` | Valor inicial; en un `choice`, la opción usada si el proyecto no la tiene guardada |
@@ -75,6 +75,15 @@ Cada actividad puede tener `rules`: `[campo, "<=", otro campo, mensaje opcional]
 ## Wiki (`core/wiki.py`, `config/wiki/`)
 
 Páginas en inglés que explican cada método al usuario: flujo de cálculo, ecuaciones, de dónde sale cada parámetro, ejemplo resuelto, supuestos y referencias. Se abren desde el riel ("Wiki: methods and data") o desde la tarjeta del método de cada actividad.
+
+**La wiki es la única fuente de la tarjeta *Method* de cada pestaña.** `wiki.method_card(página)` (API `method_card`) devuelve:
+
+- la introducción (lo que va antes del primer `##`, sin el título);
+- la sección `## Equations` hasta su primer `###`;
+- un bloque por cada `###` de *Equations*, que es una opción del selector de método (el título debe ser igual a su `label` en `config/texts`);
+- la sección `## Calculation flow`, que la tarjeta muestra plegada como *Calculation steps*.
+
+Una página sin *Equations* (como `cr_seasonal`) nombra en `index.json` (`"card"`) las secciones que hacen de ecuaciones. `method.body` de `config/texts` queda solo para el asistente. `test_method_cards` verifica que cada actividad tenga introducción, ecuaciones y pasos, y que cada opción tenga su `###`; `test_layout.test_method_card` la dibuja en Edge y comprueba que siga al selector.
 
 | Archivo | Qué hace |
 |---|---|

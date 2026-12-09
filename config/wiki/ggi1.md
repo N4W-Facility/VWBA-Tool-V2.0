@@ -14,12 +14,32 @@ Stormwater practices (BMPs) such as rain gardens, bioretention, green roofs, per
 
 ## Equations
 
+### Stormwater BMP (runoff reduction)
+
 ```equation
 \text{Supply} &= \frac{P}{1000} \times A \times 10,000 \times C && [\text{m}^3/\text{yr}]
 \mathrm{VWB} &= \text{Supply} \times \mathrm{RRF} && [\text{m}^3/\text{yr}]
 ```
 
 P is the mean annual rainfall (mm), A the area draining to the practice (ha), C the runoff coefficient and RRF the runoff reduction factor of the practice.
+
+### Waterbody restoration or protection (area × depth)
+
+For aquatic habitat restoration or protection (dredging, desilting, removal of invasive species, agreements that keep a wetland from being drained), Appendix A-5 compares the volume stored with project and in the baseline:
+
+```equation
+\mathrm{VWB} &= (A_{\text{with}} \times d_{\text{with}} - A_{\text{without}} \times d_{\text{without}}) \times 10,000 && [\text{m}^3]
+```
+
+$A$ is the surface area of the waterbody (ha) and $d$ its average depth (m). For protection, the baseline is what would happen without the project (for example, the wetland drained for cropland).
+
+### Sediment removed (dredging, desilting)
+
+```equation
+\mathrm{VWB} &= \text{volume of sediment removed} && [\text{m}^3]
+```
+
+The sediment removed is the increase of the storage capacity of the waterbody.
 
 ## Parameters
 
@@ -32,14 +52,7 @@ P is the mean annual rainfall (mm), A the area draining to the practice (ha), C 
 
 If the area mixes pervious and impervious surfaces, the appendix computes the supply of each surface with its own coefficient and adds them; in the tool, enter the area-weighted coefficient.
 
-## Other methods of the appendix
-
-For aquatic habitat restoration or protection (dredging, desilting, removal of invasive species, agreements that keep a wetland from being drained), Appendix A-5 compares the volume stored with project and in the baseline:
-
-```equation
-\text{Waterbody:}\quad \mathrm{VWB} &= (A_{\text{with}} \times d_{\text{with}} - A_{\text{without}} \times d_{\text{without}}) \times 10,000 && [\text{m}^3]
-\text{Sediment removed:}\quad \mathrm{VWB} &= \text{volume of sediment removed} && [\text{m}^3]
-```
+### Parameters of the other methods
 
 | Parameter | Method | Unit | Where it comes from | Limits |
 |---|---|---|---|---|
@@ -47,7 +60,7 @@ For aquatic habitat restoration or protection (dredging, desilting, removal of i
 | Average water depth without and with project ($d$) | Waterbody | m | Bathymetry, design or survey | ≥ 0 |
 | Volume of sediment removed | Sediment removed | m³ | Dredging records; it is the increase of the storage capacity | ≥ 0 |
 
-For protection, the baseline is what would happen without the project (for example, the wetland drained for cropland); document why that loss is likely. Contaminated sediment must be managed safely.
+For protection, document why the loss in the baseline is likely. Contaminated sediment must be managed safely.
 
 ## Worked example
 

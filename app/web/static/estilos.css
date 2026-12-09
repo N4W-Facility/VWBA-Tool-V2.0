@@ -278,11 +278,16 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .wiki-body > p, .wiki-body > ul, .wiki-body > ol, .wiki-body > h1, .wiki-page > h1, .wiki-page > p { max-width: 120ch; }
 .wiki-page h1 { font-size: 1.571rem; }
 .wiki-page h2 { font-size: 1.214rem; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.wiki-page h3 { font-size: 1rem; margin-top: 4px; }
-.wiki-page ul, .wiki-page ol { padding-left: 22px; display: grid; gap: 4px; }
-.wiki-page code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.8929rem; background: var(--soft); border-radius: 4px; padding: 1px 5px; }
+.wiki-page h3, .method-card h3 { font-size: 1rem; margin-top: 4px; }
+.wiki-page ul, .wiki-page ol, .method-card ul, .method-card ol { padding-left: 22px; display: grid; gap: 4px; }
+.wiki-page code, .method-card code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 0.8929rem; background: var(--soft); border-radius: 4px; padding: 1px 5px; }
 .wiki-body { display: contents; }   /* sus bloques siguen la grilla de .wiki-page */
 .wiki-body > .btn { justify-self: start; margin-top: 8px; }
+/* Tarjeta "Method" de cada pestaña: los mismos bloques de la wiki, en su propia grilla */
+.method-card .method-body, .method-equations, .method-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; line-height: 1.55; min-width: 0; }
+.method-card .method-body { font-size: 0.9643rem; }
+.method-steps summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.method-steps:not([open]) { gap: 0; }
 /* Ecuación: el recuadro (hijo de la grilla de .wiki-page) no debe tener overflow; si lo tiene, la grilla
    le reserva altura 0 y el texto siguiente se le monta encima. El desplazamiento horizontal va en el hijo. */
 .wiki-equation { background: var(--soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 4px 16px; }

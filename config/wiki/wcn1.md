@@ -14,7 +14,7 @@ Water rights can be leased or bought so that the water stays in the river instea
 3. Volume :: Flow × duration, converted to cubic metres.
 ```
 
-## Equation
+## Equations
 
 ```equation
 \mathrm{VWB} &= \frac{Q}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]

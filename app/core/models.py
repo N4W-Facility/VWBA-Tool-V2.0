@@ -18,8 +18,10 @@ class InputField:
         integer -- Only whole numbers (counts).
         source  -- Name of the "Global Database" value, if the field has one.
         optional -- It may be left empty (its value is then None).
-        options -- For type 'choice': [{"value", "label", "formula"}]; the
-                   default is the value used when nothing was saved.
+        options -- For type 'choice': [{"value", "label"}]; the default is
+                   the value used when nothing was saved. Each label is a
+                   "###" title of the Equations section of the wiki page,
+                   whose equations the Method card shows (core/wiki.py).
         when    -- {choice key: [values]}: the field only applies (is shown,
                    checked and passed) when that choice has one of the values.
     """

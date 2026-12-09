@@ -14,16 +14,25 @@ Removing a barrier, reconnecting a side channel or changing the operation of a d
 3. Volume :: Difference of flow × days of the period.
 ```
 
-## Equation
+## Equations
 
-The appendix computes the volume provided in each condition (minimum flow × flow duration) and subtracts the baseline:
+The appendix computes the volume provided in each condition (minimum flow × flow duration) and subtracts the baseline.
+
+### Change of minimum flow (same duration)
 
 ```equation
-\text{Change of minimum flow:}\quad \mathrm{VWB} &= \frac{Q_{\text{with}} - Q_{\text{without}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
-\text{Flow and duration per condition:}\quad \mathrm{VWB} &= \frac{Q_{\text{with}} \times D_{\text{with}} - Q_{\text{without}} \times D_{\text{without}}}{1000} \times 86,400 && [\text{m}^3/\text{yr}]
+\mathrm{VWB} &= \frac{Q_{\text{with}} - Q_{\text{without}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
 ```
 
-The second method is for projects that extend the days with the minimum flow (in the case study of the appendix, 153 days with project and 0 before).
+$Q$ is the minimum flow (L/s) during the period of ecological significance, which lasts the same days in both conditions.
+
+### Minimum flow and duration for each condition
+
+```equation
+\mathrm{VWB} &= \frac{Q_{\text{with}} \times D_{\text{with}} - Q_{\text{without}} \times D_{\text{without}}}{1000} \times 86,400 && [\text{m}^3/\text{yr}]
+```
+
+For projects that extend the days with the minimum flow (in the case study of the appendix, 153 days with project and 0 before).
 
 ## Parameters
 

@@ -14,7 +14,7 @@ Operational efficiency, low-flow fixtures, water reuse or changes in industrial 
 3. Volume :: Difference × duration, converted to cubic metres.
 ```
 
-## Equation
+## Equations
 
 ```equation
 \mathrm{VWB} &= \frac{Q_{\text{without}} - Q_{\text{with}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]

@@ -53,6 +53,23 @@ class Wiki(unittest.TestCase):
                     else:
                         self.assertTrue(target.startswith(("https://", "http://")), target)
 
+    def test_method_cards(self):
+        """Every tab shows intro, equations and steps of its page; each option has its equations."""
+        activities = load_activities()
+        for entry in wiki.index():
+            if not entry.get("activity"):
+                continue
+            with self.subTest(page=entry["id"]):
+                card = wiki.method_card(entry["id"])
+                self.assertTrue(card["intro"])
+                self.assertEqual([b["type"] for b in card["flow"]], ["flow"])
+                labels = [o["label"] for f in activities[entry["activity"]].inputs
+                          if f.type == "choice" for o in f.options]
+                self.assertEqual(sorted(card["options"]), sorted(labels))
+                shown = [card["equations"] + card["options"][label] for label in labels] or [card["equations"]]
+                for blocks in shown:                     # an equation whatever the option
+                    self.assertIn("equation", [b["type"] for b in blocks])
+
     def test_unknown_things_are_rejected(self):
         with self.assertRaises(wiki.WikiError):
             wiki.fill("{{no.such.figure}}")

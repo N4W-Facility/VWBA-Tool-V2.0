@@ -45,6 +45,47 @@ def page(page_id: str) -> dict:
     return {**entry, "blocks": parse(fill(text))}
 
 
+@functools.cache
+def method_card(page_id: str) -> dict:
+    """What the "Method" card of a tab shows, taken from its wiki page.
+
+    {"intro": blocks before the first "##" (without the title),
+     "flow": the "## Calculation flow" section,
+     "equations": the "## Equations" section up to its first "###",
+     "options": {"### title": its blocks}}. Each "###" of Equations is one
+    estimation method; its title is the label of the option in the tab.
+    A page without an Equations section names in index.json ("card") the
+    sections that hold its equations.
+    """
+    entry = next((p for p in index() if p["id"] == page_id), None)
+    if entry is None:
+        raise WikiError(f"Unknown wiki page: {page_id}")
+    sections, name = {"": []}, ""
+    for block in page(page_id)["blocks"]:
+        if block["type"] == "heading" and block["level"] <= 2:
+            name = "".join(s[1] for s in block["text"]) if block["level"] == 2 else ""
+            sections.setdefault(name, [])
+        else:
+            sections[name].append(block)
+    names = entry.get("card") or ["Equations"]
+    if any(n not in sections for n in names + ["Calculation flow"]):
+        raise WikiError(f"The page {page_id} needs the sections Calculation flow and {', '.join(names)}")
+    equations, options, option = [], {}, None
+    for n in names:
+        if len(names) > 1:
+            equations.append({"type": "heading", "level": 3, "text": [["text", n]]})
+        for block in sections[n]:
+            if len(names) == 1 and block["type"] == "heading" and block["level"] == 3:
+                option = "".join(s[1] for s in block["text"])
+                options[option] = []
+            elif option is None:
+                equations.append(block)
+            else:
+                options[option].append(block)
+    return {"intro": sections[""], "flow": sections["Calculation flow"],
+            "equations": equations, "options": options}
+
+
 def fill(text: str) -> str:
     """Replace {{name}} by the figures of examples()."""
     figures = examples()

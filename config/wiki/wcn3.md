@@ -6,7 +6,15 @@ Non-revenue water (NRW) is water that a utility produces but loses before it rea
 - **Method:** Withdrawal Method applied to NRW, [Appendix A-2 of the VWBA guide](appendix:wcn3). Same equation as [WCN2](wiki:wcn2).
 - **Data:** every value is yours; none comes from the database.
 
-## Equation
+## Calculation flow
+
+```flow
+1. Losses without the project :: Non-revenue water before the repairs (L/s), from the water balance of the utility.
+2. Losses with the project :: Non-revenue water expected after the repairs (L/s).
+3. Avoided losses :: (Without − with) / 1000 × days per year × 86,400 s.
+```
+
+## Equations
 
 ```equation
 \mathrm{VWB} &= \frac{\mathrm{NRW}_{\text{without}} - \mathrm{NRW}_{\text{with}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]

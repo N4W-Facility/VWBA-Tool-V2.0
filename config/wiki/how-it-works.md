@@ -30,7 +30,9 @@ This is a design decision of the tool, not an error. The difference between the 
 | **Edited by you** | It had a database value and you changed it. |
 | **You enter it** | The tool has no default: the value is yours. |
 
-Some tabs start with an **Estimation method** selector. The first option is the default; the others are options of the same appendix (for example, a metered volume instead of beneficiaries). The tab shows only the fields of the chosen method and, under the selector, its formula. Fields marked **optional** may be left empty: the text of the field says what happens then (usually, a cap is not applied).
+Each tab opens with a **Method** card: what the indicator estimates, its equations and, under *Calculation steps*, the steps of the calculation. They are the same as in the page of the indicator in this wiki, which adds the parameters, a worked example and the references.
+
+Some tabs start with an **Estimation method** selector. The first option is the default; the others are options of the same appendix (for example, a metered volume instead of beneficiaries). The tab shows only the fields of the chosen method, and the **Method** card shows its equations. Fields marked **optional** may be left empty: the text of the field says what happens then (usually, a cap is not applied).
 
 Every number has limits taken from the appendix or from its physical meaning (for example, a Curve Number is greater than 0 and at most 100). The **Calculate** button stays disabled while a value is outside its limits.
 

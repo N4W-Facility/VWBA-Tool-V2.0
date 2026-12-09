@@ -23,7 +23,7 @@
     {"id": "ggi7", "title": "GGI7 – Increased recharge", "group": "Green and gray infrastructure", "activity": "ggi7"},
     {"id": "ggi6", "title": "GGI6 – Volume improved", "group": "Green and gray infrastructure", "activity": "ggi6"},
     {"id": "cr_runoff", "title": "CR – Avoided runoff", "group": "Land conservation and restoration", "activity": "cr_runoff"},
-    {"id": "cr_seasonal", "title": "CR – Maintained recharge and seasonal storage", "group": "Land conservation and restoration", "activity": "cr_seasonal"},
+    {"id": "cr_seasonal", "title": "CR – Maintained recharge and seasonal storage", "group": "Land conservation and restoration", "activity": "cr_seasonal", "card": ["Step 2: daily soil water balance", "Step 4 and 5: indicators"]},
     {"id": "wash_provided", "title": "WASH – Volume provided", "group": "WASH", "activity": "wash_provided"},
     {"id": "wash_treated", "title": "WASH – Volume treated", "group": "WASH", "activity": "wash_treated"}
   ]

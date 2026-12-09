@@ -14,7 +14,7 @@ Changing flood irrigation for drip, or lining canals, reduces the water withdraw
 3. Consumption saved :: Withdrawal saved × (1 − return flow fraction).
 ```
 
-## Equation
+## Equations
 
 ```equation
 \mathrm{VWB} &= \frac{Q_{\text{without}} - Q_{\text{with}}}{1000} \times \text{days} \times 86,400 \times (1 - \mathrm{RF}) && [\text{m}^3/\text{yr}]

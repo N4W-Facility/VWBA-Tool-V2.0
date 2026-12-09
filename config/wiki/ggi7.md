@@ -16,6 +16,8 @@ Infiltration trenches, wells, check dams or ponds capture runoff and let it infi
 
 ## Equations
 
+### Infiltration infrastructure (supply and storage)
+
 ```equation
 \text{Supply} &= \frac{P}{1000} \times A \times 10,000 \times C && [\text{m}^3/\text{yr}]
 \text{Potential} &= \text{capacity} \times \text{times filled} && [\text{m}^3/\text{yr}]
@@ -27,6 +29,22 @@ Infiltration trenches, wells, check dams or ponds capture runoff and let it infi
 $S$ is the water surface of the intervention. Without catchment area (projects that do not drain a catchment), the volume captured is the storage potential, as the appendix allows. The recharge without project is 0 for a new structure; write it only if the project improves an existing one (for example, by desilting a pond).
 
 > Evaporation is a depth (mm): it becomes a volume only when it is multiplied by the water surface of the intervention. The catchment area is the area that drains to the intervention, not the whole basin, so you enter it. Projects saved before the water surface field existed must be calculated again after entering it.
+
+### Wetland ponding and infiltration
+
+```equation
+\mathrm{VWB} &= (A_{\text{with}} \times D_{\text{with}} - A_{\text{without}} \times D_{\text{without}}) \times 10,000 \times \frac{I}{1000} && [\text{m}^3/\text{yr}]
+```
+
+$A$ is the ponded surface area (ha), $D$ the days of ponding per year and $I$ the infiltration rate of the soil under the ponded area (mm/day).
+
+### Groundwater storage (plugging gullies, weirs)
+
+```equation
+\mathrm{VWB} &= A_{\text{aquifer}} \times 10,000 \times (h_{\text{with}} - h_{\text{without}}) \times S_y && [\text{m}^3]
+```
+
+$A_{\text{aquifer}}$ is the area where the groundwater level rises (ha), $h$ the average saturated groundwater depth (m) and $S_y$ the specific yield. Only for unconfined aquifers where the level has changed over time.
 
 ## Parameters
 
@@ -42,12 +60,7 @@ $S$ is the water surface of the intervention. Without catchment area (projects t
 | Annual withdrawal | m³/yr | You | Water taken from the structure for other uses | ≥ 0 |
 | Recharge without project, optional | m³/yr | You | Recharge of the existing structure before the project | ≥ 0 |
 
-## Other methods of the appendix
-
-```equation
-\text{Wetland:}\quad \mathrm{VWB} &= (A_{\text{with}} \times D_{\text{with}} - A_{\text{without}} \times D_{\text{without}}) \times 10,000 \times \frac{I}{1000} && [\text{m}^3/\text{yr}]
-\text{Groundwater storage:}\quad \mathrm{VWB} &= A_{\text{aquifer}} \times 10,000 \times (h_{\text{with}} - h_{\text{without}}) \times S_y && [\text{m}^3]
-```
+### Parameters of the other methods
 
 | Parameter | Method | Unit | Where it comes from | Limits |
 |---|---|---|---|---|

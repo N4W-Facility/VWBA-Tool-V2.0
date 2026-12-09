@@ -13,23 +13,19 @@
           "options": [
             {
               "value": "beneficiaries",
-              "label": "Number of beneficiaries",
-              "formula": "Volume = beneficiaries × availability × days / 1000; if the supply capacity is given, the lower of both"
+              "label": "Number of beneficiaries"
             },
             {
               "value": "metered",
-              "label": "Metered volume",
-              "formula": "Volume = metered annual volume"
+              "label": "Metered volume"
             },
             {
               "value": "capacity",
-              "label": "System capacity (pipes and pumps)",
-              "formula": "Volume = flow × hours × 3600 × days / 1000"
+              "label": "System capacity (pipes and pumps)"
             },
             {
               "value": "rainwater",
-              "label": "Rainwater harvesting",
-              "formula": "Volume = storage capacity × times filled per year; if the available supply is given, the lower of both"
+              "label": "Rainwater harvesting"
             }
           ]
         },
@@ -173,18 +169,15 @@
           "options": [
             {
               "value": "metered",
-              "label": "Metered or known annual volume",
-              "formula": "Volume = annual volume × mean fraction improved"
+              "label": "Metered or known annual volume"
             },
             {
               "value": "capacity",
-              "label": "Design capacity of the system",
-              "formula": "Volume = (flow × hours × 3600 × days / 1000) × mean fraction improved"
+              "label": "Design capacity of the system"
             },
             {
               "value": "beneficiaries",
-              "label": "Number of beneficiaries",
-              "formula": "Volume = (beneficiaries × per-capita volume × days / 1000) × mean fraction improved; if the design capacity is given, the lower annual volume of both"
+              "label": "Number of beneficiaries"
             }
           ]
         },

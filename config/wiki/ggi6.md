@@ -6,6 +6,15 @@ Green infrastructure such as buffers, grassed waterways or blind inlets can cont
 - **Method:** Nonpoint Source Pollutant Reduction Method, [Appendix A-13 of the VWBA guide](appendix:ggi6).
 - **Same method as [AP3](wiki:ap3)**, which explains the steps, parameters, limits and decisions in detail.
 
+## Calculation flow
+
+```flow
+1. Post-project runoff :: The runoff that leaves the area of the infrastructure after the project (m³/yr).
+2. Fraction improved :: Improvement achieved / improvement needed, in the same units. At most 1.
+3. Fraction of challenges addressed :: Challenges the infrastructure addresses / challenges caused by the land use (at most 4).
+4. Volume improved :: Runoff × fraction improved × fraction of challenges.
+```
+
 ## Equations
 
 ```equation

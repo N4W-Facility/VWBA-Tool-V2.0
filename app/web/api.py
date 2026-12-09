@@ -524,6 +524,14 @@ class Api:
         return target
 
     @endpoint
+    def method_card(self, page_id):
+        """Intro, equations and steps of a tab, from its wiki page (core/wiki.py)."""
+        try:
+            return wiki.method_card(str(page_id))
+        except (OSError, wiki.WikiError) as exc:
+            raise actions.ActionError(f"The method could not be shown: {exc}") from exc
+
+    @endpoint
     def wiki_page(self, page_id):
         """A page of the user wiki as blocks (core/wiki.py)."""
         try:

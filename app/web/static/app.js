@@ -442,7 +442,20 @@ function block(view) {
       onclick: () => { UI.tab[view] = tab.key; render(); } }, el("i", { class: `mark ${mark}` }), tab.name);
   }));
   paintTabs();
-  const method = el("div", { class: "card stack" }, el("h2", {}, a.method.title), el("p", { class: "method" }, a.method.body),
+  // Method card: intro, equations and steps of the tab's wiki page (one source for both)
+  const page = wikiOf(a.key), equations = el("div", { class: "method-equations" });
+  let card = null, chosen = null;      // chosen: label of the estimation method, if the tab has a selector
+  const paintEquations = label => {
+    chosen = label ?? chosen;
+    if (card) equations.replaceChildren(...card.equations.map(wikiBlock), ...(card.options[chosen] ?? []).map(wikiBlock));
+  };
+  const method = el("div", { class: "card stack method-card" }, el("h2", {}, a.method.title),
+    page ? later(async () => {
+      card = await api("method_card", page);
+      paintEquations();
+      return el("div", { class: "wiki-body method-body" }, ...card.intro.map(wikiBlock), equations,
+        el("details", { class: "method-steps" }, el("summary", {}, "Calculation steps"), ...card.flow.map(wikiBlock)));
+    }) : el("p", { class: "method" }, a.method.body),
     a.links.map(link => el("a", { href: "#", onclick: e => { e.preventDefault(); api("open_link", link.url).catch(report_error); } }, `Open ${link.text}`)),
     wikiOf(a.key) ? el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki(wikiOf(a.key)); } }, "Open in wiki → how it is calculated") : null);
   let map = null, bar = null, form = null;
@@ -454,7 +467,7 @@ function block(view) {
   }
   const left = later(async () => {
     const data = await api("activity", key);
-    form = activityForm(a, data);
+    form = activityForm(a, data, paintEquations);
     return form.node;
   });
   const mapPlace = kind ? later(async () => {
@@ -526,7 +539,7 @@ function numberProblem(spec, text) {
   return bad ? `Enter ${range()}` : "";
 }
 const ORIGIN = { database: ["", "From database"], edited: ["manual", "Edited by you"], user: ["manual", "You enter it"], pending: ["manual", "Pending"] };
-function activityForm(a, data) {
+function activityForm(a, data, paintEquations = () => {}) {
   const draft = UI.draft[a.key] ??= { raw: {}, edited: new Set(data.fields.filter(f => f.origin === "edited").map(f => f.key)) };
   const raw = {}, reloads = {}, paints = {}, nodes = {};
   // A field with "when" only applies to some options of a choice (actions.applicable_inputs)
@@ -545,19 +558,18 @@ function activityForm(a, data) {
     return ok;
   }
   const inputs = a.inputs.map(spec => nodes[spec.key] = spec.type === "choice" ? choiceField(spec) : inputField(spec));
-  // Estimation method: the fields and the formula follow the option
+  // Estimation method: the fields and the equations of the Method card follow the option
   function choiceField(spec) {
     const loaded = data.fields.find(f => f.key === spec.key);
     raw[spec.key] = draft.raw[spec.key] ?? (loaded.value || String(spec.default));
-    const formula = el("span", { class: "hint" });
-    const paintFormula = () => { formula.textContent = spec.options.find(o => o.value === raw[spec.key])?.formula ?? ""; };
+    const paintFormula = () => paintEquations(spec.options.find(o => o.value === raw[spec.key])?.label);
     const select = el("select", { name: spec.key, "aria-label": spec.label, onchange: e => {
       raw[spec.key] = draft.raw[spec.key] = e.target.value;
       paintFormula(); showApplicable(); check();
     } }, spec.options.map(o => el("option", { value: o.value, selected: o.value === raw[spec.key] }, o.label)));
     paints[spec.key] = () => true;
     paintFormula();
-    return field(spec.label, select, null, formula);
+    return field(spec.label, select, null, el("span", { class: "hint" }, "Its equations are shown in the Method card."));
   }
   function inputField(spec) {
     const loaded = data.fields.find(f => f.key === spec.key);
@@ -673,11 +685,21 @@ function reportOptions() {
   const saved = S.project.report ?? {};
   const available = key => S.project.indicators[key].value !== null;
   UI.report ??= {
-    metrics: false, metric: [false, false, false, false], endowment: "150", own_total: false, total: "", bio: false, carbon: false, ...saved,
+    metrics: false, metric: [false, false, false, false], endowment: DEFAULT_ENDOWMENT, own_total: false, total: "", bio: false, carbon: false, ...saved,
     // As in MATLAB, an indicator is included by default when it has a result
     include: Object.fromEntries(C.indicators.map(i => [i.key, available(i.key) && saved.include?.[i.key] !== false])),
   };
   return UI.report;
+}
+// People who benefit = volume / (consumption × 365). Default and its reference: wiki "Method parameters"
+const DEFAULT_ENDOWMENT = "150";
+function endowmentField(r) {
+  const reset = button(`Use ${DEFAULT_ENDOWMENT}`, () => { r.endowment = DEFAULT_ENDOWMENT; render(); }, false,
+    { hidden: Number(r.endowment) === Number(DEFAULT_ENDOWMENT), title: "Back to the default value" });
+  const input = textInput(r.endowment, { type: "number", min: 0, oninput: e => { r.endowment = e.target.value; reset.hidden = Number(r.endowment) === Number(DEFAULT_ENDOWMENT); } }, "L/day");
+  return field("Per capita water consumption", el("div", { class: "row" }, input, reset), null,
+    el("span", { class: "hint" }, `Default ${DEFAULT_ENDOWMENT} L/person/day: WHO considers about 100 enough for basic needs and usual domestic use is 150–300. `,
+      el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki("data-parameters"); } }, "Why this value")));
 }
 function report() {
   const r = reportOptions();
@@ -691,7 +713,7 @@ function report() {
       el("td", { class: "center" }, box(`Include ${i.name}`, r.include[i.key], v => { r.include[i.key] = v; }, { "data-include": i.key })))))));
   const metrics = el("fieldset", { class: "stack", disabled: !r.metrics },
     el("p", { class: "note" }, "Freshwater metrics are estimated using the global databases recommended by the Freshwater Metrics Guidance for 2030 Goals."),
-    field("Per capita water consumption", textInput(r.endowment, { type: "number", min: 0, oninput: e => { r.endowment = e.target.value; } }, "L/day")),
+    endowmentField(r),
     el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Metric"), el("th", { class: "center" }, "Include in report"))),
       el("tbody", {}, C.metrics.map((m, i) => el("tr", {}, el("td", {}, m), el("td", { class: "center" }, box(m, r.metric[i], v => { r.metric[i] = v; })))))),
     option("Enter the volume of water with which you want to estimate the metric (m³/year)", r.own_total, v => { r.own_total = v; render(); }),

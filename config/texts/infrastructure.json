@@ -13,18 +13,15 @@
           "options": [
             {
               "value": "stormwater",
-              "label": "Stormwater BMP (runoff reduction)",
-              "formula": "Volume = rain / 1000 × area × 10000 × runoff coefficient × reduction factor"
+              "label": "Stormwater BMP (runoff reduction)"
             },
             {
               "value": "waterbody",
-              "label": "Waterbody restoration or protection (area × depth)",
-              "formula": "Volume = (area with × depth with − area without × depth without) × 10000"
+              "label": "Waterbody restoration or protection (area × depth)"
             },
             {
               "value": "sediment",
-              "label": "Sediment removed (dredging, desilting)",
-              "formula": "Volume = volume of sediment removed"
+              "label": "Sediment removed (dredging, desilting)"
             }
           ]
         },
@@ -151,18 +148,15 @@
           "options": [
             {
               "value": "metered",
-              "label": "Metered or known annual volume",
-              "formula": "Volume = annual volume × mean fraction improved"
+              "label": "Metered or known annual volume"
             },
             {
               "value": "capacity",
-              "label": "Design capacity of the system",
-              "formula": "Volume = (flow × hours × 3600 × days / 1000) × mean fraction improved"
+              "label": "Design capacity of the system"
             },
             {
               "value": "beneficiaries",
-              "label": "Number of beneficiaries",
-              "formula": "Volume = (beneficiaries × per-capita volume × days / 1000) × mean fraction improved; if the design capacity is given, the lower annual volume of both"
+              "label": "Number of beneficiaries"
             }
           ]
         },
@@ -276,23 +270,19 @@
           "options": [
             {
               "value": "beneficiaries",
-              "label": "Number of beneficiaries",
-              "formula": "Volume = beneficiaries × availability × days / 1000; if the supply capacity is given, the lower of both"
+              "label": "Number of beneficiaries"
             },
             {
               "value": "metered",
-              "label": "Metered volume",
-              "formula": "Volume = metered annual volume"
+              "label": "Metered volume"
             },
             {
               "value": "capacity",
-              "label": "System capacity (pipes and pumps)",
-              "formula": "Volume = flow × hours × 3600 × days / 1000"
+              "label": "System capacity (pipes and pumps)"
             },
             {
               "value": "rainwater",
-              "label": "Rainwater harvesting",
-              "formula": "Volume = storage capacity × times filled per year; if the available supply is given, the lower of both"
+              "label": "Rainwater harvesting"
             }
           ]
         },
@@ -438,13 +428,11 @@
           "options": [
             {
               "value": "flow",
-              "label": "Change of minimum flow (same duration)",
-              "formula": "Volume = (flow with − flow without) × days × 86400 / 1000"
+              "label": "Change of minimum flow (same duration)"
             },
             {
               "value": "conditions",
-              "label": "Minimum flow and duration for each condition",
-              "formula": "Volume = (flow with × days with − flow without × days without) × 86400 / 1000"
+              "label": "Minimum flow and duration for each condition"
             }
           ]
         },
@@ -632,18 +620,15 @@
           "options": [
             {
               "value": "infiltration",
-              "label": "Infiltration infrastructure (supply and storage)",
-              "formula": "Recharge = min(supply, potential) − evaporation / 1000 × water surface × 10000 − withdrawal − baseline recharge"
+              "label": "Infiltration infrastructure (supply and storage)"
             },
             {
               "value": "wetland",
-              "label": "Wetland ponding and infiltration",
-              "formula": "Recharge = (ponded area with × days with − ponded area without × days without) × 10000 × infiltration rate / 1000"
+              "label": "Wetland ponding and infiltration"
             },
             {
               "value": "groundwater",
-              "label": "Groundwater storage (plugging gullies, weirs)",
-              "formula": "Recharge = aquifer area × 10000 × (depth with − depth without) × specific yield"
+              "label": "Groundwater storage (plugging gullies, weirs)"
             }
           ]
         },

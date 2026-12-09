@@ -25,7 +25,7 @@ _MEASURE = r"""
   while (typeof C === "undefined" || !C?.blocks) await sleep(100);
   const out = { width: innerWidth, views: {} };
   for (const [name, show] of [["basin", () => go("basin")], ["cr_seasonal", () => openTab("cr_seasonal")],
-                              ["summary", () => go("summary")], ["wiki", () => openWiki("cr_seasonal")]]) {
+                              ["ggi7", () => openTab("ggi7")], ["summary", () => go("summary")], ["wiki", () => openWiki("cr_seasonal")]]) {
     show(); await settle();
     const main = document.querySelector("#main"), v = { sideways: main.scrollWidth - main.clientWidth };
     v.body = parseFloat(getComputedStyle(document.body).fontSize);
@@ -35,6 +35,18 @@ _MEASURE = r"""
     if (page) v.wiki = [page.getBoundingClientRect().width,
                         wiki.getBoundingClientRect().width - main.querySelector(".wiki-index").getBoundingClientRect().width - parseFloat(getComputedStyle(wiki).columnGap)];
     if (page) v.wikiSideways = page.scrollWidth - page.clientWidth;
+    const card = main.querySelector(".method-card");
+    if (card) {   // Method card: equations of the wiki; with a selector, they follow the option
+      const eq = () => card.querySelector(".method-equations").textContent;
+      v.method = { katex: card.querySelectorAll(".katex").length, errors: card.querySelectorAll(".katex-error").length,
+                   steps: card.querySelectorAll(".method-steps .wiki-flow li").length };
+      const select = main.querySelector("select[name]");
+      if (select && select.options.length > 1) {
+        const before = eq();
+        select.value = select.options[1].value; select.dispatchEvent(new Event("change"));
+        v.method.followsOption = eq() !== before && card.querySelectorAll(".katex").length > 0;
+      }
+    }
     out.views[name] = v;
   }
   fetch("/result", { method: "POST", body: JSON.stringify(out) });
@@ -84,6 +96,17 @@ class WindowSizes(unittest.TestCase):
                 with self.subTest(size=size, view=name):
                     self.assertLessEqual(view["sideways"], 1, json.dumps(view))
                     self.assertLessEqual(view.get("wikiSideways", 0), 1)
+
+    def test_method_card(self):
+        """The Method card draws the equations and steps of the wiki, and follows the selector."""
+        for size, result in self.results.items():
+            for view in ("cr_seasonal", "ggi7"):
+                with self.subTest(size=size, view=view):
+                    card = result["views"][view]["method"]
+                    self.assertGreater(card["katex"], 0)
+                    self.assertEqual(card["errors"], 0)
+                    self.assertGreater(card["steps"], 0)
+            self.assertTrue(result["views"]["ggi7"]["method"]["followsOption"])
 
     def test_wiki_uses_the_width(self):
         for size, result in self.results.items():

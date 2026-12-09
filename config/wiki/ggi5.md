@@ -6,6 +6,14 @@ Removing levees or protecting floodplains lets rivers flood their plains, oxbow 
 - **Method:** Inundation Method, [Appendix A-11 of the VWBA guide](appendix:ggi5).
 - **Data:** every value is yours; none comes from the database.
 
+## Calculation flow
+
+```flow
+1. Inundation without the project :: Area × mean depth × inundations per year of the baseline.
+2. Inundation with the project :: The same, with the area, depth and frequency expected with the project.
+3. Inundation benefit :: With − without: more water on the floodplain gives a positive benefit.
+```
+
 ## Equations
 
 Appendix A-11 computes the annual inundation volume of each condition, each with its own data, and subtracts them:
