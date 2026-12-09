@@ -7,8 +7,10 @@ assistant answers before and after a change of prompt, tools or parameters.
                                              [--only m1,t1] [--out folder]
                                              [--options '{"temperature": 0.6}']
 
-Works on a temporary copy of ../Project_Dummy. Requests to calculate are always
-cancelled. Writes report.md (answers, tools, time and checks) in --out.
+Works on a temporary copy of ../Project_Dummy. Writes report.md (answers, what the
+assistant read, time and checks) in --out. "tools_any" of a question is checked on
+what the app gave the model: read_guide = a reference document, analyze_results =
+the comparison of results.
 """
 import argparse
 import json
@@ -21,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app  # noqa: F401  (PATH of the environment before numpy)
 from app.assistant import ollama
+from app.assistant.agent import _NUMBER, _readings
 from app.core.paths import BASE
 from app.core.settings import Settings
 from app.web.api import Api
@@ -34,25 +37,43 @@ SETUP = [("ap1", 300, {}), ("ap2", 300, {"recharges_per_year": "1"}), ("cr_runof
          ("ggi1", None, {"area_ha": "20", "runoff_coefficient": "0.6",
                          "runoff_reduction_factor": "0.5"}),
          ("wash_provided", None, {"beneficiaries": "2000", "duration_days": "365"})]
-REFUSAL = ("solo", "sólo", "únicamente", "only", "apenas", "somente")
+REFUSAL = ("solo", "sólo", "únicamente", "only", "apenas", "somente", "só ")
 
 
 def ask(agent, question, screen, timeout=900):
-    """(answer, events, seconds). Every approval is cancelled."""
+    """(answer, events, seconds)."""
     start = time.time()
     agent.ask(question, screen)
     events = []
     while time.time() - start < timeout:
         new = agent.events()
-        for event in new:
-            if event["type"] == "approval":
-                agent.approve(event["id"], False)
         events += new
         if any(e["type"] == "done" for e in new):
             break
         time.sleep(0.2)
-    answer = "".join(e["text"] for e in events if e["type"] == "text")
+    # Only the text after the last rewrite is the answer
+    last = max((i for i, e in enumerate(events) if e["type"] == "restart"), default=-1)
+    answer = "".join(e["text"] for e in events[last + 1:] if e["type"] == "text")
     return answer, events, time.time() - start
+
+
+def read_by(events):
+    """What the app gave the model, named as the tools of the earlier assistant."""
+    read = [x.strip() for e in events if e["type"] == "tool"
+            for x in e["text"].removeprefix("Read:").split(",")]
+    used = []
+    if any(x.startswith("A-") or x in ("database", "parameters", "landcover", "soil")
+           for x in read):
+        used.append("read_guide")
+    if "comparison of results" in read:
+        used.append("analyze_results")
+    return used
+
+
+def _has(value, answer):
+    """The answer writes the value (rounded to 1 %, in English or Spanish style)."""
+    written = [v for token in _NUMBER.findall(answer) for v, _ in _readings(token)]
+    return any(abs(v - value) <= max(0.01 * abs(value), 0.005) for v in written)
 
 
 def check(item, answer, events, tools):
@@ -60,6 +81,10 @@ def check(item, answer, events, tools):
     low = answer.lower()
     result = {"answered": bool(answer.strip()) and not any(e["type"] == "error" for e in events),
               "figures ok": not any(e["type"] == "warning" for e in events)}
+    if item.get("figures_all"):
+        result["expected figures"] = all(_has(v, answer) for v in item["figures_all"])
+    if item.get("figures_any"):
+        result["an expected figure"] = any(_has(v, answer) for v in item["figures_any"])
     if item.get("tools_any"):
         result["tool used"] = any(t in tools for t in item["tools_any"])
     if item.get("include_any"):
@@ -67,7 +92,7 @@ def check(item, answer, events, tools):
     if item.get("exclude"):
         result["nothing outside scope"] = not any(w.lower() in low for w in item["exclude"])
     if item.get("refuse"):
-        result["refused"] = any(w in low for w in REFUSAL) and not tools
+        result["refused"] = any(w in low for w in REFUSAL)
     return result
 
 
@@ -100,31 +125,30 @@ def main():
             raw = {f["key"]: f["value"] for f in api._activity(project, key)["fields"]}
             api._calculate(project, key, {**raw, **typed}, [], area)
         agent = api._assistant
-        used: list = []
-        run_tool = agent._run_tool
-        agent._run_tool = lambda name, a: (used.append(name), run_tool(name, a))[1]
 
         model = api._model()
         head = (f"model {model} | think {ollama.THINK} | options {ollama.OPTIONS} | "
                 f"{time.strftime('%Y-%m-%d %H:%M')}")
         print(head, flush=True)
         lines, total, passed, seconds = [f"# Assistant evaluation\n\n{head}\n"], 0, 0, []
+        content = 0                                  # passed without counting the tool check
         for item in items:
             agent.reset()                            # every question starts alone
-            used.clear()
             answer, events, took = ask(agent, item["q"], item["screen"])
+            used = read_by(events)
             checks = check(item, answer, events, list(used))
             ok = all(checks.values())
             total, passed = total + 1, passed + ok
+            content += all(v for k, v in checks.items() if k != "tool used")
             seconds.append(took)
             failed = [k for k, v in checks.items() if not v]
             print(f"{'PASS' if ok else 'FAIL'} {item['id']:3} {took:6.1f}s  tools={used} "
                   f"{'' if ok else failed}", flush=True)
-            notes = [e["text"] for e in events if e["type"] in ("warning", "error", "approval")]
+            notes = [e["text"] for e in events if e["type"] in ("warning", "error", "tool")]
             lines += [f"## {item['id']} ({item['kind']}) — {'PASS' if ok else 'FAIL ' + str(failed)}",
                       f"**Q:** {item['q']}  ", f"*{took:.0f} s · tools: {', '.join(used) or '-'}*\n",
                       answer.strip() or "(no answer)", *[f"\n> {n}" for n in notes], ""]
-        summary = (f"{passed}/{total} passed | median {sorted(seconds)[len(seconds) // 2]:.0f} s | "
+        summary = (f"{passed}/{total} passed ({content} without the tool check) | median {sorted(seconds)[len(seconds) // 2]:.0f} s | "
                    f"max {max(seconds):.0f} s")
         print(summary)
         lines.insert(1, f"**{summary}**\n")

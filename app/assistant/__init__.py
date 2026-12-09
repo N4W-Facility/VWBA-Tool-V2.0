@@ -1,4 +1,4 @@
-"""Local assistant (Ollama). It reads the project and, with approval, runs calculations."""
+"""Local assistant (Ollama). It answers questions on the project; it never calculates."""
 from .agent import Assistant
 from .ollama import DEFAULT_MODEL, Ollama, OllamaError
 

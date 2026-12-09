@@ -70,7 +70,7 @@ def index() -> str:
     return "\n".join(lines)
 
 
-def read(topic: str = "", about: str = "") -> dict:
+def read(topic: str = "", about: str = "", max_chars: int = MAX_CHARS) -> dict:
     """The sections closest to `about`: of one document, or of all if topic is empty."""
     key = topic_key(topic) if str(topic).strip() else ""
     if key and key not in documents():
@@ -94,15 +94,25 @@ def read(topic: str = "", about: str = "") -> dict:
     chosen, size = [], 0
     for i in order:
         text = pool[i][2]
-        if size and size + len(text) > MAX_CHARS:
+        if size and size + len(text) > max_chars:
             continue
         chosen.append(i)
         size += len(text)
-        if size > MAX_CHARS * 0.6:
+        if size > max_chars * 0.6:
             break
     result = {"sections": [{"document": f"{pool[i][0]}: {documents()[pool[i][0]]['title']}",
-                            "title": pool[i][1], "text": pool[i][2][:MAX_CHARS]}
+                            "title": pool[i][1], "text": pool[i][2][:max_chars]}
                            for i in sorted(chosen)]}
     if key:
         result["other_sections"] = [h for i, (_, h, _) in enumerate(pool) if i not in chosen]
     return result
+
+
+def excerpt(topic: str, about: str, max_chars: int) -> str:
+    """A document as text: whole if it fits in max_chars, else its sections closest to `about`."""
+    doc = documents()[topic_key(topic)]
+    sections = doc["sections"]
+    if sum(len(h) + len(t) + 5 for h, t in sections) > max_chars:
+        sections = [(s["title"], s["text"]) for s in read(topic, about, max_chars)["sections"]]
+    return f"[{topic_key(topic)}: {doc['title']}]\n" + "\n".join(
+        f"## {h}\n{t}" for h, t in sections)

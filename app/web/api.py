@@ -554,10 +554,6 @@ class Api:
     def chat_events(self):
         return self._assistant.events()
 
-    @endpoint
-    def chat_approve(self, approval_id, accepted):
-        self._assistant.approve(str(approval_id), bool(accepted))
-
     # ------------------------------------------------------------- internals
 
     def _require(self) -> Project:
@@ -870,7 +866,7 @@ def _fmt_text(text):
 
 
 class _AssistantHost:
-    """What the assistant can read and do (see app/assistant/agent.py)."""
+    """What the assistant can read (see app/assistant/agent.py). It never calculates."""
 
     def __init__(self, api: Api):
         self._api = api
@@ -1011,44 +1007,3 @@ class _AssistantHost:
                 "not_calculated": [f"{names[k]}: {n}" for k, a in api._activities.items()
                                    for i, n in a.indicators.items()
                                    if state["indicators"][i]["value"] is None]}
-
-    def proposal(self, key, area):
-        api = self._api
-        with api._lock:
-            project = api._require()
-            activity = api._activities[key]
-            view, tab = next((v, t) for v, b in api._blocks.items()
-                             for t in b["tabs"] if t["key"] == key)
-            name = f"“{tab['name']}” ({api._blocks[view]['title']})"
-            kind = actions.PORTFOLIO_ACTIVITIES.get(key)
-            if kind:
-                limits = api._portfolio(project, kind, None)
-                area = limits["saved_area"] if area is None else area
-                if not area > 0:
-                    raise actions.ActionError("The portfolio has no area yet: ask for one")
-                note = (f" Only {limits['max_area']:,.0f} ha are available."
-                        if area > limits["max_area"] else "")
-                return f"Calculate {name} with a {kind} portfolio of {area:,.0f} ha?{note}"
-            stored = project.data["inputs"].get(key, {})
-            missing = [f.label for f in actions.applicable_inputs(activity.inputs, stored)
-                       if not (f.source or f.optional or str(f.default) or stored.get(f.key))]
-            if missing:
-                raise actions.ActionError(
-                    f"The user must first write in the tab {name}: {', '.join(missing)}")
-            return f"Calculate {name} with the saved values?"
-
-    def calculate_for_assistant(self, key, area):
-        api = self._api
-        with api._lock:
-            project = api._require()
-            raw = {f["key"]: f["value"] for f in api._activity(project, key)["fields"]}
-            edited = project.data.get("edited", {}).get(key, [])
-            api._calculate(project, key, raw, edited, area)
-            kind = actions.PORTFOLIO_ACTIVITIES.get(key)
-            state = api._state()["project"]
-        activity = api._activities[key]
-        result = {"results": [{"indicator": name, "value": f"{state['indicators'][k]['value'] or 0:,.0f}",
-                               "unit": activity.unit} for k, name in activity.indicators.items()]}
-        if kind:
-            result["portfolio_area_ha"] = f"{state['portfolio'][actions.PORTFOLIOS[kind][1]]:,.0f}"
-        return result

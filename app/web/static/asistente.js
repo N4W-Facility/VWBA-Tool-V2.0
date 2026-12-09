@@ -59,17 +59,6 @@ const assistant = (() => {
     const clean = text.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^#{1,4}\s+/gm, "").replace(/^(\s*)[-*]\s+/gm, "$1• ").trim();
     return clean.split(/(\*\*[^*\n]+\*\*)/).map(part => part.startsWith("**") && part.endsWith("**") && part.length > 4 ? el("strong", {}, part.slice(2, -2)) : part);
   }
-  function approval(event) {
-    const card = el("div", { class: "approve" }, el("b", {}, "Approval needed"), el("span", {}, event.text));
-    const answer = ok => {
-      card.replaceChildren(el("span", { class: "note" }, `${event.text} — ${ok ? "approved" : "cancelled: nothing changed"}`));
-      api("chat_approve", event.id, ok).catch(report_error);
-    };
-    card.append(el("div", { class: "row" }, el("button", { class: "btn primary", type: "button", onclick: () => answer(true) }, "Approve"), el("button", { class: "btn", type: "button", onclick: () => answer(false) }, "Cancel")));
-    add(card);
-    card.querySelector("button").focus({ preventScroll: true });
-  }
-
   async function ask(text) {
     if (working) return;
     working = true; send.disabled = true;
@@ -83,12 +72,11 @@ const assistant = (() => {
         body.replaceChildren(...formatted(written));
         if (!written.trim()) body.parentElement.hidden = true; else body.parentElement.hidden = false;
       } else {
+        if (event.type === "restart") { if (body) body.parentElement.remove(); body = null; return; }  // the answer is written again
         if (event.type !== "done") body = null;
         if (event.type === "tool") add(el("div", { class: "tool" }, `✓ ${event.text}`));
-        else if (event.type === "approval") approval(event);
         else if (event.type === "warning") add(el("div", { class: "warn" }, event.text));
         else if (event.type === "error") add(el("div", { class: "chat-error" }, event.text));
-        else if (event.type === "refresh") refresh().catch(report_error);
       }
     };
     try {

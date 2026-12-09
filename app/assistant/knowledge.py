@@ -4,10 +4,11 @@ Built from the catalog (config/) so that it describes what the app really does.
 The text does not change between messages: Ollama reuses it from its cache.
 If a calculation changes, update the notes below (see docs/metodos.md).
 """
+import functools
+import re
 import unicodedata
 
 from ..core.catalog import load_activities, load_blocks
-from . import library
 
 NOTES = """HOW THE APP WORKS
 - Screens: Basin (map and basin figures), five thematic blocks with one tab per \
@@ -46,21 +47,71 @@ agriculture); "escorrentía evitada" is Avoided runoff (cr_runoff, conservation)
 # Phrases (without accents) that name one activity without doubt
 _PHRASES = {
     "ap1": ("reduccion de escorrentia", "reducir la escorrentia", "escorrentia reducida",
-            "reduced runoff", "reducao de escoamento"),
-    "cr_runoff": ("escorrentia evitada", "evitar la escorrentia", "avoided runoff",
-                  "escoamento evitado"),
+            "reducao de escoamento"),
+    "cr_runoff": ("escorrentia evitada", "evitar la escorrentia", "escoamento evitado"),
     "ap2": ("carbono del suelo", "soil carbon", "carbono do solo"),
-    "cr_seasonal": ("almacenamiento estacional", "seasonal storage", "armazenamento sazonal"),
-    "wcn4": ("eficiencia de riego", "irrigation efficiency"),
-    "wcn3": ("agua no facturada", "non-revenue water"),
+    "cr_seasonal": ("almacenamiento estacional", "seasonal storage", "armazenamento sazonal",
+                    "recarga mantenida", "recarga mantida"),
+    "wcn1": ("transacciones legales", "transacoes legais"),
+    "wcn2": ("eficiencia en el uso del agua", "eficiencia del uso del agua",
+             "eficiencia no uso da agua"),
+    "wcn3": ("agua no facturada", "agua nao faturada"),
+    "wcn4": ("eficiencia de riego", "irrigation efficiency", "eficiencia de irrigacao"),
+    "wcn5": ("restauracion de la cobertura", "restauracao da cobertura"),
+    "ggi5": ("inundacion", "inundacao", "inundation"),
+    "ggi7": ("recarga aumentada", "aumento de la recarga", "recarga de infraestructura"),
 }
+# Tab names shared by several blocks (English, Spanish, Portuguese) and the words of each block
+_SHARED = {
+    ("volume captured", "volumen capturado", "volume capturado"): {"ap2": "agri", "ggi1": "infra"},
+    ("volume improved", "volumen mejorado", "volume melhorado"): {"ap3": "agri", "ggi6": "infra"},
+    ("volume treated", "volumen tratado", "volume tratado"): {"ggi2": "infra",
+                                                               "wash_treated": "wash"},
+    ("volume provided", "volumen provisto", "volumen suministrado", "volume fornecido"):
+        {"ggi3": "suppl", "ggi4": "habitat", "wash_provided": "wash"},
+}
+
+
+def _plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower())
+                   if not unicodedata.combining(c))
+
+
+@functools.cache
+def _names() -> dict[str, tuple[str, ...]]:
+    """{activity: phrases}: the key, the tab name when no other tab has it, and _PHRASES."""
+    tabs = [(t["key"], t["name"].lower()) for b in load_blocks().values() for t in b["tabs"]]
+    count = {}
+    for _, name in tabs:
+        count[name] = count.get(name, 0) + 1
+    names = {key: (key.replace("_", " "), key) for key, _ in tabs}
+    for key, name in tabs:
+        if count[name] == 1:
+            names[key] += (name,)
+        names[key] += _PHRASES.get(key, ())
+    return names
+
+
+def named_activities(text: str) -> list[str]:
+    """Activities the message names, in the order they appear."""
+    plain = _plain(text)
+    found = {}
+    for key, phrases in _names().items():
+        places = [m.start() for p in phrases for m in re.finditer(rf"\b{re.escape(p)}\b", plain)]
+        if places:
+            found[key] = min(places)
+    for phrases, owners in _SHARED.items():
+        places = [plain.find(p) for p in phrases if p in plain]
+        if places:
+            for key, word in owners.items():
+                if word in plain and key not in found:
+                    found[key] = min(places)
+    return sorted(found, key=found.get)
 
 
 def named_activity(text: str) -> str | None:
     """The activity the message names, if exactly one is recognised."""
-    plain = "".join(c for c in unicodedata.normalize("NFD", text.lower())
-                    if not unicodedata.combining(c))
-    found = [key for key, phrases in _PHRASES.items() if any(p in plain for p in phrases)]
+    found = named_activities(text)
     return found[0] if len(found) == 1 else None
 
 
@@ -70,22 +121,30 @@ def method_in_words(body: str) -> str:
         line for line in body.splitlines() if not set("=→") & set(line)).split())
 
 
-def knowledge() -> str:
+def _tabs():
     activities = load_activities()
-    lines = [NOTES, "", "ACTIVITIES (tab: method; data it needs)"]
     for block in load_blocks().values():
-        lines.append(f"[{block['title']}]")
         for tab in block["tabs"]:
-            a = activities[tab["key"]]
-            method = method_in_words(a.method.body)
-            typed = [f"{f.label} ({' / '.join(o['label'] for o in f.options)})" if f.type == "choice"
-                     else f"{f.label} ({f.unit})" for f in a.inputs if not f.source]
-            filled = [f.label for f in a.inputs if f.source]
-            needs = f"user writes: {', '.join(typed)}" if typed else "nothing to write"
-            if filled:
-                needs += f"; filled from database: {', '.join(filled)}"
-            outputs = ", ".join(a.indicators.values())
-            lines.append(f"- {tab['key']} | {tab['name']} | result: {outputs} ({a.unit}) | "
-                         f"objective: {tab['objective']} | {a.method.title}: {method} | {needs}")
-    lines += ["", "REFERENCE DOCUMENTS (read them with read_guide)", library.index()]
+            yield block, tab, activities[tab["key"]]
+
+
+def activity_method(key: str) -> str:
+    """Method in words and the data an activity needs (for the activity in question)."""
+    block, tab, a = next(row for row in _tabs() if row[1]["key"] == key)
+    typed = [f"{f.label} ({' / '.join(o['label'] for o in f.options)})" if f.type == "choice"
+             else f"{f.label} ({f.unit})" for f in a.inputs if not f.source]
+    filled = [f.label for f in a.inputs if f.source]
+    needs = f"user writes: {', '.join(typed)}" if typed else "nothing to write"
+    if filled:
+        needs += f"; filled from database: {', '.join(filled)}"
+    return (f"{key} | {tab['name']} ({block['title']}) | objective: {tab['objective']} | "
+            f"{a.method.title}: {method_in_words(a.method.body)} | {needs}")
+
+
+def knowledge() -> str:
+    """Fixed text of every conversation: how the app works and one line per activity."""
+    lines = [NOTES, "", "ACTIVITIES (key | tab | block | result)"]
+    for block, tab, a in _tabs():
+        lines.append(f"- {tab['key']} | {tab['name']} | {block['title']} | "
+                     f"{', '.join(a.indicators.values())} ({a.unit})")
     return "\n".join(lines)

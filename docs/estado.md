@@ -11,7 +11,7 @@ Actualizado: 2026-11-30
 - Recorrido completo de la interfaz en Windows, con capturas.
 - Entorno `meta` (Python 3.11, numpy, scipy, matplotlib, pywebview, PyInstaller) y repositorio git local.
 - **Interfaz web** (por defecto): cuenca con mapa, bloques temáticos de MATLAB, portafolio en vivo, resumen, configuración del reporte con salida HTML y PDF, editar proyecto y ajustes ([interfaz.md](interfaz.md)).
-- **Asistente** local con Ollama: explica, resume y calcula con aprobación.
+- **Asistente** local con Ollama: explica, resume, compara e interpreta; solo responde, no calcula.
 - **Creación de cuencas** desde la base: región, delimitación con HydroSHEDS, recorte por bloques, cifras, series y mapa ([cuencas.md](cuencas.md)). Capas y cifras iguales a las de MATLAB para la misma cuenca.
 - Verificado: 64 pruebas, recorrido de la interfaz web conectada (49 comprobaciones en dos tamaños) y prueba en la ventana real con proyecto, AP1 y una pregunta al asistente.
 
@@ -124,11 +124,11 @@ Fórmulas en [metodos.md](metodos.md#wash). La oferta de lluvia la escribe el us
 
 - Usa un modelo pequeño (`qwen3:4b` por defecto desde el 2026-12-01; antes `qwen3:8b`): puede redactar con errores o confundir detalles. Las explicaciones deben contrastarse con el método de la pestaña.
 - `qwen3:4b` siempre razona antes de responder: con `think` apagado, el razonamiento aparece como respuesta. Por eso el modo *thinking* va activado.
-- Responde en 15–130 s en este PC (mediana 37 s en la batería de 19 preguntas); la primera respuesta tarda más porque carga el modelo.
-- La revisión de cifras detecta números que no están en los datos, no errores de interpretación.
-- Fallos conocidos (batería del 2026-12-01, 17/19):
-  - A veces no llama a la herramienta aunque sea la única disponible: explicó cómo se eligió el CN con prácticas sin leer el 24.5 % de `tool/parameters.md`.
-  - A veces resta cifras por su cuenta (cambio del CN) en lugar de usar `analyze_results`; la revisión de cifras lo avisa.
+- Responde en 17–98 s en este PC (mediana 44 s en la batería de 29 preguntas del 2026-12-09); la primera respuesta tarda más porque carga el modelo.
+- Solo responde: no calcula ni cambia el proyecto. La app elige qué datos lee el modelo según las palabras de la pregunta; si una pregunta no nombra la actividad ni el tipo, usa la pestaña abierta y la comparación de resultados.
+- La revisión de cifras detecta números que no están en los datos (ni son la diferencia o el cociente de dos de ellos), no errores de interpretación.
+- Fallos conocidos (batería del 2026-12-09, 28/29):
+  - Una pregunta sobre un bloque entero ("cada práctica agrícola") recibe solo la actividad de la pestaña abierta.
   - Puede atribuir una frase al autor equivocado (los 15 cm de raíces a Haberle & Svoboda, que dan 68 cm).
 
 ## Notas

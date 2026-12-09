@@ -114,21 +114,21 @@ Pruebas: `test_formulas_are_latex` falla si queda una fórmula en texto plano, y
 
 | Archivo | Qué hace |
 |---|---|
-| `knowledge.py` | Texto fijo con el funcionamiento, los métodos y el índice de documentos, y frases que nombran una actividad |
-| `library.py` | Lee los documentos de `config/knowledge/` y devuelve las secciones que más se parecen a la pregunta |
-| `agent.py` | Conversación: reglas y alcance, cuatro herramientas, idioma y revisión de cifras |
+| `knowledge.py` | Texto fijo (funcionamiento de la app y una línea por actividad), el método de cada actividad en palabras y las frases que nombran una actividad (ES/EN/PT) |
+| `library.py` | Lee los documentos de `config/knowledge/`: uno entero si cabe, o las secciones que más se parecen a la pregunta |
+| `agent.py` | Conversación: clasifica la pregunta, arma los datos, una llamada al modelo y revisión de cifras |
 | `ollama.py` | Cliente de la API local (`qwen3:4b` por defecto, sin pasar por el proxy) y parámetros del modelo |
 
-Herramientas del modelo:
+**El asistente solo responde: no calcula ni cambia el proyecto.** Para cada pregunta, la app (no el modelo) decide qué información lee el modelo, y el modelo redacta en una sola llamada, sin herramientas. Así se evita lo que peor hace un modelo pequeño: encadenar varias llamadas a herramientas.
 
-| Herramienta | Qué devuelve |
-|---|---|
-| `get_indicator` | Método, entradas, resultados y apéndice de una actividad |
-| `read_guide` | Secciones de los apéndices VWBA o de los documentos de la base y los parámetros |
-| `analyze_results` | Ranking, valor por hectárea, % del mayor y cambio de las entradas sin/con proyecto, ya calculados en Python (`_AssistantHost.analysis`) |
-| `run_calculation` | Calcula una actividad tras la aprobación del usuario |
+| Paso | Qué hace | Dónde |
+|---|---|---|
+| 1. Clasificar | Actividades nombradas (hasta dos; si no hay, la pestaña abierta; si tampoco, las de la pregunta anterior) y tipo de pregunta: comparación, método o fuente, documentos de la base | `classify()` |
+| 2. Reunir datos | Ficha del proyecto (siempre), método y datos de cada actividad, comparación de resultados ya calculada (si se compara o no hay actividad) y texto de referencia (apéndice de la actividad y documentos de la base, hasta ~10 000 caracteres) | `Assistant.gather()` |
+| 3. Responder | Texto fijo primero (Ollama lo reutiliza de su caché) y los datos al final; responde en el idioma de la pregunta | `Assistant.answer_now()` |
+| 4. Revisar cifras | Una cifra que no está en los datos, ni es la diferencia o el cociente de dos de ellas, provoca una reescritura; si sigue, se muestra un aviso | `unverified_figures()` |
 
-El modelo no calcula: las cifras salen de la app, y para comparar usa `analyze_results`. Si la respuesta trae un número que no está en los datos, se muestra un aviso. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
+El chat muestra qué leyó la app (*Read: project, ap1, A-1*). Las cifras derivadas que hagan falta (ranking, por hectárea, % del mayor, cambio sin/con proyecto) las calcula Python en `_AssistantHost.analysis`. Si cambia un cálculo, actualizar las notas de `knowledge.py`.
 
 **Documentos de referencia** (`config/knowledge/`, en inglés, se pueden editar a mano):
 
@@ -140,7 +140,7 @@ El modelo no calcula: las cifras salen de la app, y para comparar usa `analyze_r
 | `tool/soil.md` | Contenido de saturación, Ks, densidad aparente y SOC por textura | hoja *Params_Soil* |
 | `tool/parameters.md` | Cómo se eligieron los valores por defecto de los métodos | hoja *Params_Methods* |
 
-Las secciones se separan por encabezados `##`/`###`: el modelo recibe solo las que necesita (hasta ~4500 caracteres por consulta). Las figuras de los Word y del Excel no se convirtieron.
+Las secciones se separan por encabezados `##`/`###`. Un documento que cabe en el presupuesto va entero (así no importa que la pregunta esté en español y el documento en inglés); uno mayor se recorta a las secciones más parecidas a la pregunta y a los nombres de los campos de la actividad. Las figuras de los Word y del Excel no se convirtieron.
 
 **Parámetros del modelo** (`ollama.py`): modo *thinking* activado (`VWBA_OLLAMA_THINK=0` lo apaga), `temperature 0.6`, `top_p 0.95`, `top_k 20`, `min_p 0` (los que recomienda Qwen3 para ese modo; una temperatura cercana a 0 lo hace repetirse), 12 288 de contexto y hasta 2500 tokens por respuesta (incluye el razonamiento).
 

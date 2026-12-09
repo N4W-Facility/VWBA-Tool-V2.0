@@ -228,7 +228,6 @@ tbody tr[aria-selected="true"] { background: var(--active); }
 .msg .body { white-space: pre-line; user-select: text; }
 .msg.user .body { background: var(--soft); border-radius: 8px; padding: 7px 10px; }
 .tool { font: 0.8571rem Consolas, monospace; color: var(--muted); }
-.approve { border: 1px solid var(--busy); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
 .chat-foot { border-top: 1px solid var(--border); padding: 10px 12px; display: grid; gap: 8px; }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggest button { font-size: 0.8571rem; border: 1px solid var(--border); background: none; border-radius: 99px; padding: 3px 10px; cursor: pointer; }

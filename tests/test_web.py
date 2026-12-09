@@ -15,13 +15,13 @@ from pathlib import Path
 import numpy as np
 
 from app.assistant import Assistant, library
-from app.assistant.agent import (
-    MAX_TOOL_CALLS,
-    language_of,
-    tool_hints,
-    unverified_figures,
+from app.assistant.agent import classify, language_of, unverified_figures
+from app.assistant.knowledge import (
+    activity_method,
+    knowledge,
+    named_activities,
+    named_activity,
 )
-from app.assistant.knowledge import knowledge, named_activity
 from app.core import actions, maps, raster
 from app.core.catalog import load_activities, load_blocks
 from app.core.indicators import INDICATORS
@@ -105,6 +105,15 @@ class Figures(unittest.TestCase):
         self.assertEqual(unverified_figures("about 131,950 m³", self.SOURCES), ["131,950"])
         self.assertEqual(unverified_figures("CN is 84.15", self.SOURCES), ["84.15"])
 
+    def test_negative_and_derived_figures(self):
+        self.assertEqual(unverified_figures("SPI falls 0.99", self.SOURCES), [])
+        # A difference or a ratio of two figures of the data is reasoning, not an invention
+        for text in ("CN drops 0.29 (83.62 to 83.33)", "the result is 118,637 m³ larger",
+                     "16.4 m³ per hectare"):
+            self.assertEqual(unverified_figures(text, self.SOURCES + "; CN 83.33"), [], text)
+        self.assertEqual(unverified_figures("CN drops 0.29", self.SOURCES, derived=False),
+                         ["0.29"])
+
 
 class Knowledge(unittest.TestCase):
     def test_every_activity_is_described(self):
@@ -118,7 +127,6 @@ class Knowledge(unittest.TestCase):
             self.assertIn(library.topic_key(row["Anexo"]), library.documents(), row["Anexo"])
         for topic in library.TOOL_TOPICS:
             self.assertIn(topic, library.documents())
-        self.assertIn("A-14", knowledge())          # the index goes to the model
         for topic, about, title in (("", "root zone depth default value", "Root zone depth"),
                                     ("", "data source of precipitation", "Precipitation"),
                                     ("A-15", "recharge indicator", "Increased recharge indicator"),
@@ -128,16 +136,27 @@ class Knowledge(unittest.TestCase):
             self.assertLessEqual(sum(len(s["text"]) for s in sections), library.MAX_CHARS)
         self.assertIn("error", library.read("A-99", "x"))
 
-    def test_questions_that_need_a_tool(self):
-        self.assertEqual(list(tool_hints("¿Por qué se usa 15 cm por defecto?")), ["read_guide"])
-        self.assertEqual(list(tool_hints("Which activity gives the largest benefit?")),
-                         ["analyze_results"])
-        self.assertEqual(tool_hints("Resume los resultados"), {})
+    def test_kind_of_question(self):
+        kind = classify("¿Por qué se usa 15 cm por defecto?", "agricultural/ap2")
+        self.assertEqual((kind["activities"], kind["guide"], kind["compare"]), (["ap2"], True, False))
+        self.assertIn("parameters", kind["documents"])
+        kind = classify("Which activity gives the largest benefit?", "summary")
+        self.assertEqual((kind["activities"], kind["compare"]), ([], True))
+        self.assertEqual(classify("¿Y su fórmula?", "summary", ("ggi1",))["activities"], ["ggi1"])
+        kind = classify("¿De dónde vienen los datos de precipitación?", "basin")
+        self.assertEqual(kind["documents"][0], "database")
+        two = classify("¿Por qué la escorrentía evitada es mayor que la reducción de escorrentía?")
+        self.assertEqual(two["activities"], ["cr_runoff", "ap1"])
 
     def test_named_activity(self):
         self.assertEqual(named_activity("Calcula la reducción de escorrentía con 300 ha"), "ap1")
         self.assertEqual(named_activity("Explain avoided runoff"), "cr_runoff")
         self.assertIsNone(named_activity("Compare avoided runoff and reduced runoff"))
+        self.assertEqual(named_activities("Recarga de ggi7"), ["ggi7"])
+        self.assertEqual(named_activities("Volume captured by agricultural practices"), ["ap2"])
+        self.assertEqual(named_activities("volumen capturado de infraestructura"), ["ggi1"])
+        self.assertEqual(named_activities("Volume captured"), [])        # two tabs have that name
+        self.assertIn("Maintained recharge", activity_method("cr_seasonal"))
         self.assertNotIn(" = 25400", knowledge())
 
     def test_language(self):
@@ -214,22 +233,18 @@ class FakeModel:
     def __init__(self, *answers):
         self.answers, self.seen = list(answers), []
 
-    def chat(self, model, messages, tools=None, on_text=None):
+    def chat(self, model, messages, tools=None, on_text=None, think=None):
         self.seen.append((list(messages), tools))
-        content, calls = self.answers.pop(0)
+        content = self.answers.pop(0)
         if content:
             on_text(content)
-        return {"content": content, "tool_calls": [
-            {"function": {"name": n, "arguments": a}} for n, a in calls]}
+        return {"content": content, "tool_calls": []}
 
     def models(self):
         return ["qwen3:8b"]
 
 
 class FakeHost:
-    def __init__(self):
-        self.calculated = []
-
     def model(self):
         return "qwen3:8b"
 
@@ -240,51 +255,58 @@ class FakeHost:
         return "ap1 result 126,363"
 
     def indicator(self, key):
-        return {"method": "Curve number"}
+        return {"method": "Curve number", "inputs": [{"name": "Curve Number", "value": "83.62"}],
+                "guide_document": "A-1"}
 
-    def proposal(self, key, area):
-        return f"Calculate {key} with {area}?"
-
-    def calculate_for_assistant(self, key, area):
-        self.calculated.append((key, area))
-        return {"results": "99,999"}
+    def analysis(self):
+        return {"calculated": [{"activity": "ap1", "per_hectare": "421"}]}
 
 
 class Conversation(unittest.TestCase):
-    def run_agent(self, approve, *answers):
-        host, model = FakeHost(), FakeModel(*answers)
-        agent = Assistant(host, model)
-        agent.ask("hello", "basin")
+    def run_agent(self, question, screen, *answers):
+        model = FakeModel(*answers)
+        agent = Assistant(FakeHost(), model)
+        agent.ask(question, screen)
         events, limit = [], time.time() + 10
         while time.time() < limit and not any(e["type"] == "done" for e in events):
-            for event in agent.events():
-                events.append(event)
-                if event["type"] == "approval":
-                    agent.approve(event["id"], approve)
+            events += agent.events()
             time.sleep(0.01)
-        return host, model, events
+        return agent, model, events
 
-    CALL = ("", [("run_calculation", {"activity": "ap1", "area_ha": 300})])
+    def test_one_call_with_the_facts_and_no_tools(self):
+        _, model, events = self.run_agent("¿Cómo se calcula?", "agricultural/ap1",
+                                          "Usa el Curve Number 83.62.")
+        self.assertEqual(len(model.seen), 1)
+        messages, tools = model.seen[0]
+        self.assertIsNone(tools)
+        facts = messages[-2]["content"]
+        for part in ("ap1 result 126,363", "ACTIVITY IN QUESTION: ap1", "83.62", "[A-1:"):
+            self.assertIn(part, facts)
+        self.assertNotIn("COMPARISON", facts)
+        self.assertIn("español", facts)
+        self.assertEqual([e["type"] for e in events], ["tool", "text", "done"])
+        self.assertEqual(events[0]["text"], "Read: project, ap1, A-1")
 
-    def test_approved_calculation(self):
-        host, model, events = self.run_agent(True, self.CALL, ("Result: 99,999", []))
-        self.assertEqual(host.calculated, [("ap1", 300.0)])
-        self.assertEqual([e["type"] for e in events],
-                         ["approval", "tool", "refresh", "text", "done"])
-        self.assertIn("99,999", model.seen[1][0][-1]["content"])
+    def test_comparison_is_given_when_asked(self):
+        _, model, _ = self.run_agent("Which activity gives the most per hectare?", "summary",
+                                     "ap1 gives 421 m³/ha.")
+        self.assertIn("COMPARISON OF RESULTS", model.seen[0][0][-2]["content"])
 
-    def test_rejected_calculation_changes_nothing(self):
-        host, model, _ = self.run_agent(False, self.CALL, ("Nothing changed.", []))
-        self.assertEqual(host.calculated, [])
-        self.assertIn("did not approve", model.seen[1][0][-1]["content"])
-
-    def test_warning_unknown_tool_and_limit(self):
-        _, _, events = self.run_agent(True, ("It is 555,000.", []))
+    def test_invented_figure_is_written_again_then_warned(self):
+        _, model, events = self.run_agent("hello", "basin", "It is 555,000.", "It is 126,363.")
+        self.assertEqual(len(model.seen), 2)
+        self.assertIn("555,000", model.seen[1][0][-1]["content"])
+        self.assertIn("restart", [e["type"] for e in events])
+        self.assertNotIn("warning", [e["type"] for e in events])
+        _, _, events = self.run_agent("hello", "basin", "It is 555,000.", "Still 555,000.")
         self.assertIn("555,000", next(e["text"] for e in events if e["type"] == "warning"))
-        loop = ("", [("get_indicator", {"activity": "nope"})])
-        _, model, events = self.run_agent(True, *[loop] * MAX_TOOL_CALLS, ("Done.", []))
-        self.assertIsNone(model.seen[-1][1])          # no more tools after the limit
-        self.assertEqual(events[-1]["type"], "done")
+
+    def test_follow_up_keeps_the_activity(self):
+        agent, _, _ = self.run_agent("Explain reduced runoff", "summary", "Curve number.")
+        self.assertEqual(agent.gather("And its limits?", "summary")[1][:2], ["project", "ap1"])
+        agent.reset()
+        self.assertEqual(agent.gather("And its limits?", "summary")[1][:2],
+                         ["project", "comparison of results"])
 
 
 @unittest.skipUnless((SAMPLE / "Project.mat").is_file() and DATABASE.is_dir(),
@@ -475,12 +497,11 @@ class Interface(unittest.TestCase):
         answer = self.call(self.api.calculate, "wash_provided", raw, [], None)
         self.assertAlmostEqual(answer["state"]["project"]["indicators"]["wash_provided"]["value"], 30)
         self.assertEqual(self.fields("wash_provided")["method"]["value"], "rainwater")
-        # The assistant sees the fields of the chosen method and asks for no other
+        # The assistant sees the fields of the chosen method and no other
         host = self.api._assistant.host
         names = [i["name"] for i in host.indicator("wash_provided")["inputs"]]
         self.assertIn("Storage capacity of the system", names)
         self.assertNotIn("Number of beneficiaries", names)
-        self.assertIn("with the saved values", host.proposal("wash_provided", None))
 
     def test_6_report_and_project_info(self):
         info = {"name": "Chishui River Basin", "company": "TNC <Asia>", "year": "2026"}
@@ -512,7 +533,7 @@ class Interface(unittest.TestCase):
         with open(target, encoding="utf-8-sig", newline="") as stream:
             self.assertEqual(len(list(csv.reader(stream))), 21)
 
-    def test_7_assistant_reads_and_calculates(self):
+    def test_7_assistant_reads(self):
         host = self.api._assistant.host
         context = host.context("agricultural")
         self.assertIn("ap1 | Agricultural practices | Reduced runoff", context)
@@ -520,11 +541,8 @@ class Interface(unittest.TestCase):
         results = Project.open(self.folder).results
         self.assertIn(f"{results['ap2'] + results['cr_soil_water']:,.0f} m³/yr", context)
         self.assertIn("method", host.indicator("cr_seasonal"))
-        self.assertIn("300 ha", host.proposal("ap1", 300))
-        with self.assertRaises(actions.ActionError):
-            host.proposal("ggi5", None)                           # nothing typed yet
-        result = host.calculate_for_assistant("ap2", 579)
-        self.assertEqual(result["results"][0]["value"], "6,323")
+        self.assertIn("calculated", host.analysis())
+        self.assertFalse(hasattr(host, "calculate_for_assistant"))   # the chat never calculates
 
     def test_8_errors_are_messages(self):
         for answer in (self.api.open_project(self._tmp.name), self.api.layer("../x"),

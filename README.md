@@ -16,7 +16,7 @@ Se abre el proyecto de una cuenca, se entra a un bloque temático, se elige una 
 | WASH | Volumen provisto y tratado |
 | Summary | Los 20 indicadores y su estado; exportar CSV |
 | Report | Indicadores y secciones a incluir; exportar HTML o PDF |
-| Assistant | Chat con Ollama: explica, resume y, con aprobación, calcula |
+| Assistant | Chat con Ollama: explica, resume, compara e interpreta los métodos y resultados del proyecto; no calcula |
 
 Las fórmulas están en [docs/metodos.md](docs/metodos.md). La app también **delimita cuencas y crea proyectos** desde la base de datos ([docs/cuencas.md](docs/cuencas.md)).
 

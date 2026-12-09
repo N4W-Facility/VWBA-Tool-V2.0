@@ -65,7 +65,7 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
   - El mapa de ubicación del reporte usa el callejero de Esri (World Street Map), a 72 % del ancho del reporte (máx. 620 px), con el relieve como respaldo sin internet (2026-12-09).
   - El consumo por persona vale 150 L/persona/día por defecto. El proyecto guarda el valor que se escribió al exportar; si es otro, junto al campo aparece *Use 150* para volver al de defecto, y la nota enlaza a la justificación en la wiki (*Method parameters*) (2026-12-09).
 - **Organización y año contable:** son datos del proyecto; hay que añadirlos a la plantilla.
-- **Asistente:** empieza leyendo el proyecto; las acciones que cambian algo piden aprobación.
+- **Asistente:** solo responde preguntas sobre el proyecto, sus métodos y sus datos; no calcula ni cambia nada (para calcular indica la pestaña).
 
 ## Maqueta (`docs/maqueta/`)
 
@@ -116,6 +116,19 @@ Diez preguntas en español e inglés: resumen, indicadores calculados y faltante
 - Sin *thinking* aprobó 9/19, pero el razonamiento salía como respuesta: no es una opción con este modelo.
 - Pasan las cinco trampas: tema ajeno, código, sumar indicadores, dato inexistente (caudal) y cálculo sin datos.
 - Fallos pendientes en [estado.md](estado.md#limitaciones-del-asistente).
+
+## Batería del asistente (2026-12-09): de agente con herramientas a una sola llamada
+
+La batería pasó a 29 preguntas: se añadieron cifras esperadas (`figures_all`, `figures_any`, con 1 % de tolerancia), preguntas de datos y de razonamiento en español, inglés y portugués, y trampas de premisa falsa (ggi7 sin calcular) y de dato inexistente (nivel freático). "tools_any" se comprueba ahora sobre lo que la app le dio al modelo.
+
+| Arquitectura | Aprobadas | Mediana | Máximo | Avisos de cifras |
+|---|---|---|---|---|
+| Agente con 4 herramientas (antes) | 22/29 | 58 s | 133 s | 3 |
+| Una llamada, la app elige los datos (ahora) | 27/29 → 28/29 con `chosen` hacia `parameters.md` | 44 s | 98 s | 0 |
+
+- Lo que arregló: el modelo ya no decide qué consultar. Antes explicó mal por qué la escorrentía evitada supera a la reducción agrícola (no leyó la comparación) e inventó una cifra por hectárea; ahora razona con el cambio del CN (−0.293 frente a −0.078) y el valor por hectárea.
+- La revisión de cifras acepta la diferencia o el cociente de dos cifras de los datos (p. ej. "8.3 veces mayor"): es razonamiento, no invento.
+- Falla aún: "¿cuánto beneficio por hectárea da cada práctica agrícola?" responde solo ap1 (la pregunta nombra el bloque, no las actividades).
 
 ## Wiki
 
