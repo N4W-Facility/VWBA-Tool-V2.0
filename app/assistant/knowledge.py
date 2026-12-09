@@ -28,10 +28,9 @@ to forest, bare areas to sparse vegetation and grassland to shrubland.
 the user. A result is "outdated" when the portfolio area changed after it.
 - Maintained recharge tab: daily runoff and soil water balance for both scenarios, \
 then a monthly SPI. Only dry months (SPI < 0) count. Recharge adds the daily extra \
-water that percolates with the project. Seasonal storage adds, for every dry day, \
-the extra water kept available in the soil (above wilting point) plus that \
-recharge; the stored water counts again each day, so it is much larger. Both are \
-averages per year.
+water that percolates with the project on those days, per year. Seasonal storage \
+is the mean extra water available in the soil (above wilting point) on the dry \
+days plus that recharge. Differences are net (with minus without).
 - Indicators measure different benefits and must not be added. The only total of \
 the app is the report metric "Estimated total volumetric water benefit": volume \
 captured of agriculture plus seasonal storage of conservation, or a volume typed \
@@ -76,7 +75,8 @@ def knowledge() -> str:
         for tab in block["tabs"]:
             a = activities[tab["key"]]
             method = method_in_words(a.method.body)
-            typed = [f"{f.label} ({f.unit})" for f in a.inputs if not f.source]
+            typed = [f"{f.label} ({' / '.join(o['label'] for o in f.options)})" if f.type == "choice"
+                     else f"{f.label} ({f.unit})" for f in a.inputs if not f.source]
             filled = [f.label for f in a.inputs if f.source]
             needs = f"user writes: {', '.join(typed)}" if typed else "nothing to write"
             if filled:

@@ -9,7 +9,8 @@ from .paths import BASE
 DATABASE_FILES = ("CN.csv", "FactorCO2Eq.csv")    # needed to work with a project
 # Needed to create basin projects (the files of each region are checked when the basin is made).
 # Kept in step with LAYERS, COMMON and REGIONS_FILE of core/basin/database.py (tests/test_basin.py).
-BASIN_FILES = ("Basin/Basin_WGS84.shp", "Countries/Countries.shp", "P/P.mat", "ETP/ETP.mat")
+BASIN_FILES = ("Basin/Basin_WGS84.shp", "Countries/Countries.shp", "P/Daily/P_2013.nc",
+               "ETP/Daily/ETP_2013.nc")
 BASIN_FOLDERS = ("BD", "Bio", "CC", "DEM", "ETP", "FlowAcc", "FlowDir", "Ks", "Lakes", "LULC",
                  "MSA", "P", "People", "PMP", "Rivers", "SG", "Smax", "Soil_Depth")
 RECENT_MAX = 10      # projects listed under "Recent" on the home page

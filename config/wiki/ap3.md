@@ -57,7 +57,7 @@ Runoff of {{ap3.runoff}} m³/yr leaves fields that cause two challenges (nitroge
 
 ## Decisions
 
-- **The runoff is yours.** The original tool filled it with the runoff of the basin computed with the Curve Number **without** practices. That is neither post-project nor the area of the activity, so the field now has no database value (approved on 2026-12-03). You can compute it with the Curve Number of [AP1](wiki:ap1), applied to the area of the activity.
+- **The runoff is yours.** The runoff of the basin computed with the Curve Number **without** practices is neither post-project nor the area of the activity, so the field has no database value. You can compute it with the Curve Number of [AP1](wiki:ap1), applied to the area of the activity.
 - **Limits of the appendix.** IIA cannot exceed TIN: if the activity achieves more than needed, enter IIA = TIN (fraction 1). TIN must be greater than 0, so targets such as 0.05 mg/L are possible. NL goes from 1 to 4 and NA cannot exceed NL.
 - **Seasonal problems.** If the concern occurs only in one season, use the runoff of that season only, so as not to overclaim (Appendix A-13).
 

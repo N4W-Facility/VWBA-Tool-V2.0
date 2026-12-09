@@ -3,7 +3,7 @@
 Vegetation that is conserved or restored changes how rain is split between runoff, infiltration and the soil. With less runoff, more water enters the soil, recharges the aquifer and stays available for plants and springs in the dry season. This tab gives **two indicators**, computed with the same daily soil water balance:
 
 - **Recharge** (m³/yr): water that percolates to the aquifer in addition, on dry days.
-- **Seasonal storage** (m³/yr): water available in the soil above the wilting point, plus the recharge, in addition, on dry days.
+- **Seasonal storage** (m³/yr): water available in the soil above the wilting point during the dry days (on average), plus the recharge of those days, in addition.
 
 - **Method:** Increased recharge and seasonal water availability method, [Appendix A-15 of the VWBA guide](appendix:cr_recharge), with the runoff of [Appendix A-1](appendix:cr_runoff).
 - **Unit of analysis:** the whole basin (see [How the tool works](wiki:how-it-works)).
@@ -16,8 +16,8 @@ Vegetation that is conserved or restored changes how rain is split between runof
 1. Daily runoff :: Curve Number method (A-1) with the CN without and with activities, as in [Avoided runoff](wiki:cr_runoff).
 2. Daily soil water balance :: For each scenario, every day: infiltration, soil water and recharge (A-15).
 3. Dry months :: Monthly SPI of the precipitation; a month is dry when SPI < 0.
-4. Daily gains :: With project minus without project, only on dry days and only when positive.
-5. Indicators :: Sum of the gains over the dry days, divided by the number of years of the series, × basin area.
+4. Daily gains :: With project minus without project, only on dry days (net: a day with less than the baseline subtracts).
+5. Indicators :: Recharge: sum of the gains over the dry days, divided by the years of the series. Seasonal storage: mean soil water gained on the dry days + that recharge. × basin area.
 ```
 
 ## Step 2: daily soil water balance
@@ -60,16 +60,19 @@ The Standardized Precipitation Index compares the rain of each month with the ra
 ## Step 4 and 5: indicators
 
 ```equation
-\Delta R_d &= \frac{A}{1000} \max\left( R_{\text{with}} - R_{\text{without}},\ 0 \right) && [\text{m}^3]
-\Delta\mathrm{SWA}_d &= \frac{A}{1000} \max\Big( \big[ (\mathrm{SW}_{\text{with}} - \mathrm{PWP})^+ + R_{\text{with}} \big] - \big[ (\mathrm{SW}_{\text{without}} - \mathrm{PWP})^+ + R_{\text{without}} \big],\ 0 \Big) && [\text{m}^3]
+\Delta R_d &= \frac{A}{1000} \left( R_{\text{with}} - R_{\text{without}} \right) && [\text{m}^3]
+\Delta\mathrm{SW}_d &= \frac{A}{1000} \left[ (\mathrm{SW}_{\text{with}} - \mathrm{PWP})^+ - (\mathrm{SW}_{\text{without}} - \mathrm{PWP})^+ \right] && [\text{m}^3]
 \text{Recharge} &= \frac{1}{n} \sum_{d \in \text{dry days}} \Delta R_d && [\text{m}^3/\text{yr}]
-\text{Seasonal storage} &= \frac{1}{n} \sum_{d \in \text{dry days}} \Delta\mathrm{SWA}_d && [\text{m}^3/\text{yr}]
+\text{Seasonal storage} &= \overline{\Delta\mathrm{SW}}_{\text{dry days}} + \text{Recharge} && [\text{m}^3/\text{yr}]
 ```
 
-$(x)^+$ means $\max(x, 0)$, $A$ is the basin area (m²) and $n$ the number of years of the series.
+$(x)^+$ means $\max(x, 0)$, $A$ is the basin area (m²), $n$ the number of years of the series and $\overline{\Delta\mathrm{SW}}_{\text{dry days}}$ the mean of $\Delta\mathrm{SW}_d$ over the dry days.
 
 - **Available water.** The appendix multiplies the soil water by a "% Available"; the tool counts the water above the permanent wilting point, which is the water plants can use.
-- **Seasonal storage is much larger than recharge.** The water kept in the soil counts again on each dry day it stays there, while recharge counts once.
+- **Soil water is averaged, recharge is added.** Recharge is a flow: each day new water reaches the aquifer, so the days are added. Soil water is a stock: 1 mm more in the soil during the whole dry season is 1 mm, not 1 mm per day, so it is averaged over the dry days.
+- **Only the dry periods count** (methodological decision of the tool): both indicators keep the days of the months with SPI < 0, the season when the water is most needed.
+
+> Why the soil water is averaged: if it were added day by day, the same water would count again on every dry day, and the seasonal storage could exceed all the runoff the project avoids in a year, which is impossible because that avoided runoff is the only extra water that can enter the soil.
 
 ## Parameters
 
@@ -85,7 +88,7 @@ $(x)^+$ means $\max(x, 0)$, $A$ is the basin area (m²) and $n$ the number of ye
 | Permanent wilting point (PWP) | mm | Database, or you | PMP × soil depth, averaged over the basin ([Soil](wiki:data-soil)) | ≤ field capacity |
 | Saturated hydraulic conductivity (Ks) | mm/day | Database, or you | Mean of the Ks map, Ottoni et al. (2019) ([Soil](wiki:data-soil)) | ≥ 0 |
 
-The soil contents are water depths: for each pixel, the water content (m³/m³) × soil depth × pixel area, summed and divided by the basin area.
+The soil contents are water depths: for each pixel, the water content (m³/m³) × soil depth × the real area of the pixel, summed and divided by the basin area.
 
 ## Worked example of the daily balance
 
@@ -101,6 +104,19 @@ Five days with SAT = {{cr_seasonal.smax}} mm, FC = {{cr_seasonal.fc}} mm, PWP = 
 
 All values in mm. I is shown as 0 on days with a negative balance: on the dry days 2 and 5 the 3 mm of ET leave the soil instead, so SW drops. Over the five days the recharge is {{cr_seasonal.r_total_without}} mm without activities and {{cr_seasonal.r_total_with}} mm with activities: less runoff leaves more water to infiltrate and percolate. In the tool, these daily differences are then kept only on dry days and turned into m³ with the basin area.
 
+## Net differences
+
+The benefit is the difference **with project − without project** of each dry day, also when it is negative. A negative day is a dry day in which the baseline recharges or keeps more water than the project, usually because the same water arrives on a different day:
+
+| | Day 1 | Day 2 | Total |
+|---|---|---|---|
+| Recharge without project | 0 mm | 1 mm | 1 mm |
+| Recharge with project | 1 mm | 0 mm | 1 mm |
+| Difference | +1 | −1 | **0** |
+| If negative days were set to zero | +1 | 0 | +1 (wrong) |
+
+The project only moved the same millimetre one day earlier, so the benefit is 0. Setting negative days to zero would count the gain and ignore the loss. If over all the dry days the project gives less water than the baseline, the result is negative: that is also real information.
+
 ## Assumptions
 
 - **ET is the reference evapotranspiration.** The balance subtracts ETos every day, without a crop coefficient or a reduction when the soil is dry.
@@ -113,10 +129,10 @@ All values in mm. I is shown as 0 on days with a negative balance: on the dry da
 
 The calculation writes in the project TS_SWY.csv (daily SPI, recharge and soil water of both scenarios, in m³) and SPI.png (monthly SPI).
 
-## Corrections and known issues
+## Notes and known issues
 
-- **Corrected with respect to the original tool** (approved 2026-11-30): the monthly totals of the SPI now use the year of each block, and the indicators are divided by the number of years of the series instead of always by 10.
-- **SPI with few years** (open): with about ten values per month, the distribution with the lowest RMSE can give extreme SPI values (for example SPI 6.2 with a generalized Pareto). The dry months are still those with SPI < 0, but the graph and the drought classes may look unrealistic.
+- **Annual values.** The monthly SPI totals use the year of each month, and both indicators are divided by the number of years of the series.
+- **SPI with few years** (known limitation): with about ten values per month, the distribution with the lowest RMSE can give extreme SPI values (for example SPI 6.2 with a generalized Pareto). The dry months are still those with SPI < 0, but the graph and the drought classes may look unrealistic.
 - **Recharge equal to zero for long periods** (open): in the test project the recharge is zero for several years in both scenarios. It is under review.
 
 ## References

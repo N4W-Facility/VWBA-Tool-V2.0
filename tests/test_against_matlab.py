@@ -128,12 +128,14 @@ class Layers(Base):
     def setUp(self):
         self.cs = REF["grid"]["cellsize"]
         self.area = REF["grid"]["BasinArea"]
+        # Real area of the pixels of each row (MATLAB RealPixelArea, use_corrections.m)
+        self.areas = arr(REF["grid"]["row_areas"]).reshape(-1, 1)
         self.table = layers.read_cn_table(DATA / "CN.csv")
         self.base = (layer("LULC"), layer("LULC_BaU"), layer("P"), layer("ETP"), layer("CN"))
 
     def test_basin_area(self):
-        mask = np.where(np.isnan(layer("LULC")), np.nan, 1)
-        self.close(basin_metrics.basin_area_m2(mask, self.cs), self.area)
+        inside = np.isfinite(layer("LULC"))
+        self.close((inside * self.areas).sum(), self.area)
 
     def test_cn_layer(self):
         self.close(layers.curve_number_layer(layer("LULC_BaU"), layer("SG"), self.table), layer("CN"))
@@ -142,21 +144,21 @@ class Layers(Base):
         # The basin mask is the one MATLAB rasterized from Basin.shp
         mask = np.where(np.isnan(arr(REF["portfolio_ap"][0]["Z"])), np.nan, 1)
         for case in REF["portfolio_ap"]:
-            result = portfolio.agricultural_portfolio(*self.base, mask, case["area"], self.cs)
+            result = portfolio.agricultural_portfolio(*self.base, mask, case["area"], self.areas)
             np.testing.assert_array_equal(result.portfolio, arr(case["Z"]), f"area {case['area']}")
 
     def test_conservation_portfolio(self):
         for case in REF["portfolio_cr"]:
-            result = portfolio.conservation_portfolio(*self.base, case["area"], self.cs, self.area)
+            result = portfolio.conservation_portfolio(*self.base, case["area"], self.areas, self.area)
             np.testing.assert_array_equal(result.portfolio, arr(case["Z"]), f"area {case['area']}")
             self.assertEqual(result.area_limited, bool(case["Check"]), f"area {case['area']}")
-            if result.area_limited:
-                expected = np.floor(case["Total"] * case["PixelArea"] / 1e4)
-                self.assertEqual(result.area_ha, expected)
+            if result.area_limited:     # the real area of the chosen pixels
+                chosen = np.broadcast_to(self.areas, result.portfolio.shape)[result.portfolio > 0]
+                self.assertEqual(result.area_ha, np.floor(min(chosen.sum(), self.area) / 1e4))
 
     def test_metrics_portfolio(self):
         for case in REF["portfolio_v2"]:
-            result = portfolio.metrics_portfolio(*self.base, case["area"], self.cs, self.area)
+            result = portfolio.metrics_portfolio(*self.base, case["area"], self.cs, self.area)  # not patched
             np.testing.assert_array_equal(result.portfolio, arr(case["Z"]), f"area {case['area']}")
             self.assertEqual(result.area_limited, bool(case["Check"]))
             if result.area_limited:
@@ -167,17 +169,18 @@ class Layers(Base):
         _, P, _, _ = series()
         ap, cr = arr(r["portfolio_ap"], np.float32), arr(r["portfolio_cr"], np.float32)
         depth = layer("Soil_Depth")
+        w = self.areas                  # area-weighted, as the corrected MATLAB functions
         actual = {
-            "CN_without": params.cn_without_practices(layer("CN")),
-            "CN_agri": params.cn_with_agricultural_practices(P, layer("CN"), ap),
-            "CN_cr": params.cn_with_conservation(layer("LULC_BaU"), layer("SG"), cr, self.table),
-            "BD": params.bulk_density_mean(layer("BD")),
+            "CN_without": params.cn_without_practices(layer("CN"), w),
+            "CN_agri": params.cn_with_agricultural_practices(P, layer("CN"), ap, w),
+            "CN_cr": params.cn_with_conservation(layer("LULC_BaU"), layer("SG"), cr, self.table, w),
+            "BD": params.bulk_density_mean(layer("BD"), w),
             "CO2e_b": params.co2e_without_practices(layer("SOC")),
             "CO2e_p": params.co2e_with_practices(layer("SOC"), ap),
-            "CC": params.field_capacity_mean(layer("CC"), depth, self.cs, self.area),
-            "PWP": params.wilting_point_mean(layer("PMP"), depth, self.cs, self.area),
-            "Smax": params.max_soil_storage_mean(layer("Smax"), depth, self.cs, self.area),
-            "Ks": params.saturated_conductivity_mean(layer("Ks")),
+            "CC": params.field_capacity_mean(layer("CC"), depth, self.cs, self.area, w),
+            "PWP": params.wilting_point_mean(layer("PMP"), depth, self.cs, self.area, w),
+            "Smax": params.max_soil_storage_mean(layer("Smax"), depth, self.cs, self.area, w),
+            "Ks": params.saturated_conductivity_mean(layer("Ks"), w),
         }
         for name, value in actual.items():
             with self.subTest(name):

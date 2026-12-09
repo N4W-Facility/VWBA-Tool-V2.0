@@ -329,8 +329,11 @@ def _infrastructure_examples() -> dict[str, str]:
                              "result": ggi.ggi3_volume_provided(500, 20.0, 365)})
     out |= _figures("ggi4", {"without": 150.0, "with": 400.0, "days": 120,
                              "result": ggi.ggi4_habitat_flow(150.0, 400.0, 120)})
-    out |= _figures("ggi5", {"area": 200.0, "without": 0.2, "with": 0.5, "times": 3,
-                             "result": ggi.ggi5_inundation(200.0, 0.2, 0.5, 3)},
+    out |= _figures("ggi5", {"area_without": 50.0, "without": 0.2, "times_without": 1,
+                             "area": 200.0, "with": 0.5, "times": 3,
+                             "v_without": ggi.inundation_volume(50.0, 0.2, 1),
+                             "v_with": ggi.inundation_volume(200.0, 0.5, 3),
+                             "result": ggi.ggi5_inundation(50.0, 0.2, 1, 200.0, 0.5, 3)},
                     {"without": 1, "with": 1})
     supply = 0.9 * 50 * 1e4 * 0.3
     out |= _figures("ggi7", {"rain": 900.0, "area": 50.0, "c": 0.3, "evaporation": 1200.0,
@@ -338,8 +341,11 @@ def _infrastructure_examples() -> dict[str, str]:
                              "supply": supply, "potential": 60_000.0,
                              "captured": min(supply, 60_000.0),
                              "pond_ha": 1.0, "evaporation_m3": 1.2 * 1.0 * 1e4,
-                             "result": ggi.ggi7_recharge(900.0, 50.0, 0.3, 1200.0, 1000.0,
-                                                         20_000.0, 3)},
+                             "result": ggi.ggi7_recharge(
+                                 annual_rain_mm=900.0, catchment_area_ha=50.0,
+                                 runoff_coefficient=0.3, evaporation_mm=1200.0,
+                                 withdrawal_m3=1000.0, storage_capacity_m3=20_000.0,
+                                 times_filled=3, water_surface_ha=1.0)},
                     {"c": 1, "result": 1})
     return out
 

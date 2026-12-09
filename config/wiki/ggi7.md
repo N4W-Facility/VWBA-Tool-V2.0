@@ -3,7 +3,7 @@
 Infiltration trenches, wells, check dams or ponds capture runoff and let it infiltrate to the aquifer. GGI7 estimates **how many cubic metres per year the structure recharges**.
 
 - **Indicator:** Recharge volume (m³/yr).
-- **Method:** Recharge Method, infiltration infrastructure, [Appendix A-4 of the VWBA guide](appendix:ggi7).
+- **Method:** Recharge Method, [Appendix A-4 of the VWBA guide](appendix:ggi7). Choose the estimation method in the tab: **Infiltration infrastructure** (the default), **Wetland ponding and infiltration** or **Groundwater storage**.
 
 ## Calculation flow
 
@@ -20,46 +20,61 @@ Infiltration trenches, wells, check dams or ponds capture runoff and let it infi
 \text{Supply} &= \frac{P}{1000} \times A \times 10,000 \times C && [\text{m}^3/\text{yr}]
 \text{Potential} &= \text{capacity} \times \text{times filled} && [\text{m}^3/\text{yr}]
 \text{Captured} &= \min(\text{Supply},\ \text{Potential}) && [\text{m}^3/\text{yr}]
-\text{Recharge} &= \text{Captured} - \text{Evaporation} - \text{Withdrawal} && [\text{m}^3/\text{yr}]
+\text{Evaporation} &= \frac{E}{1000} \times S \times 10,000 && [\text{m}^3/\text{yr}]
+\text{Recharge} &= \text{Captured} - \text{Evaporation} - \text{Withdrawal} - \text{Recharge}_{\text{without}} && [\text{m}^3/\text{yr}]
 ```
 
-What the tool subtracts as evaporation (as the original tool):
+$S$ is the water surface of the intervention. Without catchment area (projects that do not drain a catchment), the volume captured is the storage potential, as the appendix allows. The recharge without project is 0 for a new structure; write it only if the project improves an existing one (for example, by desilting a pond).
 
-```equation
-\text{Recharge} = \text{Captured} - \frac{E}{1000} - \text{Withdrawal}
-```
-
-> Known issue: E is a depth (mm). The tool converts it to metres and subtracts it from a volume **without multiplying by the surface of the structure**, so the evaporation loss is almost zero. It is listed as a possible error of the original tool, pending a decision. Until then, subtract the evaporation yourself in the withdrawal field (E / 1000 × water surface in m²), and enter 0 as evaporation.
+> Evaporation is a depth (mm): it becomes a volume only when it is multiplied by the water surface of the intervention. The catchment area is the area that drains to the intervention, not the whole basin, so you enter it. Projects saved before the water surface field existed must be calculated again after entering it.
 
 ## Parameters
 
 | Parameter | Unit | Who sets it | Where it comes from | Limits |
 |---|---|---|---|---|
 | Annual average rainfall (P) | mm/yr | Database, or you | Mean of the yearly totals of P.csv ([Climate](wiki:data-climate)) | ≥ 0 |
-| Catchment area (A) | ha | Database, or you | The database gives the area of the whole basin; replace it with the area that drains to the structure | ≥ 0 |
-| Runoff coefficient (C) | – | You | Share of the rain that runs off in that catchment | 0 to 1 |
-| Evaporation (E) | mm/yr | You | Evaporation from the water surface of the structure | ≥ 0 |
-| Withdrawal | m³/yr | You | Water taken from the structure for other uses | ≥ 0 |
+| Catchment area (A), optional | ha | You | Area that drains to the intervention, not the whole basin | ≥ 0 |
+| Runoff coefficient (C) | – | You (needed with A) | Share of the rain that runs off in that catchment | 0 to 1 |
 | Design storage capacity | m³ | You | Design of the structure | ≥ 0 |
 | Number of times filled to capacity | per year | You | Design, local experience or rainfall; 1 if unknown but it does fill | Integer ≥ 1 |
+| Annual evaporation (E) | mm/yr | You | Evaporation from open water (pan or local data); negligible in pits and wells | ≥ 0 |
+| Water surface of the intervention (S) | ha | You | Average area of open water of the structure; 0 for wells or trenches | ≥ 0 |
+| Annual withdrawal | m³/yr | You | Water taken from the structure for other uses | ≥ 0 |
+| Recharge without project, optional | m³/yr | You | Recharge of the existing structure before the project | ≥ 0 |
+
+## Other methods of the appendix
+
+```equation
+\text{Wetland:}\quad \mathrm{VWB} &= (A_{\text{with}} \times D_{\text{with}} - A_{\text{without}} \times D_{\text{without}}) \times 10,000 \times \frac{I}{1000} && [\text{m}^3/\text{yr}]
+\text{Groundwater storage:}\quad \mathrm{VWB} &= A_{\text{aquifer}} \times 10,000 \times (h_{\text{with}} - h_{\text{without}}) \times S_y && [\text{m}^3]
+```
+
+| Parameter | Method | Unit | Where it comes from | Limits |
+|---|---|---|---|---|
+| Ponded surface area without and with project ($A$) | Wetland | ha | Average ponded area of the wetland (drained or degraded in the baseline) | ≥ 0 |
+| Days of ponding per year without and with project ($D$) | Wetland | days | Average days with ponded water | 0 to 366 |
+| Infiltration rate ($I$) | Wetland | mm/day | Soil texture under the ponded area | ≥ 0 |
+| Surface area of the aquifer that benefits | Groundwater storage | ha | Area where the groundwater level rises | ≥ 0 |
+| Average saturated groundwater depth without and with project ($h$) | Groundwater storage | m | Wells or piezometers that show the change over time | ≥ 0 |
+| Specific yield ($S_y$) | Groundwater storage | 0–1 | Aquifer material (for example 0.1–0.3 for sands and gravels) | 0 to 1 |
+
+The groundwater storage method is for plugging gullies or channels and installing weirs that keep groundwater from draining, only in unconfined aquifers where the level has changed over time.
 
 ## Worked example
 
-A pond of {{ggi7.capacity}} m³ fills {{ggi7.times}} times a year. It drains {{ggi7.area}} ha with C = {{ggi7.c}} under {{ggi7.rain}} mm of rain; it loses {{ggi7.evaporation}} mm of evaporation and {{ggi7.withdrawal}} m³ are taken for livestock.
+A pond of {{ggi7.capacity}} m³ fills {{ggi7.times}} times a year. It drains {{ggi7.area}} ha with C = {{ggi7.c}} under {{ggi7.rain}} mm of rain; its {{ggi7.pond_ha}} ha of water surface lose {{ggi7.evaporation}} mm of evaporation, and {{ggi7.withdrawal}} m³ are taken for livestock.
 
 ```equation
 \text{Supply} &= \frac{ {{ggi7.rain}} }{1000} \times {{ggi7.area}} \times 10,000 \times {{ggi7.c}} = {{ggi7.supply}}\ \text{m}^3
 \text{Potential} &= {{ggi7.capacity}} \times {{ggi7.times}} = {{ggi7.potential}}\ \text{m}^3
 \text{Captured} &= \min({{ggi7.supply}},\ {{ggi7.potential}}) = {{ggi7.captured}}\ \text{m}^3
-\text{Tool:}\quad \text{Recharge} &= {{ggi7.captured}} - \frac{ {{ggi7.evaporation}} }{1000} - {{ggi7.withdrawal}} = \mathbf{ {{ggi7.result}} }\ \text{m}^3/\text{yr}
+\text{Evaporation} &= \frac{ {{ggi7.evaporation}} }{1000} \times {{ggi7.pond_ha}} \times 10,000 = {{ggi7.evaporation_m3}}\ \text{m}^3
+\text{Recharge} &= {{ggi7.captured}} - {{ggi7.evaporation_m3}} - {{ggi7.withdrawal}} = \mathbf{ {{ggi7.result}} }\ \text{m}^3/\text{yr}
 ```
-
-If the pond had a water surface of {{ggi7.pond_ha}} ha, the real evaporation loss would be ${{ggi7.evaporation}} / 1000 \times 10,000 = {{ggi7.evaporation_m3}}$ m³, which the tool does not subtract.
 
 ## Notes
 
 - **Baseline zero.** For a new structure the recharge without project is 0, so the benefit is the recharge with project (Appendix A-4).
-- For wetlands, Appendix A-4 also offers a method based on ponded area, infiltration rate and days of ponding; the tool does not implement it.
 
 ## References
 

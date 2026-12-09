@@ -138,8 +138,7 @@ def basin_mean_series(lon, lat, data, bbox, step: float = 0.05) -> np.ndarray:
     """Mean series of the grid cells inside the basin bounding box.
 
     Params:
-        lon, lat -- Cell coordinates in the order of the data columns and rows
-                    (MATLAB flips the Lat vector stored in P.mat / ETP.mat).
+        lon, lat -- Cell coordinates in the order of the data columns and rows.
         data     -- Array indexed as [lat, lon, time].
         bbox     -- (min_lon, min_lat, max_lon, max_lat) of the basin.
         step     -- Margin added until at least one cell falls inside.
@@ -152,11 +151,14 @@ def basin_mean_series(lon, lat, data, bbox, step: float = 0.05) -> np.ndarray:
         return np.where(valid, cube, 0).sum(axis=(0, 1)) / valid.sum(axis=(0, 1))
 
 
-def canopy_storage_series(precipitation, canopy_layer) -> np.ndarray:
-    """Daily canopy storage (mm): P times the mean interception (%) of the basin."""
+def canopy_storage_series(precipitation, canopy_layer, weights=None) -> np.ndarray:
+    """Daily canopy storage (mm): P times the mean interception (%) of the basin.
+
+    weights -- Optional real pixel areas: mean weighted by area (docs/estado.md).
+    """
     layer = np.array(canopy_layer, dtype=float)
     layer[layer == 0] = np.nan
-    return np.asarray(precipitation, dtype=float) * (nanmean(layer) / 100)
+    return np.asarray(precipitation, dtype=float) * (nanmean(layer, weights) / 100)
 
 
 def format_number(x: float, spec: str = "%f") -> str:

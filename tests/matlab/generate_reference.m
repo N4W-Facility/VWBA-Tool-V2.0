@@ -134,11 +134,12 @@ app = struct();
 app.ProjectPath  = project;
 app.DataBasePath = db;
 app.NameRegion   = 'XX';
-PixelArea        = (G.cellsize*110567)^2;
-app.BasinArea    = double(nnz(~outside))*PixelArea;
+% Área real de cada píxel (use_corrections.m, aprobado el 2026-12-09)
+A                = RealPixelArea(G);
+app.BasinArea    = sum(A(~outside));
 app.Area_AgriPrac.Value = 0;
 out.layers = L;
-out.grid   = struct('cellsize',G.cellsize,'BasinArea',app.BasinArea);
+out.grid   = struct('cellsize',G.cellsize,'BasinArea',app.BasinArea,'row_areas',A(:,1));
 
 %% Portafolios
 readZ = @(p) double(getfield(GRIDobj(p),'Z'));

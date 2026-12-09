@@ -6,7 +6,6 @@ import math
 import numpy as np
 from PIL import Image
 
-from .raster import Raster
 from .vector import read_shapes
 
 _TIEPOINT, _PIXEL_SCALE, _GEO_KEYS = 33922, 33550, 34735
@@ -37,22 +36,6 @@ def _thinned(data: np.ndarray) -> np.ndarray:
 
 def _rgb(color: str):
     return [int(color[i:i + 2], 16) for i in (1, 3, 5)]
-
-
-def bounds(raster: Raster) -> list[float]:
-    """[west, south, east, north] of a layer read with its real pixel size."""
-    scale = raster.geotags[_PIXEL_SCALE][1]
-    tie = raster.geotags[_TIEPOINT][1]
-    west = tie[3] - tie[0] * raster.cellsize
-    north = tie[4] + tie[1] * raster.cellsize
-    keys = raster.geotags.get(_GEO_KEYS, (None, ()))[1]
-    is_point = dict(zip(keys[4::4], keys[7::4])).get(1025) == 2
-    # A layer stored as postings but not stretched has the tie point at a pixel centre
-    if is_point and math.isclose(raster.cellsize, float(scale[0])):
-        west -= raster.cellsize / 2
-        north += raster.cellsize / 2
-    rows, cols = raster.data.shape
-    return [west, north - rows * raster.cellsize, west + cols * raster.cellsize, north]
 
 
 def data_url(rgba: np.ndarray) -> str:

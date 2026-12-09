@@ -3,7 +3,7 @@
 Stormwater practices (BMPs) such as rain gardens, bioretention, green roofs, permeable pavement, swales or detention ponds intercept runoff before it reaches the drainage system. GGI1 estimates **how many cubic metres per year the practice captures**.
 
 - **Indicator:** Volume captured (m³/yr).
-- **Method:** Volume Captured Method, Runoff Reduction approach of Hirschman et al., [Appendix A-5 of the VWBA guide](appendix:ggi1).
+- **Method:** Volume Captured Method, [Appendix A-5 of the VWBA guide](appendix:ggi1). Choose the estimation method in the tab: **Stormwater BMP** (Runoff Reduction approach of Hirschman et al., the default), **Waterbody restoration or protection** or **Sediment removed**.
 
 ## Calculation flow
 
@@ -31,6 +31,23 @@ P is the mean annual rainfall (mm), A the area draining to the practice (ha), C 
 | Runoff reduction factor (RRF) | – | You | Share of the runoff that the practice removes; tables by practice in Hirschman et al. (2008) | 0 to 1 |
 
 If the area mixes pervious and impervious surfaces, the appendix computes the supply of each surface with its own coefficient and adds them; in the tool, enter the area-weighted coefficient.
+
+## Other methods of the appendix
+
+For aquatic habitat restoration or protection (dredging, desilting, removal of invasive species, agreements that keep a wetland from being drained), Appendix A-5 compares the volume stored with project and in the baseline:
+
+```equation
+\text{Waterbody:}\quad \mathrm{VWB} &= (A_{\text{with}} \times d_{\text{with}} - A_{\text{without}} \times d_{\text{without}}) \times 10,000 && [\text{m}^3]
+\text{Sediment removed:}\quad \mathrm{VWB} &= \text{volume of sediment removed} && [\text{m}^3]
+```
+
+| Parameter | Method | Unit | Where it comes from | Limits |
+|---|---|---|---|---|
+| Surface area of the waterbody without and with project ($A$) | Waterbody | ha | Average conditions (maps, images, survey) | ≥ 0 |
+| Average water depth without and with project ($d$) | Waterbody | m | Bathymetry, design or survey | ≥ 0 |
+| Volume of sediment removed | Sediment removed | m³ | Dredging records; it is the increase of the storage capacity | ≥ 0 |
+
+For protection, the baseline is what would happen without the project (for example, the wetland drained for cropland); document why that loss is likely. Contaminated sediment must be managed safely.
 
 ## Worked example
 

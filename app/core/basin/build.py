@@ -17,8 +17,9 @@ import numpy as np
 from osgeo import gdal, ogr
 
 from .. import basin_metrics, layers
-from ..numeric import DEG_TO_M, matlab_round, pixel_area_deg
+from ..numeric import DEG_TO_M, cell_areas_m2, matlab_round
 from ..project import (
+    AREA_BASIS,
     BASIC,
     DEFAULT_PORTFOLIO,
     PORTFOLIO_DIR,
@@ -34,6 +35,7 @@ from .figure import save_basin_figure
 from .grid import Grid, Source, blocks, create, wgs84
 from .series import basin_series
 from .utm import UtmGrid, sample
+from .wetlands import WETLAND_BASIS, wetland_area_m2
 
 gdal.UseExceptions()
 ogr.UseExceptions()
@@ -88,6 +90,12 @@ class Builder:
             self.check()
             yield window
 
+    def row_areas(self, window) -> np.ndarray:
+        """Real area (m2) of the pixels of each row of a block, shape (rows, 1)."""
+        row, height = window[1], window[3]
+        edges = self.grid.north - (row + np.arange(height + 1)) * self.grid.dy
+        return cell_areas_m2(edges[:-1], edges[1:], self.grid.dx)[:, None]
+
     def mask(self, window) -> np.ndarray:
         return self._mask.GetRasterBand(1).ReadAsArray(*window) == 1
 
@@ -95,7 +103,8 @@ class Builder:
         """Write a layer block by block.
 
         make(window, lons, lats) -> float32 block; pixels outside the basin become NaN.
-        visit(block) -- optional, to accumulate statistics.
+        visit(block, areas) -- optional, to accumulate statistics; areas is the
+                               real area (m2) of the pixels of each row (rows, 1).
         """
         target = create(self.path(name), self.grid)
         band = target.GetRasterBand(1)
@@ -105,7 +114,7 @@ class Builder:
             data[~self.mask(window)] = np.nan
             band.WriteArray(data, col, row)
             if visit:
-                visit(data)
+                visit(data, self.row_areas(window))
         target.FlushCache()
 
     def clip(self, name: str, change=None, visit=None) -> None:
@@ -142,8 +151,11 @@ class Builder:
         self.grid = self.grid.window(int(cols[0]), int(rows[0]),
                                      int(cols[-1] - cols[0] + 1), int(rows[-1] - rows[0] + 1))
         self._rasterize_mask()
-        count = sum(int(self.mask(w).sum()) for w in self.each_block())
-        self.basin["area_m2"] = float(count * pixel_area_deg(self.grid.dx))
+        # Corrected (docs/estado.md): real area of each pixel on the WGS84
+        # ellipsoid; MATLAB used (size x 110 567 m)^2 for every pixel
+        self.basin["area_m2"] = float(sum((self.mask(w) * self.row_areas(w)).sum()
+                                          for w in self.each_block()))
+        self.basin["area_basis"] = AREA_BASIS
 
     def _vector(self, geometry):
         """In-memory layer with one geometry."""
@@ -220,10 +232,17 @@ class Builder:
     def lakes(self):
         total = [0.0]
 
-        def add(data):
+        def add(data, _areas):
             total[0] += float(np.nansum(data.astype(float)))
         self.clip("Lakes", visit=add)
-        self.basin["lakes_area_m2"] = basin_metrics.lakes_area_m2(np.array([total[0]]))
+        wetlands = self.db.path("Wetlands", self.region)
+        if wetlands.is_file():
+            # Corrected (docs/estado.md): density layer of GLWD v2 at its own
+            # resolution times the real area of each cell
+            self.basin["lakes_area_m2"] = wetland_area_m2(wetlands, self.geometry)
+            self.basin["lakes_basis"] = WETLAND_BASIS
+        else:      # database without the layer: method of the MATLAB tool
+            self.basin["lakes_area_m2"] = basin_metrics.lakes_area_m2(np.array([total[0]]))
 
     def elevation_and_slope(self):
         self.clip("DEM")
@@ -252,7 +271,7 @@ class Builder:
     def land_cover(self):
         self.counts = np.zeros(len(layers.LULC_CLASSES), np.int64)
 
-        def add(data):
+        def add(data, _areas):
             self.counts += layers.class_counts(data)
         self.clip("LULC", visit=add)
         self.clip("LULC_BaU")
@@ -303,10 +322,12 @@ class Builder:
         self.write("SOC", soc)
         total = [0.0, 0]
 
-        def add(data):                      # mean of the interception, zeros excluded
-            valid = data[~np.isnan(data) & (data != 0)]
-            total[0] += float(valid.astype(float).sum())
-            total[1] += valid.size
+        def add(data, areas):               # mean of the interception, zeros excluded
+            # Corrected (docs/estado.md): weighted by the real area of the pixels
+            valid = ~np.isnan(data) & (data != 0)
+            weights = np.broadcast_to(areas, data.shape)[valid]
+            total[0] += float((data[valid].astype(float) * weights).sum())
+            total[1] += float(weights.sum())
         self.write("CS", lambda w, x, y: layers.canopy_storage_layer(
             self.read("LULC", w), self.read("SG", w), table), visit=add)
         self.canopy_mean = total[0] / total[1] if total[1] else np.nan
@@ -314,10 +335,10 @@ class Builder:
     def series(self):
         west, east, south, north = self.geometry.GetEnvelope()
         bbox = (west, south, east, north)
-        dates, rain = basin_series(self.db.root / "P" / "P.mat", bbox)
+        dates, rain = basin_series(self.db.root / "P" / "Daily", bbox)
         write_time_series(self.biophysic / "P.csv", dates, rain, "Precipitation (mm)")
         self.check()
-        et_dates, et = basin_series(self.db.root / "ETP" / "ETP.mat", bbox)
+        et_dates, et = basin_series(self.db.root / "ETP" / "Daily", bbox)
         write_time_series(self.biophysic / "ETP.csv", et_dates, et, "Evapotranspiration (mm)")
         canopy = canopy_storage_series(rain, np.array([self.canopy_mean]))
         write_time_series(self.biophysic / "CS.csv", dates, canopy, "Canopy Storage (mm)")

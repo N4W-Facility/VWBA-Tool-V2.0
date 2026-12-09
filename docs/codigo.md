@@ -17,9 +17,9 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `spi.py` | `Index_SPI.m` | Índice de precipitación estandarizado (12 distribuciones) |
 | `indicators/agricultural.py` | botones AP1–AP3 | Prácticas agrícolas |
 | `indicators/demand.py` | botones WCN1–WCN5 | Gestión de la demanda |
-| `indicators/infrastructure.py` | botones GGI1–GGI7 | Infraestructura verde y gris |
+| `indicators/infrastructure.py` | botones GGI1–GGI7 | Infraestructura verde y gris, con los métodos de los apéndices A-3, A-4, A-5, A-6 y A-12 y las correcciones de GGI5 y GGI7 |
 | `indicators/conservation.py` | botones CR, `Plot_TS_SWY.m` | Escorrentía evitada, recarga, agua en el suelo, `TS_SWY.csv` |
-| `indicators/wash.py` | botones WASH | Los 2 indicadores WASH |
+| `indicators/wash.py` | botones WASH | Los 2 indicadores WASH: son las funciones de GGI3 y GGI2 (mismos apéndices y métodos) |
 | `indicators/common.py` | — | Cálculos compartidos y factores de conversión |
 | `parameters/` | `CN_*`, `BD_*`, `CO2e_*`, `CC_Avg`, `PWP_Avg`, `Smax_Avg`, `Ks_Avg` | Parámetros promedio de la cuenca ("Global Database") |
 | `layers.py` | `ClipInfo.m` | Capas de CN, carbono y almacenamiento en dosel |
@@ -29,9 +29,9 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `timeseries.py` | `Read_TS`, `Processing_TS_*` | Lectura y escritura de series, promedio sobre la cuenca. `check_series_file` revisa, más estricto que `Read_TS`, las series que elige el usuario |
 | `plots.py` | `Plot_TS_SWY.m` | Figura `SPI.png` |
 | `report/` | `CreateReport.m`, `App_4_Report` | Métricas TNC, reporte HTML y `Report.csv` |
-| `numeric.py` | — | Redondeo, promedios y áreas como en MATLAB |
+| `numeric.py` | — | Redondeo y promedios como en MATLAB; área real de los píxeles (`cell_areas_m2`, elipsoide WGS84) y promedio ponderado (`nanmean(x, weights)`) |
 | `actions.py` | callbacks de `App_1_VWBA_Tools` | Lo que hace cada botón: *Database*, calcular, portafolio y reporte |
-| `project.py`, `raster.py` | — | Carpeta del proyecto, `project.json` y GeoTIFF (con Pillow) |
+| `project.py`, `raster.py` | — | Carpeta del proyecto, `project.json` y GeoTIFF (con Pillow). `raster.bounds` y `raster.cell_areas` (área real por fila); `Project.cell_areas(nombre)`; `Project._upgrade_area` recalcula el área de los proyectos guardados |
 | `settings.py` | — | Carpeta de la base de datos y último proyecto. `database_missing()` dice qué le falta a la base para crear cuencas (sin GDAL, rápido); sus listas siguen a `basin/database.py` (lo verifica `tests/test_basin.py`) |
 
 La plantilla del reporte está en `config/report/`.
@@ -60,7 +60,11 @@ Las actividades salen de `config/blocks.json` (bloques, pestañas y textos de MA
 | Clave de un campo | Significado |
 |---|---|
 | `key` | Nombre del parámetro de la función de cálculo |
-| `type` | `number` (por defecto), `series` (CSV) o `fractions` |
+| `type` | `number` (por defecto), `series` (CSV), `fractions` o `choice` (selector de método) |
+| `options` | Opciones de un `choice`: `value`, `label` y `formula` (se muestra bajo el selector) |
+| `when` | `{clave del choice: [valores]}`: el campo solo se muestra, se revisa y se pasa con esas opciones (`actions.applicable_inputs`) |
+| `optional` | Se puede dejar vacío; la función recibe `None` |
+| `default` | Valor inicial; en un `choice`, la opción usada si el proyecto no la tiene guardada |
 | `min`, `max` | Límites (incluidos), tomados de MATLAB o del apéndice |
 | `min_exclusive` | El mínimo no se permite (por ejemplo, CN > 0) |
 | `integer` | Solo números enteros (conteos) |
@@ -146,9 +150,12 @@ Las correcciones respecto a MATLAB están en [estado.md](estado.md#errores-de-ma
 | `grid.py` | Mallas y lectura por bloques | `resample`, `crop` |
 | `utm.py` | Malla UTM de 300 m para áreas y personas | `reproject2utm` |
 | `build.py` | Capas, cifras y archivos del proyecto | `ClipInfo.m` |
-| `series.py` | Series desde `P.mat` y `ETP.mat` | `Processing_TS_*.m` |
+| `series.py` | Series desde `P/Daily` y `ETP/Daily` (netCDF por año; `tools/build_climate.py`) | `Processing_TS_*.m` |
 | `figure.py` | `Basin.png` | `PlotBasin` |
 | `picker.py` | Países, relieve y ríos del mapa para elegir el punto | — |
+| `wetlands.py` | Área de humedales: densidad de `Wetlands/` × área real, en la malla de la capa; actualiza proyectos guardados | `ClipInfo.m` (con otra capa) |
+
+`tools/build_wetlands.py` genera la capa `Wetlands/` de la base desde GLWD v2 ([datos.md](datos.md)).
 
 Detalle, diferencias y rendimiento en [cuencas.md](cuencas.md). GDAL en Python: mantener una referencia al *dataset* mientras se usa una banda o capa.
 

@@ -18,8 +18,9 @@ from pathlib import Path
 import numpy as np
 
 from .layers import LULC_CLASSES, class_counts
-from .maps import LAND_COVER, bounds
+from .maps import LAND_COVER
 from .project import Project
+from .raster import bounds, cell_areas
 
 CONTINENTS = {"AF": "Africa", "AS": "Asia", "AU": "Australasia", "EU": "Europe",
               "GR": "Greenland", "NA": "North America", "OC": "Oceania",
@@ -61,9 +62,14 @@ def land_cover(project: Project) -> list[dict]:
 
 
 def _layer_mean(project: Project, name: str) -> float | None:
-    data = project.layer(name).astype(float)
+    """Mean over the basin weighted by the real area of each pixel."""
+    layer = project.raster(name)
+    data = layer.data.astype(float)
     valid = np.isfinite(data)
-    return float(data[valid].mean()) if valid.any() else None
+    if not valid.any():
+        return None
+    weights = np.broadcast_to(cell_areas(layer), data.shape)[valid]
+    return float(np.sum(data[valid] * weights) / np.sum(weights))
 
 
 def _monthly(path: Path):

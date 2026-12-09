@@ -6,36 +6,134 @@
       "label": "GGI1 – Volume captured",
       "inputs": [
         {
+          "key": "method",
+          "label": "Estimation method",
+          "type": "choice",
+          "default": "stormwater",
+          "options": [
+            {
+              "value": "stormwater",
+              "label": "Stormwater BMP (runoff reduction)",
+              "formula": "Volume = rain / 1000 × area × 10000 × runoff coefficient × reduction factor"
+            },
+            {
+              "value": "waterbody",
+              "label": "Waterbody restoration or protection (area × depth)",
+              "formula": "Volume = (area with × depth with − area without × depth without) × 10000"
+            },
+            {
+              "value": "sediment",
+              "label": "Sediment removed (dredging, desilting)",
+              "formula": "Volume = volume of sediment removed"
+            }
+          ]
+        },
+        {
           "key": "annual_rain_mm",
           "label": "Annual average rainfall",
           "unit": "mm",
           "min": 0,
-          "source": "annual_rain"
+          "source": "annual_rain",
+          "when": {
+            "method": [
+              "stormwater"
+            ]
+          }
         },
         {
           "key": "area_ha",
-          "label": "Surface area",
+          "label": "Surface area draining to the BMP",
           "unit": "ha",
-          "min": 0
+          "min": 0,
+          "when": {
+            "method": [
+              "stormwater"
+            ]
+          }
         },
         {
           "key": "runoff_coefficient",
           "label": "Runoff coefficient",
           "unit": "Ad",
           "min": 0,
-          "max": 1
+          "max": 1,
+          "when": {
+            "method": [
+              "stormwater"
+            ]
+          }
         },
         {
           "key": "runoff_reduction_factor",
           "label": "Runoff reduction factor",
           "unit": "Ad",
           "min": 0,
-          "max": 1
+          "max": 1,
+          "when": {
+            "method": [
+              "stormwater"
+            ]
+          }
+        },
+        {
+          "key": "area_without_ha",
+          "label": "Surface area of the waterbody without project",
+          "unit": "ha",
+          "min": 0,
+          "when": {
+            "method": [
+              "waterbody"
+            ]
+          }
+        },
+        {
+          "key": "depth_without_m",
+          "label": "Average water depth without project",
+          "unit": "m",
+          "min": 0,
+          "when": {
+            "method": [
+              "waterbody"
+            ]
+          }
+        },
+        {
+          "key": "area_with_ha",
+          "label": "Surface area of the waterbody with project",
+          "unit": "ha",
+          "min": 0,
+          "when": {
+            "method": [
+              "waterbody"
+            ]
+          }
+        },
+        {
+          "key": "depth_with_m",
+          "label": "Average water depth with project",
+          "unit": "m",
+          "min": 0,
+          "when": {
+            "method": [
+              "waterbody"
+            ]
+          }
+        },
+        {
+          "key": "sediment_removed_m3",
+          "label": "Volume of sediment removed",
+          "unit": "m³",
+          "min": 0,
+          "when": {
+            "method": [
+              "sediment"
+            ]
+          }
         }
       ],
       "method": {
-        "title": "Volume Captured Method",
-        "body": "Volume = rain / 1000 × area × 10000 × runoff coefficient × reduction factor"
+        "title": "Volume Captured Method (Appendix A-5)",
+        "body": "Stormwater BMP (default): Volume = rain / 1000 × area × 10000 × runoff coefficient × reduction factor. The baseline is 0, as the appendix assumes for stormwater BMPs.\nWaterbody restoration or protection: Volume = (area with × depth with − area without × depth without) × 10000\nSediment removed: Volume = volume of sediment removed (increased storage capacity)\n\nThe formula of the chosen method is shown under the selector."
       },
       "indicators": {
         "ggi1": "Volume captured"
@@ -46,10 +144,110 @@
       "label": "GGI2 – Volume treated",
       "inputs": [
         {
+          "key": "method",
+          "label": "Annual volume from",
+          "type": "choice",
+          "default": "metered",
+          "options": [
+            {
+              "value": "metered",
+              "label": "Metered or known annual volume",
+              "formula": "Volume = annual volume × mean fraction improved"
+            },
+            {
+              "value": "capacity",
+              "label": "Design capacity of the system",
+              "formula": "Volume = (flow × hours × 3600 × days / 1000) × mean fraction improved"
+            },
+            {
+              "value": "beneficiaries",
+              "label": "Number of beneficiaries",
+              "formula": "Volume = (beneficiaries × per-capita volume × days / 1000) × mean fraction improved; if the design capacity is given, the lower annual volume of both"
+            }
+          ]
+        },
+        {
           "key": "annual_volume_m3",
           "label": "Annual volume of water treated",
           "unit": "m³",
-          "min": 0
+          "min": 0,
+          "when": {
+            "method": [
+              "metered"
+            ]
+          }
+        },
+        {
+          "key": "flow_ls",
+          "label": "Design (treatment or pumping) capacity",
+          "unit": "L/s",
+          "min": 0,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "hours_per_day",
+          "label": "Average operating time",
+          "unit": "h/day",
+          "min": 0,
+          "max": 24,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "beneficiaries",
+          "label": "Number of direct beneficiaries",
+          "unit": "people",
+          "min": 0,
+          "integer": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "per_capita_l_day",
+          "label": "Per-capita volume treated",
+          "unit": "L/person/day",
+          "default": 22,
+          "min": 0,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "duration_days",
+          "label": "Days active per year",
+          "unit": "days",
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "capacity",
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "design_capacity_m3",
+          "label": "Design capacity (optional: caps the volume)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
         },
         {
           "key": "fractions_improved",
@@ -59,8 +257,8 @@
         }
       ],
       "method": {
-        "title": "Volume Treated Method",
-        "body": "Volume = annual volume × mean fraction improved"
+        "title": "Volume Treated Method (Appendix A-6)",
+        "body": "Volume = annual volume treated × mean fraction improved\n\nThe mean is (1/Nchallenges) × Σ fraction improved, with one fraction (0 to 1) per water quality challenge: improvement by the activity / improvement needed.\n\nThe annual volume treated is metered when possible (default). Otherwise it is the design capacity × operating time, or beneficiaries × per-capita volume × days; when both are known, the appendix counts the lower one. Per-capita volume: 22 L/person/day is the appendix example for minimum hygiene and a conventional flushing toilet (Sphere Association, 2018)."
       },
       "indicators": {
         "ggi2": "Volume treated"
@@ -71,31 +269,158 @@
       "label": "GGI3 – Volume provided (supply)",
       "inputs": [
         {
+          "key": "method",
+          "label": "Estimation method",
+          "type": "choice",
+          "default": "beneficiaries",
+          "options": [
+            {
+              "value": "beneficiaries",
+              "label": "Number of beneficiaries",
+              "formula": "Volume = beneficiaries × availability × days / 1000; if the supply capacity is given, the lower of both"
+            },
+            {
+              "value": "metered",
+              "label": "Metered volume",
+              "formula": "Volume = metered annual volume"
+            },
+            {
+              "value": "capacity",
+              "label": "System capacity (pipes and pumps)",
+              "formula": "Volume = flow × hours × 3600 × days / 1000"
+            },
+            {
+              "value": "rainwater",
+              "label": "Rainwater harvesting",
+              "formula": "Volume = storage capacity × times filled per year; if the available supply is given, the lower of both"
+            }
+          ]
+        },
+        {
           "key": "beneficiaries",
           "label": "Number of beneficiaries",
           "unit": "people",
-          "default": 1,
           "min": 1,
-          "integer": true
+          "integer": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          },
+          "default": 1
         },
         {
           "key": "per_capita_l_day",
           "label": "Required per-capita availability",
           "unit": "L/person/day",
           "min": 0,
-          "source": "per_capita_default"
+          "source": "per_capita_default",
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "metered_volume_m3",
+          "label": "Metered volume provided",
+          "unit": "m³/yr",
+          "min": 0,
+          "when": {
+            "method": [
+              "metered"
+            ]
+          }
+        },
+        {
+          "key": "flow_ls",
+          "label": "Delivery or pumping capacity (or average flow)",
+          "unit": "L/s",
+          "min": 0,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "hours_per_day",
+          "label": "Operating time",
+          "unit": "h/day",
+          "min": 0,
+          "max": 24,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
         },
         {
           "key": "duration_days",
-          "label": "Project duration",
+          "label": "Days of access or operation per year",
           "unit": "days",
+          "min": 1,
+          "max": 366,
+          "when": {
+            "method": [
+              "beneficiaries",
+              "capacity"
+            ]
+          },
+          "default": 1
+        },
+        {
+          "key": "supply_capacity_m3",
+          "label": "Supply capacity (optional: caps the volume)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "storage_capacity_m3",
+          "label": "Storage capacity of the system",
+          "unit": "m³",
+          "min": 0,
+          "when": {
+            "method": [
+              "rainwater"
+            ]
+          }
+        },
+        {
+          "key": "fills_per_year",
+          "label": "Times filled to capacity per year",
+          "unit": "times/yr",
           "default": 1,
-          "min": 1
+          "min": 1,
+          "integer": true,
+          "when": {
+            "method": [
+              "rainwater"
+            ]
+          }
+        },
+        {
+          "key": "available_supply_m3",
+          "label": "Available supply from rainfall (optional: caps the volume)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "rainwater"
+            ]
+          }
         }
       ],
       "method": {
-        "title": "Volume Provided Method",
-        "body": "Volume = beneficiaries × availability × duration / 1000"
+        "title": "Volume Provided Method (Appendix A-3)",
+        "body": "Average annual volume of water provided. Metering is preferred; if it is not possible, choose another estimation method. The formula of the chosen method is shown under the selector.\n\nBeneficiaries (default): Volume = beneficiaries × availability × days / 1000, capped by the supply capacity if it is given\nMetered: Volume = metered annual volume\nSystem capacity: Volume = flow × hours × 3600 × days / 1000\nRainwater harvesting: Volume = storage capacity × times filled per year, capped by the available supply if it is given\n\nDefault availability: 20 L/person/day for full access (WHO/UNICEF); about 2–3 L/person/day for limited access (schools, community centres)."
       },
       "indicators": {
         "ggi3": "Volume provided"
@@ -106,10 +431,40 @@
       "label": "GGI4 – Volume provided (habitat)",
       "inputs": [
         {
+          "key": "method",
+          "label": "Estimation method",
+          "type": "choice",
+          "default": "flow",
+          "options": [
+            {
+              "value": "flow",
+              "label": "Change of minimum flow (same duration)",
+              "formula": "Volume = (flow with − flow without) × days × 86400 / 1000"
+            },
+            {
+              "value": "conditions",
+              "label": "Minimum flow and duration for each condition",
+              "formula": "Volume = (flow with × days with − flow without × days without) × 86400 / 1000"
+            }
+          ]
+        },
+        {
           "key": "flow_without_ls",
           "label": "Minimum flow of ecological significance without project",
           "unit": "L/s",
           "min": 0
+        },
+        {
+          "key": "days_without",
+          "label": "Days per year with the minimum flow without project",
+          "unit": "days",
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "conditions"
+            ]
+          }
         },
         {
           "key": "flow_with_ls",
@@ -118,16 +473,33 @@
           "min": 0
         },
         {
+          "key": "days_with",
+          "label": "Days per year with the minimum flow with project",
+          "unit": "days",
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "conditions"
+            ]
+          }
+        },
+        {
           "key": "duration_days",
-          "label": "Project duration",
+          "label": "Duration of the period of ecological significance",
           "unit": "days",
           "default": 1,
-          "min": 1
+          "min": 1,
+          "when": {
+            "method": [
+              "flow"
+            ]
+          }
         }
       ],
       "method": {
-        "title": "Habitat Volume Method",
-        "body": "Volume = (with − without) × duration × 86400 / 1000"
+        "title": "Habitat Volume Method (Appendix A-12)",
+        "body": "Volume provided = minimum flow during the period of ecological significance × flow duration; VWB = volume with project − volume baseline.\n\nChange of minimum flow (default): Volume = (with − without) × duration × 86400 / 1000\nFlow and duration for each condition: Volume = (flow with × days with − flow without × days without) × 86400 / 1000\n\nClaim only the minimum flow the target species needs, not the full volume of the water body."
       },
       "indicators": {
         "ggi4": "Volume provided"
@@ -138,8 +510,8 @@
       "label": "GGI5 – Inundation",
       "inputs": [
         {
-          "key": "area_ha",
-          "label": "Surface area inundated",
+          "key": "area_without_ha",
+          "label": "Surface area inundated without project (baseline)",
           "unit": "ha",
           "min": 0
         },
@@ -150,23 +522,37 @@
           "min": 0
         },
         {
+          "key": "inundations_without",
+          "label": "Average number of inundations per year without project",
+          "unit": "times/yr",
+          "default": 1,
+          "min": 0,
+          "integer": true
+        },
+        {
+          "key": "area_with_ha",
+          "label": "Surface area inundated with project",
+          "unit": "ha",
+          "min": 0
+        },
+        {
           "key": "depth_with_m",
           "label": "Average water depth with project",
           "unit": "m",
           "min": 0
         },
         {
-          "key": "inundations",
-          "label": "Average number of inundations",
-          "unit": "Ad",
+          "key": "inundations_with",
+          "label": "Average number of inundations per year with project",
+          "unit": "times/yr",
           "default": 1,
           "min": 1,
           "integer": true
         }
       ],
       "method": {
-        "title": "Increased or Maintained Inundation",
-        "body": "Volume = area × 10000 × (depth without − depth with) × inundations\n\nSame sign as the MATLAB tool."
+        "title": "Increased or Maintained Inundation (Appendix A-11)",
+        "body": "Inundation volume = area × 10000 × average depth × number of inundations per year\nVWB = volume with project − volume without project\n\nThe benefit is the water that inundates the floodplain, oxbow lake or wetland again (reconnection) or keeps inundating it (protection). Each condition has its own area, depth and number of inundations; a disconnected floodplain may have 0 inundations without project. A negative result means the project reduces the inundation."
       },
       "indicators": {
         "ggi5": "Inundation volume"
@@ -239,56 +625,240 @@
       "label": "GGI7 – Recharge",
       "inputs": [
         {
+          "key": "method",
+          "label": "Estimation method",
+          "type": "choice",
+          "default": "infiltration",
+          "options": [
+            {
+              "value": "infiltration",
+              "label": "Infiltration infrastructure (supply and storage)",
+              "formula": "Recharge = min(supply, potential) − evaporation / 1000 × water surface × 10000 − withdrawal − baseline recharge"
+            },
+            {
+              "value": "wetland",
+              "label": "Wetland ponding and infiltration",
+              "formula": "Recharge = (ponded area with × days with − ponded area without × days without) × 10000 × infiltration rate / 1000"
+            },
+            {
+              "value": "groundwater",
+              "label": "Groundwater storage (plugging gullies, weirs)",
+              "formula": "Recharge = aquifer area × 10000 × (depth with − depth without) × specific yield"
+            }
+          ]
+        },
+        {
           "key": "annual_rain_mm",
           "label": "Annual average rainfall",
           "unit": "mm",
           "min": 0,
-          "source": "annual_rain"
+          "source": "annual_rain",
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
         },
         {
           "key": "catchment_area_ha",
-          "label": "Catchment area",
+          "label": "Catchment area draining to the intervention (optional)",
           "unit": "ha",
           "min": 0,
-          "source": "basin_area_ha"
+          "optional": true,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
         },
         {
           "key": "runoff_coefficient",
-          "label": "Runoff coefficient",
+          "label": "Runoff coefficient of that catchment (optional)",
           "unit": "Ad",
           "min": 0,
-          "max": 1
-        },
-        {
-          "key": "evaporation_mm",
-          "label": "Evaporation",
-          "unit": "mm",
-          "min": 0
-        },
-        {
-          "key": "withdrawal_m3",
-          "label": "Withdrawal",
-          "unit": "m³",
-          "min": 0
+          "max": 1,
+          "optional": true,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
         },
         {
           "key": "storage_capacity_m3",
           "label": "Design storage capacity",
           "unit": "m³",
-          "min": 0
+          "min": 0,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
         },
         {
           "key": "times_filled",
           "label": "Number of times filled to capacity",
-          "unit": "Ad",
+          "unit": "times/yr",
           "default": 1,
           "min": 1,
-          "integer": true
+          "integer": true,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
+        },
+        {
+          "key": "evaporation_mm",
+          "label": "Annual evaporation from the water surface",
+          "unit": "mm/yr",
+          "min": 0,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
+        },
+        {
+          "key": "water_surface_ha",
+          "label": "Water surface of the intervention",
+          "unit": "ha",
+          "min": 0,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
+        },
+        {
+          "key": "withdrawal_m3",
+          "label": "Annual withdrawal from the intervention",
+          "unit": "m³/yr",
+          "min": 0,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
+        },
+        {
+          "key": "baseline_recharge_m3",
+          "label": "Recharge without project (optional, 0 if empty)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "infiltration"
+            ]
+          }
+        },
+        {
+          "key": "infiltration_mm_day",
+          "label": "Infiltration rate of the soil under the ponded area",
+          "unit": "mm/day",
+          "min": 0,
+          "when": {
+            "method": [
+              "wetland"
+            ]
+          }
+        },
+        {
+          "key": "ponded_area_without_ha",
+          "label": "Ponded surface area without project",
+          "unit": "ha",
+          "min": 0,
+          "when": {
+            "method": [
+              "wetland"
+            ]
+          }
+        },
+        {
+          "key": "ponding_days_without",
+          "label": "Days of ponding per year without project",
+          "unit": "days",
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "wetland"
+            ]
+          }
+        },
+        {
+          "key": "ponded_area_with_ha",
+          "label": "Ponded surface area with project",
+          "unit": "ha",
+          "min": 0,
+          "when": {
+            "method": [
+              "wetland"
+            ]
+          }
+        },
+        {
+          "key": "ponding_days_with",
+          "label": "Days of ponding per year with project",
+          "unit": "days",
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "wetland"
+            ]
+          }
+        },
+        {
+          "key": "aquifer_area_ha",
+          "label": "Surface area of the aquifer that benefits",
+          "unit": "ha",
+          "min": 0,
+          "when": {
+            "method": [
+              "groundwater"
+            ]
+          }
+        },
+        {
+          "key": "groundwater_without_m",
+          "label": "Average saturated groundwater depth without project",
+          "unit": "m",
+          "min": 0,
+          "when": {
+            "method": [
+              "groundwater"
+            ]
+          }
+        },
+        {
+          "key": "groundwater_with_m",
+          "label": "Average saturated groundwater depth with project",
+          "unit": "m",
+          "min": 0,
+          "when": {
+            "method": [
+              "groundwater"
+            ]
+          }
+        },
+        {
+          "key": "specific_yield",
+          "label": "Specific yield of the aquifer",
+          "unit": "0–1",
+          "min": 0,
+          "max": 1,
+          "when": {
+            "method": [
+              "groundwater"
+            ]
+          }
         }
       ],
       "method": {
-        "title": "Recharge Volume Method",
-        "body": "Supply = rain / 1000 × area × 10000 × coefficient\nPotential = capacity × times filled\nRecharge = min(supply, potential) − evaporation / 1000 − withdrawal"
+        "title": "Recharge Method (Appendix A-4)",
+        "body": "Infiltration infrastructure (default):\nSupply = rain / 1000 × catchment area × 10000 × runoff coefficient\nPotential = design capacity × times filled per year\nRecharge = min(supply, potential) − evaporation / 1000 × water surface × 10000 − withdrawal − baseline recharge\nWithout catchment area, the volume captured is the storage potential, as the appendix allows.\n\nWetland ponding: Recharge = ponded area × infiltration rate × days of ponding, with project − baseline\nGroundwater storage: Recharge = aquifer area × change of saturated depth × specific yield (unconfined aquifers where the groundwater level has changed)"
       },
       "indicators": {
         "ggi7": "Recharge volume"

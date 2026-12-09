@@ -3,7 +3,7 @@
 Constructed wetlands, bioretention basins or wastewater treatment plants take polluted water and return it cleaner. GGI2 estimates **how many cubic metres per year are treated to the target quality**, counting only the share of the target that is met.
 
 - **Indicator:** Volume treated (m³/yr).
-- **Method:** Volume Treated Method, [Appendix A-6 of the VWBA guide](appendix:ggi2).
+- **Method:** Volume Treated Method, [Appendix A-6 of the VWBA guide](appendix:ggi2). Choose in the tab where the annual volume comes from; **Metered or known annual volume** is the default. The methods are the same as in [WASH – Volume treated](wiki:wash_treated).
 - **Data:** every value is yours; none comes from the database.
 
 ## Before using it
@@ -22,13 +22,23 @@ Appendix A-6 asks for four steps:
 \mathrm{VWB} &= V \cdot \frac{1}{N} \sum_{i=1}^{N} \mathrm{FI}_i && [\text{m}^3/\text{yr}]
 ```
 
-$V$ is the annual volume treated and $N$ the number of challenges. $(1/N) \sum_i \mathrm{FI}_i$ is the mean of the fractions.
+$V$ is the annual volume treated and $N$ the number of challenges. $(1/N) \sum_i \mathrm{FI}_i$ is the mean of the fractions. $V$ is metered when possible; otherwise:
+
+```equation
+\text{Design capacity:}\quad V &= \frac{Q \times \text{hours} \times 3600 \times \text{days}}{1000} && [\text{m}^3/\text{yr}]
+\text{Beneficiaries:}\quad V &= \min\left(\frac{\text{beneficiaries} \times \text{litres per person per day} \times \text{days}}{1000},\ \text{design capacity}\right) && [\text{m}^3/\text{yr}]
+```
+
+The design capacity of the beneficiaries method is optional: the appendix counts the lower volume when both apply.
 
 ## Parameters
 
 | Parameter | Unit | Who sets it | Where it comes from | Limits |
 |---|---|---|---|---|
-| Annual volume of water treated (V) | m³/yr | You | Meter; or design capacity × time at capacity; or beneficiaries × litres per person × days | ≥ 0 |
+| Annual volume of water treated (V) | m³/yr | You (Metered method) | Meter readings, or a known annual volume | ≥ 0 |
+| Design capacity Q, operating time, days per year | L/s, h/day, days | You (Design capacity method) | Design of the system | Q ≥ 0; 0 to 24 h; 0 to 366 days |
+| Beneficiaries, per-capita volume, days per year | people, L/person/day, days | You (Beneficiaries method) | People connected; 22 L/person/day by default (Sphere, 2018) | Integer ≥ 0; ≥ 0; 0 to 366 |
+| Design capacity (optional) | m³/yr | You (Beneficiaries method) | Annual capacity; caps V | ≥ 0 |
 | Fraction improved of each challenge | 0–1 each | You | One value per challenge, separated by ";" (for example 1; 0.5). 1 when the target is fully met | Each from 0 to 1, at least one |
 
 ## Worked example

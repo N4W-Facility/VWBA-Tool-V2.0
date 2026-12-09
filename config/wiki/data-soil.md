@@ -49,7 +49,7 @@ Each texture class takes the moist bulk density of the USDA general guide: from 
 
 ## Soil depth
 
-Depth to bedrock of SoilGrids250m. When the basin is clipped, the depth is **limited to 500 mm**, as in the original tool, so the soil water of the methods is that of the first half metre.
+Depth to bedrock of SoilGrids250m. When the basin is clipped, the depth is **limited to 500 mm**, so the soil water of the methods is that of the first half metre.
 
 ## Soil organic carbon (SOC)
 

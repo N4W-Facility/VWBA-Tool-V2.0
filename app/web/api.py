@@ -24,8 +24,8 @@ from ..core import actions, maps, wiki
 from ..core.basin_profile import profile as build_profile
 from ..core.catalog import load_activities, load_blocks, reference_links
 from ..core.indicators import INDICATORS
-from ..core.numeric import pixel_area_deg
 from ..core.project import BASIC, Project, ProjectError
+from ..core.raster import bounds, cell_areas
 from ..core.report import METRIC_LABELS, indicator_info
 from ..core.report.pdf import html_to_pdf
 from ..core.settings import Settings, database_missing, is_database
@@ -333,7 +333,7 @@ class Api:
     def map_data(self):
         project = self._require()
         base = project.raster("LULC")
-        return {"bounds": maps.bounds(base), "rows": base.data.shape[0], "cols": base.data.shape[1],
+        return {"bounds": bounds(base), "rows": base.data.shape[0], "cols": base.data.shape[1],
                 **maps.project_vectors(project.folder),
                 "layers": [n for n in maps.LAYERS
                            if (project.folder / "02-Biophysic" / f"{n}.tif").is_file()]}
@@ -362,7 +362,7 @@ class Api:
             return None
 
         def build():
-            west, south, east, north = maps.bounds(project.raster("LULC"))
+            west, south, east, north = bounds(project.raster("LULC"))
             margin = max(0.25, 0.5 * max(east - west, north - south))
             return maps.relief(database / "DEM" / f"DEM_{region}.tif",
                                (west - margin, south - margin, east + margin, north + margin))
@@ -609,6 +609,16 @@ class Api:
             return ""
         return str(chosen if isinstance(chosen, str) else chosen[0])
 
+    def _update_wetlands(self, project):
+        """Wetland area from the density layer for projects made before it (docs/estado.md)."""
+        from ..core.basin.wetlands import update_saved_project
+
+        try:
+            if update_saved_project(project, self._settings.database()):
+                project.save()
+        except (OSError, RuntimeError, ValueError) as exc:     # keep the stored value
+            log.warning("Wetland area not updated: %s", exc)
+
     def _cached(self, key, build):
         if key not in self._cache:
             self._cache[key] = build()
@@ -620,6 +630,7 @@ class Api:
             project.raster("LULC")                  # fail now if the layers are missing
         except (OSError, ValueError) as exc:
             raise actions.ActionError(f"The project could not be opened: {exc}") from exc
+        self._update_wetlands(project)
         with self._lock:
             self._project = project
             self._revision += 1                  # the page drops its maps and layers
@@ -665,7 +676,8 @@ class Api:
         """(largest area that can be reached, area of one pixel), in ha."""
         def build():
             result, base = actions.build_portfolio(kind, project, 1e9)
-            return result.area_ha, pixel_area_deg(base.cellsize) / 1e4
+            areas = np.broadcast_to(cell_areas(base), base.data.shape)
+            return result.area_ha, float(areas[np.isfinite(base.data)].mean()) / 1e4
         return self._cached(("limits", kind), build)
 
     def _requested(self, project, kind, area):
@@ -760,7 +772,7 @@ class Api:
                 raise actions.ActionError("Set the area of the portfolio first")
             if not self._is_saved(project, kind, area):
                 actions.create_portfolio(kind, project, self._requested(project, kind, area))
-        for field in activity.inputs:
+        for field in actions.applicable_inputs(activity.inputs, raw):   # only the chosen method
             if field.source and field.key not in edited:
                 raw[field.key] = self._database_text(project, field, raw)
         values = actions.parse_inputs(activity.inputs, raw, project, activity.rules)
@@ -786,7 +798,19 @@ def _monthly_series(path) -> list:
 # Inputs of an activity that hold the same quantity without and with the project
 _SCENARIO_PAIRS = (("cn_without", "cn_with"), ("co2e_baseline", "co2e_with"),
                    ("flow_without_ls", "flow_with_ls"), ("et_without_mm", "et_with_mm"),
-                   ("depth_without_m", "depth_with_m"))
+                   ("depth_without_m", "depth_with_m"), ("area_without_ha", "area_with_ha"),
+                   ("inundations_without", "inundations_with"))
+
+
+def _input_info(field, value):
+    """One input of a tab for the assistant: a choice gives the name of the option."""
+    text = _fmt_text(value["value"])
+    if field.type == "choice":
+        text = next((o["label"] for o in field.options if o["value"] == text), text)
+        return {"name": field.label, "value": text, "options": [o["label"] for o in field.options]}
+    if not text:
+        text = "empty (optional)" if field.optional else "missing"
+    return {"name": field.label, "unit": field.unit, "value": text, "from": value["origin"]}
 
 
 def _number(text):
@@ -896,8 +920,8 @@ class _AssistantHost:
             "method": {"title": activity.method.title,
                        "text": method_in_words(activity.method.body),
                        "formula": "shown in the tab"},
-            "inputs": [{"name": f.label, "unit": f.unit, "value": _fmt_text(values[f.key]["value"]) or "missing",
-                        "from": values[f.key]["origin"]} for f in activity.inputs],
+            "inputs": [_input_info(f, values[f.key]) for f in actions.applicable_inputs(
+                activity.inputs, {k: v["value"] for k, v in values.items()})],
             "results": [{"indicator": name, "unit": activity.unit,
                          "value": "not calculated" if state[k]["value"] is None
                          else f"{state[k]['value']:,.0f}"} for k, name in activity.indicators.items()],
@@ -979,8 +1003,9 @@ class _AssistantHost:
                 note = (f" Only {limits['max_area']:,.0f} ha are available."
                         if area > limits["max_area"] else "")
                 return f"Calculate {name} with a {kind} portfolio of {area:,.0f} ha?{note}"
-            missing = [f.label for f in activity.inputs
-                       if not f.source and not project.data["inputs"].get(key, {}).get(f.key)]
+            stored = project.data["inputs"].get(key, {})
+            missing = [f.label for f in actions.applicable_inputs(activity.inputs, stored)
+                       if not (f.source or f.optional or str(f.default) or stored.get(f.key))]
             if missing:
                 raise actions.ActionError(
                     f"The user must first write in the tab {name}: {', '.join(missing)}")

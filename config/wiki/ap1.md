@@ -51,6 +51,7 @@ The appendix expects the user to know the CN with practices. When you press **Da
 1. Sun et al. (2015), a meta-analysis, found that no-tillage reduces surface runoff by 21.9 % to 27.2 %; the tool uses the average, **{{ap1.reduction_pct}} %**. Francaviglia et al. (2023) report 30 % to 65 % for zero tillage; the tool keeps the meta-analysis value.
 2. The design rain is the **95th percentile** of the rainy days of the series.
 3. For each pixel of the portfolio, the tool computes the runoff of the design rain, reduces it by {{ap1.reduction_pct}} %, and finds the CN that would produce that reduced runoff.
+   - If the pixel produces **no runoff** with the design rain (low CN or little rain, $P \le 0.2\,S$), there is no runoff to reduce and the pixel **keeps its CN**. Every CN at or below that threshold gives zero runoff, so no single reduced CN exists.
 4. The CN with practices is the mean of the basin with those new values; pixels outside the portfolio keep their CN.
 
 Because the portfolio changes with the area on the map, this value follows the area you choose.
@@ -117,9 +118,19 @@ Three pixels with CN 85, 85 and 78; only the first is in the portfolio (mean CN 
 - **Practices change only the pixels of the portfolio**, and their effect is a {{ap1.reduction_pct}} % runoff reduction for the design rain, applied every day as a lower CN.
 - **Every calendar year of the series counts as one year**, even if it is incomplete. Use series of complete years; the appendix recommends **at least three years** of daily data.
 
-## Known issues
+## Pixels without runoff in dry basins
 
-- **Portfolio pixels without runoff in dry basins** (open, inherited from the original tool): if the 95th percentile rain produces no runoff on a portfolio pixel (low CN or little rain), its reduced CN cannot be found and the pixel is left out of the mean. Those are the pixels with the lowest CN, so the CN with practices can end up **higher** than without practices and AP1 negative. Check that the CN with practices is lower than the CN without before reporting.
+In dry basins the design rain can be small. For example, with a 95th percentile of 13.6 mm, every pixel with CN ≤ 79 produces no runoff. Those pixels keep their CN; if they were left out of the mean, the mean would only keep the pixels with the highest CN and the CN with practices could end up **higher** than without practices:
+
+| Pixel | CN without practices | CN with practices |
+|---|---|---|
+| A | 70 | 70 (no runoff: keeps its CN) |
+| B | 70 | 70 (no runoff: keeps its CN) |
+| C | 90 | 88 |
+| D | 90 | 88 |
+| **Mean** | **80** | **79** |
+
+If A and B were left out, the mean with practices would be 88 and AP1 negative, although the practices reduce the runoff of every pixel.
 
 ## References
 

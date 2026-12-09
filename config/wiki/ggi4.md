@@ -3,7 +3,7 @@
 Removing a barrier, reconnecting a side channel or changing the operation of a dam can return to a river the minimum flow that a threatened or endemic species needs. GGI4 estimates **how many cubic metres per year of that minimum flow the project adds** during the period that matters for the species.
 
 - **Indicator:** Volume provided (m³/yr).
-- **Method:** Habitat Volume Method, [Appendix A-12 of the VWBA guide](appendix:ggi4).
+- **Method:** Habitat Volume Method, [Appendix A-12 of the VWBA guide](appendix:ggi4). Choose the estimation method in the tab: **Change of minimum flow** (same duration in both conditions, the default) or **Minimum flow and duration for each condition**.
 - **Data:** every value is yours; none comes from the database.
 
 ## Calculation flow
@@ -16,9 +16,14 @@ Removing a barrier, reconnecting a side channel or changing the operation of a d
 
 ## Equation
 
+The appendix computes the volume provided in each condition (minimum flow × flow duration) and subtracts the baseline:
+
 ```equation
-\mathrm{VWB} &= \frac{Q_{\text{with}} - Q_{\text{without}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
+\text{Change of minimum flow:}\quad \mathrm{VWB} &= \frac{Q_{\text{with}} - Q_{\text{without}}}{1000} \times \text{days} \times 86,400 && [\text{m}^3/\text{yr}]
+\text{Flow and duration per condition:}\quad \mathrm{VWB} &= \frac{Q_{\text{with}} \times D_{\text{with}} - Q_{\text{without}} \times D_{\text{without}}}{1000} \times 86,400 && [\text{m}^3/\text{yr}]
 ```
+
+The second method is for projects that extend the days with the minimum flow (in the case study of the appendix, 153 days with project and 0 before).
 
 ## Parameters
 
@@ -26,7 +31,8 @@ Removing a barrier, reconnecting a side channel or changing the operation of a d
 |---|---|---|---|---|
 | Minimum flow of ecological significance without project | L/s | You | Flow available for the habitat today | ≥ 0 |
 | Minimum flow of ecological significance with project | L/s | You | Flow after the project, limited to the minimum the species needs | ≥ 0 |
-| Project duration | days | You | Days of the period of ecological significance in which the flow is provided | ≥ 1 |
+| Duration of the period of ecological significance | days | You (Change of minimum flow) | Days of the period in which the flow is provided | ≥ 1 |
+| Days per year with the minimum flow, without and with project ($D$) | days | You (Flow and duration per condition) | Days of the period in which each condition provides the minimum flow | 0 to 366 |
 
 ## Worked example
 

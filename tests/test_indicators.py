@@ -24,7 +24,7 @@ class Demand(unittest.TestCase):
         self.assertAlmostEqual(demand.wcn3_non_revenue_water(15, 5, 10), 8640)
         self.assertAlmostEqual(demand.wcn4_irrigation_efficiency(15, 5, 10, 0.25), 6480)
         self.assertAlmostEqual(demand.wcn5_land_cover_restoration(900, 700, 3), 6000)
-        self.assertAlmostEqual(demand.wcn5_land_cover_restoration(900, 700, 3, 50), 300000)
+        self.assertAlmostEqual(demand.wcn5_land_cover_restoration(900, 700, 3, 0.5), 3000)
 
     def test_wcn5_forest_limit(self):
         # An affected area larger than the forest leaves no forest
@@ -38,15 +38,80 @@ class Infrastructure(unittest.TestCase):
         self.assertAlmostEqual(infrastructure.ggi2_volume_treated(1000, [0.2, 0.4]), 300)
         self.assertAlmostEqual(infrastructure.ggi3_volume_provided(100, 20, 365), 730)
         self.assertAlmostEqual(infrastructure.ggi4_habitat_flow(5, 15, 10), 8640)
-        self.assertAlmostEqual(infrastructure.ggi5_inundation(2, 0.5, 1.5, 3), -60000)
+        # A-11: with project - baseline. 2 ha from 0.5 m to 1.5 m, 3 times a year: +60000 m3
+        self.assertAlmostEqual(infrastructure.ggi5_inundation(2, 0.5, 3, 2, 1.5, 3), 60000)
+        # Reconnected floodplain: 0 inundations before; 10 ha x 0.4 m x 2 after
+        self.assertAlmostEqual(infrastructure.ggi5_inundation(10, 0.4, 0, 10, 0.4, 2), 80000)
+        # Each condition with its own area: 300 ha x 0.5 x 2 - 50 ha x 0.2 x 1
+        self.assertAlmostEqual(infrastructure.ggi5_inundation(50, 0.2, 1, 300, 0.5, 2), 2_900_000)
         self.assertAlmostEqual(infrastructure.ggi6_volume_improved(50000, 30, 100, 2, 4), 7500)
-        # supply 32000 m3, potential 3000 m3, minus 0.05 and 200
-        self.assertAlmostEqual(
-            infrastructure.ggi7_recharge(800, 5, 0.8, 50, 200, 1000, 3), 2799.95)
+        # supply 32000 m3, potential 3000 m3; evaporation 50 mm over 0.2 ha = 100 m3; withdrawal 200
+        recharge = {"annual_rain_mm": 800, "catchment_area_ha": 5, "runoff_coefficient": 0.8,
+                    "evaporation_mm": 50, "withdrawal_m3": 200, "storage_capacity_m3": 1000,
+                    "times_filled": 3, "water_surface_ha": 0.2}
+        self.assertAlmostEqual(infrastructure.ggi7_recharge(**recharge), 2700)
+
+    def test_ggi_appendix_methods(self):
+        """Estimation options of the appendices that MATLAB did not have."""
+        ggi = infrastructure
+        # A-5: waterbody 10 ha x 1.5 m with project - 8 ha x 1 m before; sediment removed
+        self.assertAlmostEqual(ggi.ggi1_volume_captured(
+            method="waterbody", area_without_ha=8, depth_without_m=1,
+            area_with_ha=10, depth_with_m=1.5), 70000)
+        self.assertAlmostEqual(ggi.ggi1_volume_captured(method="sediment",
+                                                        sediment_removed_m3=4500), 4500)
+        # A-12: 100 L/s during 153 days with project, 50 days before
+        self.assertAlmostEqual(ggi.ggi4_habitat_flow(
+            100, 100, method="conditions", days_without=50, days_with=153), 0.1 * 86400 * 103)
+        # A-4 without catchment area: captured = storage potential; baseline recharge subtracted
+        recharge = {"evaporation_mm": 0, "withdrawal_m3": 0, "storage_capacity_m3": 1000,
+                    "times_filled": 3, "water_surface_ha": 0}
+        self.assertAlmostEqual(ggi.ggi7_recharge(**recharge), 3000)
+        self.assertAlmostEqual(ggi.ggi7_recharge(**recharge, baseline_recharge_m3=500), 2500)
+        with self.assertRaises(ValueError):                 # catchment without coefficient
+            ggi.ggi7_recharge(**recharge, catchment_area_ha=5, annual_rain_mm=800)
+        # A-4 wetland: 20 ha x 5 mm/day x 60 days - 5 ha x 5 mm/day x 30 days
+        self.assertAlmostEqual(ggi.ggi7_recharge(
+            method="wetland", infiltration_mm_day=5, ponded_area_without_ha=5,
+            ponding_days_without=30, ponded_area_with_ha=20, ponding_days_with=60), 52500)
+        # A-4 groundwater: 100 ha x (12 - 10 m) x 0.15
+        self.assertAlmostEqual(ggi.ggi7_recharge(
+            method="groundwater", aquifer_area_ha=100, groundwater_without_m=10,
+            groundwater_with_m=12, specific_yield=0.15), 300000)
+        # A-3 and A-6 in GGI3 and GGI2, the same functions as WASH
+        self.assertIs(wash.wash_volume_provided, ggi.ggi3_volume_provided)
+        self.assertAlmostEqual(ggi.ggi3_volume_provided(method="metered", metered_volume_m3=9), 9)
 
     def test_wash(self):
         self.assertAlmostEqual(wash.wash_volume_provided(100, 20, 365), 730)
         self.assertAlmostEqual(wash.wash_volume_treated(1000, [1.0, 0.0]), 500)
+
+    def test_wash_appendix_methods(self):
+        """Estimation options of Appendices A-3 and A-6 (not in MATLAB)."""
+        provided = wash.wash_volume_provided
+        # A-3, option 4: the beneficiaries volume is capped by the supply capacity
+        self.assertAlmostEqual(provided(100, 20, 365, supply_capacity_m3=500), 500)
+        self.assertAlmostEqual(provided(100, 20, 365, supply_capacity_m3=1000), 730)
+        self.assertAlmostEqual(provided(method="metered", metered_volume_m3=1234), 1234)
+        # 2 L/s for 10 h/day during 300 days: 2/1000 * 36000 * 300 = 21600 m3
+        self.assertAlmostEqual(provided(method="capacity", flow_ls=2, hours_per_day=10,
+                                        duration_days=300), 21600)
+        self.assertAlmostEqual(provided(method="rainwater", storage_capacity_m3=10,
+                                        fills_per_year=3), 30)
+        self.assertAlmostEqual(provided(method="rainwater", storage_capacity_m3=10,
+                                        fills_per_year=3, available_supply_m3=25), 25)
+        treated = wash.wash_volume_treated
+        self.assertAlmostEqual(treated(fractions_improved=[0.5], method="capacity", flow_ls=2,
+                                       hours_per_day=10, duration_days=300), 10800)
+        # 1000 people * 22 L * 365 days = 8030 m3, capped by a design capacity of 5000 m3
+        self.assertAlmostEqual(treated(fractions_improved=[1.0, 0.5], method="beneficiaries",
+                                       beneficiaries=1000, per_capita_l_day=22,
+                                       duration_days=365), 8030 * 0.75)
+        self.assertAlmostEqual(treated(fractions_improved=[1.0], method="beneficiaries",
+                                       beneficiaries=1000, per_capita_l_day=22,
+                                       duration_days=365, design_capacity_m3=5000), 5000)
+        with self.assertRaises(ValueError):
+            provided(method="unknown")
 
     def test_fraction_checks(self):
         for bad in ([1.2], [-0.1], [0.5, np.nan], [np.nan, np.nan], []):
@@ -100,7 +165,38 @@ class Seasonal(unittest.TestCase):
         recharge, storage, _ = conservation.seasonal_benefits(
             zero, one, zero, zero, dry, 0, 1000, years=2)
         self.assertAlmostEqual(recharge, 2)       # 4 days x 1 m3 over 2 years
-        self.assertAlmostEqual(storage, 2)
+        self.assertAlmostEqual(storage, 2)        # no soil water gained: only the recharge
+
+    def test_soil_water_is_a_stock(self):
+        """1 mm more in the soil during 4 dry days is 1 mm, not 4 (correction of 2026-12-09)."""
+        spi = np.array([-1.0, -1.0, -1.0, -1.0, 1.0])
+        zero = np.zeros(5)
+        soil_bau, soil_nbs = np.full(5, 100.0), np.array([101.0, 101.0, 101.0, 101.0, 150.0])
+        recharge, storage, _ = conservation.seasonal_benefits(
+            zero, zero, soil_bau, soil_nbs, spi, 50, 1000, years=1)
+        self.assertAlmostEqual(recharge, 0)
+        self.assertAlmostEqual(storage, 1)        # 1 mm x 1000 m2; the wet day does not count
+        # Net gains: a day with less recharge than the baseline is subtracted
+        recharge, _, _ = conservation.seasonal_benefits(
+            zero, np.array([2.0, -1.0, 0, 0, 5.0]), soil_bau, soil_bau, spi, 50, 1000, years=1)
+        self.assertAlmostEqual(recharge, 1)
+        # Without dry days nothing is stored
+        _, storage, _ = conservation.seasonal_benefits(
+            zero, zero, soil_bau, soil_nbs, np.ones(5), 50, 1000, years=1)
+        self.assertEqual(storage, 0)
+
+
+class AgriculturalCurveNumber(unittest.TestCase):
+    def test_pixels_without_runoff_keep_their_cn(self):
+        """Dry basin: CN 70 gives no runoff with 13.6 mm, so it keeps its CN (2026-12-09)."""
+        from app.core.parameters import cn_with_agricultural_practices
+        rain = np.full(100, 13.6)                     # 95th percentile of the rainy days: 13.6 mm
+        cn = np.array([70.0, 70.0, 90.0, 90.0])
+        mean = cn_with_agricultural_practices(rain, cn, np.ones(4))
+        self.assertLess(mean, 80)                     # lower than without practices (AP1 > 0)
+        self.assertGreater(mean, 70 / 2 + 85 / 2)     # the CN 90 pixels went down only a little
+        # A pixel outside the portfolio is not changed
+        self.assertEqual(cn_with_agricultural_practices(rain, cn, np.zeros(4)), 80)
 
 
 class Figure(unittest.TestCase):

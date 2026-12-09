@@ -49,24 +49,37 @@ def spi_on_dates(dates, spi: SPIResult) -> np.ndarray:
 
 def seasonal_benefits(recharge_bau, recharge_nbs, soil_water_bau, soil_water_nbs,
                       spi_daily, wilting_point, basin_area_m2, years):
-    """Mean annual benefit on dry days (SPI < 0).
+    """Benefits on the dry days (SPI < 0), as volumes per year.
 
-    years -- Number of years of the series (MATLAB always divides by 10).
+    Only the dry periods count: a methodological decision of the tool (the
+    season of interest of Appendix A-15 is the months with SPI < 0).
+
+    Recharge is a flow: the net daily gains are added and divided by the
+    years of the series (MATLAB always divides by 10).
+
+    Seasonal storage = mean available soil water gained on the dry days
+    (soil water above the wilting point is a stock: adding it day by day
+    would count the same water every day) + recharge gained on the dry days.
+
+    Corrected (approved on 2026-12-09, docs/estado.md): MATLAB added the daily
+    soil water of every dry day, and set to zero the days in which the project
+    gives less than the baseline before adding.
+
+    years -- Number of years of the series.
 
     Returns (recharge_m3, soil_water_m3, daily_recharge_gain_m3).
     """
-    gain = (recharge_nbs - recharge_bau) * (1 / 1000) * basin_area_m2
-    gain[gain < 0] = 0
+    to_m3 = (1 / 1000) * basin_area_m2
+    gain = (recharge_nbs - recharge_bau) * to_m3
     dry = spi_daily < 0
     recharge = float(np.nansum(gain[dry])) / years
 
     available_nbs = np.fmax(soil_water_nbs - wilting_point, 0)
     available_bau = np.fmax(soil_water_bau - wilting_point, 0)
-    storage = (((available_nbs + recharge_nbs) - (available_bau + recharge_bau))
-               * (1 / 1000) * basin_area_m2)
-    storage[storage < 0] = 0
-    soil_water = float(np.nansum(storage[dry])) / years
-    return recharge, soil_water, gain
+    stored = (available_nbs - available_bau)[dry] * to_m3
+    # Without dry days there is no season of interest: no stored water
+    mean_stored = float(np.nanmean(stored)) if np.isfinite(stored).any() else 0.0
+    return recharge, mean_stored + recharge, gain
 
 
 def cr_seasonal_analysis(dates, precipitation, evapotranspiration, canopy_storage,

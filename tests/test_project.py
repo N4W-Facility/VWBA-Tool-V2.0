@@ -40,7 +40,14 @@ class Configuration(unittest.TestCase):
     def test_database_sources_exist(self):
         for activity in activities():
             for field in activity.inputs:
-                self.assertIn(field.type, ("number", "series", "fractions"))
+                self.assertIn(field.type, ("number", "series", "fractions", "choice"))
+                choices = {f.key: {o["value"] for o in f.options} for f in activity.inputs
+                           if f.type == "choice"}
+                self.assertEqual(field.type == "choice", bool(field.options), field.key)
+                if field.type == "choice":
+                    self.assertIn(field.default, choices[field.key], field.key)
+                for key, values in field.when.items():      # "when" names a choice and its options
+                    self.assertLessEqual(set(values), choices[key], field.key)
                 if field.source:
                     self.assertIn(field.source, actions.SOURCE_NAMES, field.key)
             self.assertTrue(reference_links(activity), activity.key)
@@ -52,10 +59,13 @@ class Configuration(unittest.TestCase):
                 continue
             raw = {f.key: "0.5;0.4" if f.type == "fractions" else
                    str(max(f.min or 0, min(2, f.max if f.max is not None else 2)))
-                   for f in activity.inputs}
-            outcome = actions.calculate(activity.key,
-                                        actions.parse_inputs(activity.inputs, raw, rules=activity.rules))
-            self.assertEqual(set(outcome.values), set(activity.indicators), activity.key)
+                   for f in activity.inputs if f.type != "choice"}
+            methods = [{}] + [{f.key: o["value"]} for f in activity.inputs if f.type == "choice"
+                              for o in f.options]
+            for method in methods:                         # every estimation method
+                values = actions.parse_inputs(activity.inputs, {**raw, **method}, rules=activity.rules)
+                outcome = actions.calculate(activity.key, values)
+                self.assertEqual(set(outcome.values), set(activity.indicators), (activity.key, method))
 
     def test_input_errors(self):
         wcn4 = next(a for a in activities() if a.key == "wcn4")
@@ -66,6 +76,47 @@ class Configuration(unittest.TestCase):
                          ("return_flow_fraction", "20"), ("flow_without_ls", "nan")):
             with self.assertRaises(actions.ActionError, msg=(key, bad)):
                 actions.parse_inputs(wcn4.inputs, {**good, key: bad})
+
+    def test_ggi5_saved_before_the_correction(self):
+        """Old GGI5 values go to both conditions and the old result changes sign."""
+        data = {"inputs": {"ggi5": {"area_ha": "2", "depth_without_m": "0.5",
+                                    "depth_with_m": "1.5", "inundations": "3"}},
+                "results": {"ggi5": -60000.0}}
+        project = Project(Path("unused"), data)
+        ggi5 = next(a for a in activities() if a.key == "ggi5")
+        values = actions.parse_inputs(ggi5.inputs, project.data["inputs"]["ggi5"])
+        self.assertAlmostEqual(actions.calculate("ggi5", values).values["ggi5"], 60000)
+        self.assertEqual(project.results["ggi5"], 60000)
+        Project(Path("unused"), data)                     # opened again: no second change
+        self.assertEqual(data["results"]["ggi5"], 60000)
+
+    def test_ggi7_saved_before_the_correction(self):
+        """Without evaporation the old result stays; with it, it must be calculated again."""
+        for evaporation, kept in (("0", True), ("50", False)):
+            data = {"inputs": {"ggi7": {"evaporation_mm": evaporation}}, "results": {"ggi7": 1.0}}
+            project = Project(Path("unused"), data)
+            self.assertEqual("ggi7" in project.results, kept, evaporation)
+            self.assertEqual("water_surface_ha" in project.data["inputs"]["ggi7"], kept)
+
+    def test_estimation_methods(self):
+        """WASH: choice, fields of the chosen method only, and optional fields."""
+        provided = next(a for a in activities() if a.key == "wash_provided")
+        saved = {"beneficiaries": "100", "per_capita_l_day": "20", "duration_days": "365"}
+        # A project saved before the choice existed keeps the MATLAB method
+        values = actions.parse_inputs(provided.inputs, saved)
+        self.assertEqual(values["method"], "beneficiaries")
+        self.assertIsNone(values["supply_capacity_m3"])
+        self.assertNotIn("metered_volume_m3", values)
+        self.assertAlmostEqual(actions.calculate("wash_provided", values).values["wash_provided"], 730)
+        # Another method does not need the beneficiaries fields
+        values = actions.parse_inputs(provided.inputs, {"method": "metered", "metered_volume_m3": "50"})
+        self.assertEqual(set(values), {"method", "metered_volume_m3"})
+        for raw in ({**saved, "duration_days": "400"},                    # more than a year
+                    {"method": "metered"},                                 # missing volume
+                    {"method": "other"},                                   # unknown option
+                    {"method": "capacity", "flow_ls": "1", "hours_per_day": "25", "duration_days": "1"}):
+            with self.assertRaises(actions.ActionError, msg=raw):
+                actions.parse_inputs(provided.inputs, raw)
 
     def test_bounded_inputs(self):
         """Limits, whole numbers and rules of the fields (Appendix A-13, CN > 0)."""
@@ -140,7 +191,9 @@ class SampleProject(unittest.TestCase):
     def test_1_conversion_from_matlab(self):
         self.assertTrue((self.folder / "project.json").is_file())
         self.assertEqual(self.project.name, "Chishui River Basin")
-        self.assertEqual(self.project.basin["area_m2"], 77256944)
+        # Real area of each pixel (the MATLAB project stored 77 256 944 m2, +12.8 %)
+        self.assertAlmostEqual(self.project.basin["area_m2"], self.ref["basin_area"], delta=1)
+        self.assertEqual(self.project.basin["area_basis"], "wgs84")
         self.assertEqual(self.project.basin["biodiversity_areas_m2"][2], 55800000)
         self.assertNotIn("ProjectPath", json.dumps(self.project.data))
 
@@ -181,7 +234,7 @@ class SampleProject(unittest.TestCase):
             with self.subTest(source):
                 self.close(self.value(source), expected[source], rtol=3e-5)
         self.close(self.value("et_with", area_ha="120"), expected["et_with"], rtol=1e-9)
-        self.close(self.value("basin_area_ha"), 7725.6944, rtol=1e-9)
+        self.close(self.value("basin_area_ha"), self.ref["basin_area"] / 1e4, rtol=1e-7)
         path = self.project.absolute(self.value("series_cs"))
         values = np.loadtxt(path, delimiter=",", skiprows=1)[:, 3]
         self.close(values, expected["canopy"], rtol=1e-6, atol=1e-5)
@@ -212,9 +265,10 @@ class SampleProject(unittest.TestCase):
             reopened, DATABASE, included=[k in reopened.results for k in INDICATORS],
             include_metrics=True, selected_metrics=(True,) * 4,
             include_biodiversity=True, include_carbon=True).read_text(encoding="utf-8")
-        # Only 16 pixels are forest lost in BaU (MATLAB with the CR correction): 249 ha are limited to 150 ha
-        self.assertEqual(reopened.portfolio["area_conservation_ha"], 150)
-        for text in ("75.00", "522.56", "7725.69", "17.64", "4783.50", "9868"):
+        # Only 16 pixels are forest lost in BaU (MATLAB with the CR correction): 249 ha are
+        # limited to their real area, 133 ha (150 ha with the MATLAB pixel area)
+        self.assertEqual(reopened.portfolio["area_conservation_ha"], 133)
+        for text in ("75.00", "522.56", "6846.16", "17.64", "4783.50", "9868"):
             self.assertIn(text, html)
 
     def test_5_portfolio_without_pixels(self):

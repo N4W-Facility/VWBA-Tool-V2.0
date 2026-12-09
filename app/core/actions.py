@@ -12,8 +12,16 @@ from typing import NamedTuple
 import numpy as np
 
 from . import layers, parameters, portfolio, timeseries
-from .indicators import INDICATORS, agricultural, conservation, demand, infrastructure, wash
+from .indicators import (
+    INDICATORS,
+    agricultural,
+    conservation,
+    demand,
+    infrastructure,
+    wash,
+)
 from .project import Project, ProjectError
+from .raster import cell_areas
 from .report import ReportData, read_co2_factors, write_report
 
 AGRICULTURAL_PORTFOLIO = "Portfolio_AgriPrac"
@@ -74,6 +82,17 @@ def _require_database(database) -> Path:
 # Inputs
 # --------------------------------------------------------------------------
 
+def applicable_inputs(fields, raw: dict) -> list:
+    """The fields that apply to the method chosen in raw (InputField.when).
+
+    A choice that was never saved takes its default (projects saved before the
+    choice existed keep the MATLAB method).
+    """
+    chosen = {f.key: str(raw.get(f.key, "")).strip() or str(f.default)
+              for f in fields if f.type == "choice"}
+    return [f for f in fields if all(chosen.get(k) in v for k, v in f.when.items())]
+
+
 def parse_inputs(fields, raw: dict, project: Project | None = None, rules=()) -> dict:
     """Convert the texts typed by the user according to each field definition.
 
@@ -82,12 +101,24 @@ def parse_inputs(fields, raw: dict, project: Project | None = None, rules=()) ->
         raw    -- {key: text}.
         rules  -- [left, "<=", right] of the activity (models.Activity.rules).
 
+    Only the fields that apply to the chosen method are read (applicable_inputs).
+    An empty optional field gives None.
+
     Raises ActionError naming the field that is wrong.
     """
     values = {}
-    for field in fields:
+    for field in applicable_inputs(fields, raw):
         text = str(raw.get(field.key, "")).strip()
+        if field.type == "choice":
+            text = text or str(field.default)
+            if text not in {o["value"] for o in field.options}:
+                raise ActionError(f"{field.label}: unknown option '{text}'")
+            values[field.key] = text
+            continue
         if not text:
+            if field.optional:
+                values[field.key] = None
+                continue
             raise ActionError(f"Missing value: {field.label}")
         if field.type == "series":
             path = project.absolute(text) if project else Path(text)
@@ -119,6 +150,8 @@ def parse_inputs(fields, raw: dict, project: Project | None = None, rules=()) ->
     for left, operator, right, *message in rules:
         if operator != "<=":
             raise ValueError(f"Unknown rule operator: {operator}")
+        if values.get(left) is None or values.get(right) is None:
+            continue                              # a field of another method, or left empty
         if values[left] > values[right]:
             raise ActionError(message[0] if message else
                               f"{labels[left]} cannot be greater than {labels[right]}")
@@ -135,28 +168,43 @@ def _series(path) -> timeseries.TimeSeries:
 # --------------------------------------------------------------------------
 # "Global Database" values
 # --------------------------------------------------------------------------
+# Each source reads the project layers (02-Biophysic/*.tif, clipped from the
+# database when the project was created) and calls the calculation module.
+# Signature: source(project, database, raw) -> number or series path, where
+# raw holds the fields already typed in the form.
 
 def _rain(project):
+    # Daily precipitation series [mm] (project 02-Biophysic/P.csv)
     return _series(project.series_path("P"))
 
 
 def _cn_without(project, database, raw):
-    return parameters.cn_without_practices(project.layer("CN"))
+    # Average CN without activities [Ad] (MATLAB: CN_Without_AgriPrac.m)
+    # Mean weighted by the real pixel area (docs/estado.md)
+    return parameters.cn_without_practices(project.layer("CN"), project.cell_areas("CN"))
 
 
 def _cn_agricultural(project, database, raw):
+    # Average CN with agricultural practices [Ad] (MATLAB: CN_With_AgriPrac.m)
+    # Agricultural portfolio: 1 = pixel with practices
     chosen = project.portfolio_layer(AGRICULTURAL_PORTFOLIO)
-    return parameters.cn_with_agricultural_practices(_rain(project).values, project.layer("CN"), chosen)
+    return parameters.cn_with_agricultural_practices(
+        _rain(project).values, project.layer("CN"), chosen, project.cell_areas("CN"))
 
 
 def _cn_conservation(project, database, raw):
+    # Average CN with conservation and restoration [Ad] (MATLAB: CN_With_CR.m)
+    # Conservation portfolio: land cover class of the activity, 0 = none
     chosen = project.portfolio_layer(CONSERVATION_PORTFOLIO)
+    # CN by land cover and soil group [Ad] (database CN.csv)
     table = layers.read_cn_table(_require_database(database) / "CN.csv")
     return parameters.cn_with_conservation(
-        project.layer("LULC_BaU"), project.layer("SG"), chosen, table)
+        project.layer("LULC_BaU"), project.layer("SG"), chosen, table, project.cell_areas("LULC_BaU"))
 
 
 def _existing_series(name):
+    # Series already in the project (P.csv [mm], ETP.csv [mm]): the field
+    # receives its path relative to the project
     def source(project, database, raw):
         path = project.series_path(name)
         if not path.is_file():
@@ -187,19 +235,25 @@ def _canopy_series(project, database, raw):
     # seasonal analysis have the same dates. Written as CS.csv (project P) or
     # CS_<name>.csv (precipitation chosen by the user); the field gets its path
     rain = _series(canopy_rain_path(project, raw))
-    values = timeseries.canopy_storage_series(rain.values, project.layer("CS"))
+    values = timeseries.canopy_storage_series(rain.values, project.layer("CS"),
+                                              project.cell_areas("CS"))
     path = canopy_series_path(project, raw)
     timeseries.write_time_series(path, rain.dates, values, "Canopy Storage (mm)")
     return project.relative(path)
 
 
 def _et_without(project, database, raw):
+    # Mean annual ET with the current forest [mm] (Zhang et al., 2001):
+    # P = mean annual precipitation [mm], f = forest area / basin area [-]
     rain = _rain(project)
     return demand.wcn5_et_without(rain.dates, rain.values, project.basin["forest_area_m2"],
                                   project.basin["area_m2"])
 
 
 def _et_with(project, database, raw):
+    # Mean annual ET after the activity [mm] (Zhang et al., 2001): the
+    # affected area [ha] typed in the form is removed from the forest
+    # (limited to the forest area)
     try:
         affected = float(raw.get("area_ha", ""))
     except ValueError as exc:
@@ -210,39 +264,53 @@ def _et_with(project, database, raw):
 
 
 def _soil(function, layer_name):
+    # Average soil water content over the basin [mm] (MATLAB: CC_Avg.m,
+    # PWP_Avg.m, Smax_Avg.m): water layer [%] * soil depth [mm, max 500]
     def source(project, database, raw):
         values, depth = project.raster(layer_name), project.raster("Soil_Depth")
         # MATLAB takes the pixel size from Smax.tif for Smax and from Soil_Depth.tif otherwise
         cellsize = values.cellsize if layer_name == "Smax" else depth.cellsize
-        return function(values.data, depth.data, cellsize, project.basin["area_m2"])
+        # Corrected (docs/estado.md): real area of each pixel
+        return function(values.data, depth.data, cellsize, project.basin["area_m2"],
+                        cell_areas(values._replace(cellsize=cellsize)))
     return source
 
 
-# Values that do not depend on a project
+# Values that do not depend on a project (sources in parameters/__init__.py)
 _CONSTANTS = {
+    # Plant available water coefficient [(m/m)/(kg/kg)] (A-14)
     "paw_default": parameters.DEFAULT_PAW_COEFFICIENT,
+    # Root zone depth [m] (A-14)
     "root_depth_default": parameters.DEFAULT_ROOT_DEPTH_M,
+    # Per capita water volume [L/person/day] (WASH)
     "per_capita_default": parameters.DEFAULT_PER_CAPITA_L_DAY,
 }
 
+# "source" key of config/texts/*.json -> function. Units of each value:
 _SOURCES = {
-    "cn_without": _cn_without,
-    "cn_agricultural": _cn_agricultural,
-    "cn_conservation": _cn_conservation,
-    "series_p": _existing_series("P"),
-    "series_etp": _existing_series("ETP"),
-    "series_cs": _canopy_series,
+    "cn_without": _cn_without,                  # [Ad]
+    "cn_agricultural": _cn_agricultural,        # [Ad]
+    "cn_conservation": _cn_conservation,        # [Ad]
+    "series_p": _existing_series("P"),          # path of P.csv [mm]
+    "series_etp": _existing_series("ETP"),      # path of ETP.csv [mm]
+    "series_cs": _canopy_series,                # path of CS.csv [mm]
+    # CO2e in the soil without practices [ton CO2e] (MATLAB: CO2e_Without_AgriPrac.m)
     "co2e_baseline": lambda p, d, r: parameters.co2e_without_practices(p.layer("SOC")),
+    # CO2e in the soil with practices, SOC +2.7 % [ton CO2e] (MATLAB: CO2e_With_AgriPrac.m)
     "co2e_practices": lambda p, d, r: parameters.co2e_with_practices(
         p.layer("SOC"), p.portfolio_layer(AGRICULTURAL_PORTFOLIO)),
+    # Mean annual precipitation [mm/year]
     "annual_rain": lambda p, d, r: timeseries.mean_annual_total(*_rain(p)[:2]),
+    # Basin area [ha] = [m2] / 10 000
     "basin_area_ha": lambda p, d, r: p.basin["area_m2"] * (1 / 1e4),
-    "et_without": _et_without,
-    "et_with": _et_with,
-    "field_capacity": _soil(parameters.field_capacity_mean, "CC"),
-    "wilting_point": _soil(parameters.wilting_point_mean, "PMP"),
-    "max_storage": _soil(parameters.max_soil_storage_mean, "Smax"),
-    "conductivity": lambda p, d, r: parameters.saturated_conductivity_mean(p.layer("Ks")),
+    "et_without": _et_without,                  # [mm/year]
+    "et_with": _et_with,                        # [mm/year]
+    "field_capacity": _soil(parameters.field_capacity_mean, "CC"),       # [mm]
+    "wilting_point": _soil(parameters.wilting_point_mean, "PMP"),        # [mm]
+    "max_storage": _soil(parameters.max_soil_storage_mean, "Smax"),      # [mm]
+    # Saturated hydraulic conductivity [mm/d] (MATLAB: Ks_Avg.m)
+    "conductivity": lambda p, d, r: parameters.saturated_conductivity_mean(
+        p.layer("Ks"), p.cell_areas("Ks")),
 }
 
 SOURCE_NAMES = frozenset(_SOURCES) | frozenset(_CONSTANTS)
@@ -281,7 +349,7 @@ def _ap2(project, v):
     area = project.portfolio["area_agricultural_ha"]
     if not area > 0:
         raise ActionError("Set the area of the agricultural portfolio first")
-    density = parameters.bulk_density_mean(project.layer("BD"))
+    density = parameters.bulk_density_mean(project.layer("BD"), project.cell_areas("BD"))
     value = agricultural.ap2_volume_captured(
         v["co2e_with"], v["co2e_baseline"], v["paw_coefficient"], v["root_depth_m"],
         area, v["recharges_per_year"], density)
@@ -296,7 +364,7 @@ def _cr_runoff(project, v):
 
 
 def _cr_seasonal(project, v):
-    from . import plots      # matplotlib is only needed here
+    from . import plots  # matplotlib is only needed here
 
     rain, et, canopy = (_series(v[k]) for k in ("precipitation", "evapotranspiration", "canopy"))
     if not (rain.dates.size == et.dates.size == canopy.dates.size
@@ -392,10 +460,10 @@ def build_portfolio(kind: str, project: Project | None, area_ha: float):
         data = [base.data] + [project.layer(n) for n in ("LULC_BaU", "P", "ETP", "CN")]
         if kind == "agricultural":
             mask = np.where(np.isnan(base.data), np.nan, 1)    # LULC is clipped to the basin
-            result = portfolio.agricultural_portfolio(*data, mask, area_ha, base.cellsize)
+            result = portfolio.agricultural_portfolio(*data, mask, area_ha, cell_areas(base))
         else:
             result = portfolio.conservation_portfolio(
-                *data, area_ha, base.cellsize, project.basin["area_m2"])
+                *data, area_ha, cell_areas(base), project.basin["area_m2"])
     except (ProjectError, FileNotFoundError, ValueError, OSError) as exc:
         raise ActionError(str(exc)) from exc
     if not np.any(np.nan_to_num(result.portfolio) > 0):        # conservation: stage codes

@@ -170,7 +170,7 @@ function home() {
     databaseCard(),
     el("div", { class: "tiles" },
       el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
-        el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of the MATLAB tool.")),
+        el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of its earlier version.")),
       tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); }, !databaseReady(), databaseReady() ? null : "Needs the global database (above)."),
       tile("Wiki: methods and data", "How each indicator is calculated and where each dataset comes from. No project needed.", () => go("wiki"))),
     recent.length ? el("h2", {}, "Recent") : null,
@@ -527,12 +527,15 @@ function numberProblem(spec, text) {
 const ORIGIN = { database: ["", "From database"], edited: ["manual", "Edited by you"], user: ["manual", "You enter it"], pending: ["manual", "Pending"] };
 function activityForm(a, data) {
   const draft = UI.draft[a.key] ??= { raw: {}, edited: new Set(data.fields.filter(f => f.origin === "edited").map(f => f.key)) };
-  const raw = {}, reloads = {}, paints = {};
+  const raw = {}, reloads = {}, paints = {}, nodes = {};
+  // A field with "when" only applies to some options of a choice (actions.applicable_inputs)
+  const applies = spec => Object.entries(spec.when ?? {}).every(([key, values]) => values.includes(raw[key]));
+  const showApplicable = () => a.inputs.forEach(spec => { nodes[spec.key].hidden = !applies(spec); });
   const ruleError = el("p", { class: "rule-error", hidden: true });
   let calculate = null;
   // Same limits and rules as Python (actions.parse_inputs): Calculate waits until they hold
   function check() {
-    let ok = Object.values(paints).map(paint => paint()).every(Boolean);
+    let ok = a.inputs.filter(applies).map(spec => paints[spec.key]()).every(Boolean);
     const broken = ok && (a.rules ?? []).find(([left, , right]) => raw[left] !== "" && raw[right] !== "" && Number(raw[left]) > Number(raw[right]));
     const label = key => a.inputs.find(f => f.key === key).label;
     ruleError.hidden = !broken;
@@ -540,7 +543,22 @@ function activityForm(a, data) {
     if (calculate) calculate.disabled = !ok;
     return ok;
   }
-  const inputs = a.inputs.map(spec => {
+  const inputs = a.inputs.map(spec => nodes[spec.key] = spec.type === "choice" ? choiceField(spec) : inputField(spec));
+  // Estimation method: the fields and the formula follow the option
+  function choiceField(spec) {
+    const loaded = data.fields.find(f => f.key === spec.key);
+    raw[spec.key] = draft.raw[spec.key] ?? (loaded.value || String(spec.default));
+    const formula = el("span", { class: "hint" });
+    const paintFormula = () => { formula.textContent = spec.options.find(o => o.value === raw[spec.key])?.formula ?? ""; };
+    const select = el("select", { name: spec.key, "aria-label": spec.label, onchange: e => {
+      raw[spec.key] = draft.raw[spec.key] = e.target.value;
+      paintFormula(); showApplicable(); check();
+    } }, spec.options.map(o => el("option", { value: o.value, selected: o.value === raw[spec.key] }, o.label)));
+    paints[spec.key] = () => true;
+    paintFormula();
+    return field(spec.label, select, null, formula);
+  }
+  function inputField(spec) {
     const loaded = data.fields.find(f => f.key === spec.key);
     raw[spec.key] = draft.raw[spec.key] ?? loaded.value;
     const origin = draft.raw[spec.key] !== undefined ? (spec.source ? "edited" : "user") : loaded.origin;
@@ -585,7 +603,8 @@ function activityForm(a, data) {
       }) }, "Choose CSV…") : null;
     const hint = loaded.message && origin === "pending" ? el("span", { class: "hint" }, a.portfolio ? `${loaded.message}. It is filled when you calculate.` : loaded.message) : null;
     return field(spec.label, input, el("span", { class: "row" }, choose, reload, badge), error, summary, hint);
-  });
+  }
+  showApplicable();
   // Values that depend on the portfolio follow the area on the map, unless the user changed them
   let following = 0;
   async function followPortfolio() {

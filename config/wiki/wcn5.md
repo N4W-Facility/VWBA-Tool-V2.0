@@ -40,7 +40,7 @@ $A$ is the affected area (ha) and cover is the invasive species cover (0 to 1; 0
 | Affected area | ha | You | Area thinned or cleared | ≥ 0 |
 | Evapotranspiration without activities | mm/yr | Database, or you | Zhang et al. (2001) with the mean annual precipitation of P.csv ([Climate](wiki:data-climate)) and the forest fraction of today ([Land cover](wiki:data-land-cover)) | ≥ 0 |
 | Evapotranspiration with activities | mm/yr | Database, or you | The same, with the affected area removed from the forest (at most all the forest). Write the affected area first | ≥ 0 |
-| Invasive species cover | 0–1 | You | Share of the ground that the invasive species occupies. 0 means that it is not used | 0 to 1 |
+| Invasive species cover | 0–1 | You | Share of the ground that the invasive species occupies, as a fraction (0.3 = 30 %). 0 means that it is not used. | 0 to 1 |
 
 The forest area is the number of forest pixels of the current land cover (ESA CCI 2015) measured on a UTM grid, so each pixel has its true area.
 
@@ -59,7 +59,7 @@ A basin of {{wcn5.basin}} ha with {{wcn5.forest}} ha of forest and a mean annual
 ## Decisions and assumptions
 
 - **With the database, the activity removes forest.** The ET with project assumes that the affected area stops being forest and behaves like grass. That fits thinning or the removal of invasive trees. For other changes (for example, a crop with lower ET), type the ET values yourself.
-- **The difference comes from the whole basin.** The ET values are basin averages for two forest fractions; the difference is applied to the affected area, as the database button and the original tool do.
+- **The difference comes from the whole basin.** The ET values are basin averages for two forest fractions; the difference is applied to the affected area, as the database button does.
 - **Mean annual precipitation.** Zhang et al. (2001) is a long-term annual balance; the tool uses the mean of the yearly totals of the series (each calendar year counts, even if incomplete).
 - **Invasive cover as a fraction.** The value multiplies the result as entered: 0.4 means 40 % of the ground. 0 leaves the result unchanged (the cover is not used).
 

@@ -21,7 +21,7 @@ Some values of the methods are not maps but numbers from the literature or decis
 | Minimum valid bulk density | 1,000 kg/m³ | Pixels of BD below this value are taken as no data | [AP2](wiki:ap2) |
 | Initial abstraction | 0.2 · S | Standard ratio of the SCS Curve Number method | [AP1](wiki:ap1), [CR](wiki:cr_runoff), [CR seasonal](wiki:cr_seasonal) |
 | Evapotranspiration curves | forest: w = 2.0, E0 = 1410 mm; grass: w = 0.5, E0 = 1100 mm | Zhang et al. (2001), the equation suggested by Appendix A-2 | [WCN5](wiki:wcn5) |
-| Maximum soil depth | 500 mm | Original tool: the soil water of the methods is that of the first half metre | [CR seasonal](wiki:cr_seasonal) |
+| Maximum soil depth | 500 mm | Design of the tool: the soil water of the methods is that of the first half metre | [CR seasonal](wiki:cr_seasonal) |
 | Van Genuchten n | 1.56 (loam) | Parameter of a loam soil (Fan et al.), used for the unsaturated conductivity in every basin | [CR seasonal](wiki:cr_seasonal) |
 | Initial soil water | Field capacity | Decision of the tool: the balance starts with the soil at field capacity | [CR seasonal](wiki:cr_seasonal) |
 | Dry months | SPI < 0 | Decision of the tool: the "season of interest" of Appendix A-15 is the months drier than usual | [CR seasonal](wiki:cr_seasonal) |

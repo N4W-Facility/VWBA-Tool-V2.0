@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .raster import Raster, clipped_cellsize, read_raster, write_raster
+from .raster import Raster, cell_areas, clipped_cellsize, read_raster, write_raster
 
 PROJECT_FILE = "project.json"
 MATLAB_FILE = "Project.mat"
@@ -34,6 +34,13 @@ _BASIN = {
     "lakes_area_m2": ("LakesArea", 0.0), "biodiversity_areas_m2": ("AreaBio", []),
     "people": ("People", 0.0),
 }
+AREA_BASIS = "wgs84"
+"""basin["area_basis"] of projects whose areas come from the real pixel areas."""
+
+# Indicators calculated with values taken from the basin layers (areas and
+# area-weighted means). They are calculated again after a change of area.
+AREA_DEPENDENT = ("ap1", "ap2", "wcn5", "cr_runoff", "cr_recharge", "cr_soil_water")
+
 DEFAULT_PORTFOLIO = {
     "area_agricultural_ha": 0.0, "area_conservation_ha": 0.0, "conservation_percent": 50.0,
 }
@@ -76,6 +83,44 @@ def read_matlab_project(path) -> dict:
             "portfolio": dict(DEFAULT_PORTFOLIO), "inputs": {}, "results": {}}
 
 
+def _upgrade_ggi5(data: dict) -> None:
+    """GGI5 saved before the correction of 2026-12-09 (docs/estado.md).
+
+    The old form had one area and one number of inundations for both
+    conditions, and its result was "without - with". The values go to both
+    conditions and the result changes sign: the same as calculating again.
+    """
+    old = data["inputs"].get("ggi5", {})
+    if "area_ha" not in old:
+        return
+    area, times = old.pop("area_ha"), old.pop("inundations", "1")
+    old.update({"area_without_ha": area, "area_with_ha": area,
+                "inundations_without": times, "inundations_with": times})
+    if data["results"].get("ggi5") is not None:
+        data["results"]["ggi5"] = -data["results"]["ggi5"]
+
+
+def _upgrade_ggi7(data: dict) -> None:
+    """GGI7 saved before the correction of 2026-12-09 (docs/estado.md).
+
+    The evaporation is now multiplied by the water surface of the intervention,
+    a field the old form did not have. Without evaporation the result does not
+    change (surface 0). With evaporation the old result was wrong and is
+    removed, so that the tab asks to calculate again.
+    """
+    old = data["inputs"].get("ggi7")
+    if not old or "water_surface_ha" in old:
+        return
+    try:
+        evaporation = float(old.get("evaporation_mm") or 0)
+    except ValueError:
+        evaporation = 1.0
+    if evaporation == 0:
+        old["water_surface_ha"] = "0"
+    else:
+        data["results"].pop("ggi7", None)
+
+
 class Project:
     def __init__(self, folder, data: dict):
         self.folder = Path(folder)
@@ -83,6 +128,8 @@ class Project:
         data.setdefault("portfolio", dict(DEFAULT_PORTFOLIO))
         data.setdefault("inputs", {})
         data.setdefault("results", {})
+        _upgrade_ggi5(data)
+        _upgrade_ggi7(data)
 
     # -- opening and saving ------------------------------------------------
 
@@ -99,9 +146,12 @@ class Project:
                 raise ProjectError(f"{PROJECT_FILE} lacks the 'info' and 'basin' sections")
             project = cls(folder, data)
             project._check()
+            if project._upgrade_area():
+                project.save()
         elif (folder / MATLAB_FILE).is_file():
             project = cls(folder, read_matlab_project(folder / MATLAB_FILE))
             project._check()
+            project._upgrade_area()
             project.save()
         else:
             raise ProjectError(f"The folder has neither {PROJECT_FILE} nor {MATLAB_FILE}")
@@ -112,6 +162,35 @@ class Project:
             raise ProjectError("The project has no basin area: create the basin first")
         if not (self.folder / BASIC).is_dir():
             raise ProjectError(f"The folder {BASIC} is missing")
+
+    def _upgrade_area(self) -> bool:
+        """Basin area from the real area of each pixel (correction of docs/estado.md).
+
+        Projects made before took (pixel size x 110 567 m)^2 for every pixel,
+        which overstates the area away from the equator (+13 % at 28 degrees).
+        The area is calculated again from the basin pixels of LULC.tif and the
+        results that depend on it are removed, so that their tabs ask to
+        calculate again. Returns True if the project changed.
+        """
+        if self.basin.get("area_basis") == AREA_BASIS:
+            return False
+        try:
+            land = self.raster("LULC")
+        except (OSError, ValueError, KeyError):
+            return False               # without the layer the stored area is kept
+        inside = np.isfinite(land.data.astype(float))
+        area = float((inside * cell_areas(land)).sum())
+        if not area > 0:
+            return False
+        self.basin["area_m2"] = area
+        self.basin["area_basis"] = AREA_BASIS
+        for key in AREA_DEPENDENT:
+            self.results.pop(key, None)
+        return True
+
+    def cell_areas(self, name: str) -> np.ndarray:
+        """Real area (m2) of the pixels of each row of a layer, shape (rows, 1)."""
+        return cell_areas(self.raster(name))
 
     def save(self) -> None:
         target = self.folder / PROJECT_FILE

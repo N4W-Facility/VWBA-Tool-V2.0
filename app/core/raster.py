@@ -3,6 +3,7 @@
 The project layers are already clipped to the basin, so no reprojection or
 resampling is needed here.
 """
+import math
 from pathlib import Path
 from typing import NamedTuple
 
@@ -10,6 +11,7 @@ import numpy as np
 from PIL import Image, TiffImagePlugin
 
 _PIXEL_SCALE = 33550
+_TIEPOINT = 33922
 _GEO_TAGS = (33550, 33922, 34264, 34735, 34736, 34737, 42113)
 _NODATA = 42113
 _GEO_KEYS = 34735
@@ -57,6 +59,34 @@ def clipped_cellsize(raster: Raster) -> float:
     height = float(raster.geotags[_PIXEL_SCALE][1][1]) * (rows - 1) / rows
     # The source pixels are square: otherwise this is not a MATLAB clip
     return width if width > 0 and abs(width - height) <= 1e-3 * width else raster.cellsize
+
+
+def bounds(raster: Raster) -> list[float]:
+    """[west, south, east, north] of a layer read with its real pixel size."""
+    scale = raster.geotags[_PIXEL_SCALE][1]
+    tie = raster.geotags[_TIEPOINT][1]
+    west = tie[3] - tie[0] * raster.cellsize
+    north = tie[4] + tie[1] * raster.cellsize
+    keys = raster.geotags.get(_GEO_KEYS, (None, ()))[1]
+    is_point = dict(zip(keys[4::4], keys[7::4])).get(_RASTER_TYPE_KEY) == _PIXEL_IS_POINT
+    # A layer stored as postings but not stretched has the tie point at a pixel centre
+    if is_point and math.isclose(raster.cellsize, float(scale[0])):
+        west -= raster.cellsize / 2
+        north += raster.cellsize / 2
+    rows, cols = raster.data.shape
+    return [west, north - rows * raster.cellsize, west + cols * raster.cellsize, north]
+
+
+def cell_areas(raster: Raster) -> np.ndarray:
+    """Real area (m2) of the pixels of each row, as a column (rows, 1).
+
+    The layers are in degrees: a pixel near the poles covers less ground than
+    one at the equator. The column broadcasts over the layer (data * areas).
+    """
+    from .numeric import cell_areas_m2
+    north = bounds(raster)[3]
+    edges = north - np.arange(raster.data.shape[0] + 1) * raster.cellsize
+    return cell_areas_m2(edges[:-1], edges[1:], raster.cellsize)[:, None]
 
 
 def write_raster(path, data, geotags: dict) -> None:

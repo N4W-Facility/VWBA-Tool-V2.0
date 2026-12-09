@@ -6,29 +6,156 @@
       "label": "WASH – Volume provided",
       "inputs": [
         {
+          "key": "method",
+          "label": "Estimation method",
+          "type": "choice",
+          "default": "beneficiaries",
+          "options": [
+            {
+              "value": "beneficiaries",
+              "label": "Number of beneficiaries",
+              "formula": "Volume = beneficiaries × availability × days / 1000; if the supply capacity is given, the lower of both"
+            },
+            {
+              "value": "metered",
+              "label": "Metered volume",
+              "formula": "Volume = metered annual volume"
+            },
+            {
+              "value": "capacity",
+              "label": "System capacity (pipes and pumps)",
+              "formula": "Volume = flow × hours × 3600 × days / 1000"
+            },
+            {
+              "value": "rainwater",
+              "label": "Rainwater harvesting",
+              "formula": "Volume = storage capacity × times filled per year; if the available supply is given, the lower of both"
+            }
+          ]
+        },
+        {
           "key": "beneficiaries",
           "label": "Number of beneficiaries",
           "unit": "people",
           "min": 0,
-          "integer": true
+          "integer": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
         },
         {
           "key": "per_capita_l_day",
           "label": "Required per-capita availability",
           "unit": "L/person/day",
           "min": 0,
-          "source": "per_capita_default"
+          "source": "per_capita_default",
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "metered_volume_m3",
+          "label": "Metered volume provided",
+          "unit": "m³/yr",
+          "min": 0,
+          "when": {
+            "method": [
+              "metered"
+            ]
+          }
+        },
+        {
+          "key": "flow_ls",
+          "label": "Delivery or pumping capacity (or average flow)",
+          "unit": "L/s",
+          "min": 0,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "hours_per_day",
+          "label": "Operating time",
+          "unit": "h/day",
+          "min": 0,
+          "max": 24,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
         },
         {
           "key": "duration_days",
-          "label": "Project duration",
+          "label": "Days of access or operation per year",
           "unit": "days",
-          "min": 0
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "beneficiaries",
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "supply_capacity_m3",
+          "label": "Supply capacity (optional: caps the volume)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "storage_capacity_m3",
+          "label": "Storage capacity of the system",
+          "unit": "m³",
+          "min": 0,
+          "when": {
+            "method": [
+              "rainwater"
+            ]
+          }
+        },
+        {
+          "key": "fills_per_year",
+          "label": "Times filled to capacity per year",
+          "unit": "times/yr",
+          "default": 1,
+          "min": 1,
+          "integer": true,
+          "when": {
+            "method": [
+              "rainwater"
+            ]
+          }
+        },
+        {
+          "key": "available_supply_m3",
+          "label": "Available supply from rainfall (optional: caps the volume)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "rainwater"
+            ]
+          }
         }
       ],
       "method": {
-        "title": "Volume Provided Method",
-        "body": "Volume = beneficiaries × availability × duration / 1000"
+        "title": "Volume Provided Method (Appendix A-3)",
+        "body": "Average annual volume of water provided. Metering is preferred; if it is not possible, choose another estimation method. The formula of the chosen method is shown under the selector.\n\nBeneficiaries (default): Volume = beneficiaries × availability × days / 1000, capped by the supply capacity if it is given\nMetered: Volume = metered annual volume\nSystem capacity: Volume = flow × hours × 3600 × days / 1000\nRainwater harvesting: Volume = storage capacity × times filled per year, capped by the available supply if it is given\n\nDefault availability: 20 L/person/day for full access (WHO/UNICEF); about 2–3 L/person/day for limited access (schools, community centres)."
       },
       "indicators": {
         "wash_provided": "Volume provided"
@@ -39,10 +166,110 @@
       "label": "WASH – Volume treated",
       "inputs": [
         {
+          "key": "method",
+          "label": "Annual volume from",
+          "type": "choice",
+          "default": "metered",
+          "options": [
+            {
+              "value": "metered",
+              "label": "Metered or known annual volume",
+              "formula": "Volume = annual volume × mean fraction improved"
+            },
+            {
+              "value": "capacity",
+              "label": "Design capacity of the system",
+              "formula": "Volume = (flow × hours × 3600 × days / 1000) × mean fraction improved"
+            },
+            {
+              "value": "beneficiaries",
+              "label": "Number of beneficiaries",
+              "formula": "Volume = (beneficiaries × per-capita volume × days / 1000) × mean fraction improved; if the design capacity is given, the lower annual volume of both"
+            }
+          ]
+        },
+        {
           "key": "annual_volume_m3",
           "label": "Annual volume of water treated",
           "unit": "m³",
-          "min": 0
+          "min": 0,
+          "when": {
+            "method": [
+              "metered"
+            ]
+          }
+        },
+        {
+          "key": "flow_ls",
+          "label": "Design (treatment or pumping) capacity",
+          "unit": "L/s",
+          "min": 0,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "hours_per_day",
+          "label": "Average operating time",
+          "unit": "h/day",
+          "min": 0,
+          "max": 24,
+          "when": {
+            "method": [
+              "capacity"
+            ]
+          }
+        },
+        {
+          "key": "beneficiaries",
+          "label": "Number of direct beneficiaries",
+          "unit": "people",
+          "min": 0,
+          "integer": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "per_capita_l_day",
+          "label": "Per-capita volume treated",
+          "unit": "L/person/day",
+          "default": 22,
+          "min": 0,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "duration_days",
+          "label": "Days active per year",
+          "unit": "days",
+          "min": 0,
+          "max": 366,
+          "when": {
+            "method": [
+              "capacity",
+              "beneficiaries"
+            ]
+          }
+        },
+        {
+          "key": "design_capacity_m3",
+          "label": "Design capacity (optional: caps the volume)",
+          "unit": "m³/yr",
+          "min": 0,
+          "optional": true,
+          "when": {
+            "method": [
+              "beneficiaries"
+            ]
+          }
         },
         {
           "key": "fractions_improved",
@@ -52,8 +279,8 @@
         }
       ],
       "method": {
-        "title": "Volume Treated Method",
-        "body": "Volume = annual volume × mean fraction improved"
+        "title": "Volume Treated Method (Appendix A-6)",
+        "body": "Volume = annual volume treated × mean fraction improved\n\nThe mean is (1/Nchallenges) × Σ fraction improved, with one fraction (0 to 1) per water quality challenge: improvement by the activity / improvement needed.\n\nThe annual volume treated is metered when possible (default). Otherwise it is the design capacity × operating time, or beneficiaries × per-capita volume × days; when both are known, the appendix counts the lower one. Per-capita volume: 22 L/person/day is the appendix example for minimum hygiene and a conventional flushing toilet (Sphere Association, 2018)."
       },
       "indicators": {
         "wash_treated": "Volume treated"

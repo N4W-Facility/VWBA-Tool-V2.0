@@ -8,6 +8,15 @@ Conversiones: `1 ha = 10 000 m²`, `1 día = 86 400 s`, `1 m³ = 1 000 L`, `1 m 
 
 **Unidad de análisis: la cuenca.** El beneficio se calcula para toda la cuenca, no para el área de cada actividad como plantean los apéndices. El balance no se resuelve píxel a píxel en el portafolio, y el portafolio es una priorización que cambia con el área elegida. Por eso los volúmenes usan el área de la cuenca y parámetros promedio (por ejemplo, el CN compuesto ponderado por área, como en el método SCS). Es una decisión de diseño, no un error.
 
+**Áreas y promedios (corrección del 2026-12-09).** Las capas están en grados: un píxel cubre menos terreno cuanto más lejos está del ecuador.
+
+- **Área de cada píxel:** es la real, sobre el elipsoide WGS84: `A = b²/2 · Δλ · |q(φ_norte) − q(φ_sur)|`, con `q` la función autálica (`numeric.cell_areas_m2`). Reemplaza el `(cellsize × 110 567)²` de MATLAB.
+- **Regla de agregación:**
+  - lo que se acumula (área de la cuenca, área del portafolio, volumen de agua del suelo, humedales) se **suma** con el área real de cada píxel;
+  - lo que es una intensidad (CN, Ks, densidad aparente, intercepción) se **promedia ponderado** por esa área.
+- **Portafolio:** toma los píxeles priorizados mientras su área acumulada cabe en el área pedida.
+- **Humedales:** densidad de GLWD v2 (% de la celda) × área real de la celda, en la malla de 15″ de la propia capa, sin remuestrear ([datos.md](datos.md#2026-12-09-capa-nueva-wetlands-densidad-de-humedales-de-glwd-v2)).
+
 **Límites de los campos.** Python (`actions.parse_inputs`) y la página aplican los mismos límites: no se puede calcular con un valor fuera de rango, con decimales donde se pide un entero, ni con una regla entre campos incumplida (`rules` en `config/texts/*.json`).
 
 ## Curve Number (Anexo A-1)
@@ -27,7 +36,7 @@ Requieren el **portafolio agrícola** (área en ha, botón *Create portfolio*): 
 
 `Resultado = volumen anual con CN sin actividades − volumen anual con CN con actividades`
 
-Base de datos: CN sin actividades (promedio de `CN.tif`), CN con actividades (escorrentía de los píxeles del portafolio reducida 24.5 % para el percentil 95 de los días con lluvia) y serie `P.csv`.
+Base de datos: CN sin actividades (promedio de `CN.tif`), CN con actividades (escorrentía de los píxeles del portafolio reducida 24.5 % para el percentil 95 de los días con lluvia) y serie `P.csv`. Un píxel sin escorrentía con esa lluvia conserva su CN (corregido el 2026-12-09, ver [estado.md](estado.md#errores-de-matlab-corregidos-en-python)).
 
 ### AP2: Volumen capturado por carbono del suelo (A-14)
 
@@ -64,19 +73,28 @@ En WCN5 la cobertura invasora es una fracción de 0 a 1 (0 = no se usa). Base de
 
 ## Infraestructura verde y gris
 
-| Actividad | Resultado |
-|---|---|
-| GGI1 Volumen capturado | `lluvia / 1000 × área × 10000 × coef. escorrentía × factor de reducción` |
-| GGI2 Volumen tratado | `volumen anual × promedio de fracciones mejoradas` |
-| GGI3 Volumen provisto (suministro) | `beneficiarios × dotación × días / 1000` |
-| GGI4 Volumen provisto (hábitat) | `(caudal con − caudal sin) × días × 86400 / 1000` |
-| GGI5 Inundación ⚠️ | `área × 10000 × (profundidad sin − profundidad con) × inundaciones` |
-| GGI6 Volumen mejorado | Igual que AP3 (A-13) |
-| GGI7 Recarga ⚠️ | `min(oferta, potencial) − evaporación / 1000 − extracción` |
+Cada pestaña (salvo GGI5 y GGI6) tiene un selector de **método de estimación**. El primer método es el de MATLAB; los demás son opciones de los apéndices que MATLAB no tenía (aprobadas el 2026-12-09, ver [estado.md](estado.md#ampliaciones-según-los-apéndices)).
 
-En GGI7, `oferta = lluvia / 1000 × área × 10000 × coeficiente` y `potencial = capacidad de diseño × número de llenados`.
+| Actividad | Método | Resultado |
+|---|---|---|
+| GGI1 Volumen capturado (A-5) | BMP de aguas lluvias (MATLAB) | `lluvia / 1000 × área × 10000 × coef. escorrentía × factor de reducción` |
+| | Cuerpo de agua | `(área con × prof. con − área sin × prof. sin) × 10000` |
+| | Sedimento retirado | volumen de sedimento retirado [m³] |
+| GGI2 Volumen tratado (A-6) | los tres de WASH – Volumen tratado | `volumen anual × promedio de fracciones mejoradas` |
+| GGI3 Volumen provisto (A-3) | los cuatro de WASH – Volumen provisto | por beneficiarios (MATLAB): `beneficiarios × dotación × días / 1000` |
+| GGI4 Volumen provisto, hábitat (A-12) | Cambio de caudal mínimo (MATLAB) | `(caudal con − caudal sin) × días × 86400 / 1000` |
+| | Caudal y duración por condición | `(caudal con × días con − caudal sin × días sin) × 86400 / 1000` |
+| GGI5 Inundación (A-11) | — | `V con − V sin`, con `V = área × 10000 × profundidad × inundaciones por año` para cada condición (corregido) |
+| GGI6 Volumen mejorado (A-13) | — | Igual que AP3 |
+| GGI7 Recarga (A-4) | Infraestructura de infiltración (MATLAB, corregido) | `mín(oferta, potencial) − evaporación / 1000 × superficie de agua × 10000 − extracción − recarga sin proyecto` |
+| | Humedal | `(área encharcada con × días con − área sin × días sin) × 10000 × infiltración [mm/día] / 1000` |
+| | Almacenamiento subterráneo | `área del acuífero × 10000 × (espesor saturado con − sin) × rendimiento específico` |
 
-Base de datos: lluvia media anual (`P.csv`) y área de la cuenca. En GGI6 todos los valores los ingresa el usuario (ver AP3).
+En GGI3 se conservan los límites de MATLAB (al menos 1 beneficiario y 1 día) y los días tienen un máximo de 366. Las fórmulas de GGI2 y GGI3 son las de la sección [WASH](#wash), que usa las mismas funciones.
+
+En GGI7, `oferta = lluvia / 1000 × área de captación × 10000 × coeficiente` y `potencial = capacidad de diseño × número de llenados`. El área de captación es opcional: sin ella, el volumen capturado es el potencial, como permite el apéndice; con ella, el coeficiente es obligatorio. La recarga sin proyecto es opcional (0 si se deja vacía).
+
+Base de datos: lluvia media anual (`P.csv`) en GGI1 y GGI7. El área de captación de GGI7 ya no se llena con el área de la cuenca: la escribe el usuario. En GGI6 todos los valores los ingresa el usuario (ver AP3).
 
 ## Conservación y restauración
 
@@ -101,13 +119,38 @@ Base de datos: CN con actividades a partir de las coberturas del portafolio sobr
 1. Escorrentía diaria de ambos escenarios (A-1).
 2. Balance diario de agua en el suelo (A-15) con precipitación, evapotranspiración, almacenamiento en dosel y los parámetros del suelo.
 3. SPI mensual de la precipitación (el mejor de 12 distribuciones), con los totales de cada año (corregido respecto a MATLAB).
-4. Se suman, en los meses con SPI < 0, las ganancias positivas de recarga y de agua disponible, y se promedian por los **años de la serie**.
+4. Solo cuentan los días de los meses con SPI < 0 (decisión metodológica: la temporada de interés del Apéndice A-15 son los periodos secos). Las ganancias son netas (con − sin), sin poner en cero los días negativos.
+   - **Recarga** = suma de la recarga ganada en esos días / **años de la serie** (es un flujo).
+   - **Almacenamiento estacional** = **promedio** en esos días del agua disponible ganada (SW − PMP, el agua del suelo es una existencia) + la recarga anterior.
+
+   Corregido el 2026-12-09: MATLAB sumaba el agua del suelo día a día (contaba la misma agua cada día) y recortaba los días negativos (ver [estado.md](estado.md#errores-de-matlab-corregidos-en-python)).
 
 Genera `02-Biophysic/TS_SWY.csv` y `SPI.png`. Base de datos: series `P.csv`, `ETP.csv` y `CS.csv`, y promedios de `Smax`, `CC`, `PMP`, `Soil_Depth` y `Ks`.
 
 ## WASH
 
-Volumen provisto (igual que GGI3) y volumen tratado (igual que GGI2).
+Cada pestaña tiene un selector de **método de estimación**. El método por defecto es el de MATLAB y da su mismo resultado; los demás son las opciones de los apéndices A-3 y A-6 que MATLAB no tenía (aprobadas el 2026-12-09, ver [estado.md](estado.md#ampliaciones-según-los-apéndices)).
+
+**Volumen provisto (Apéndice A-3).** Volumen promedio anual entregado [m³/año]:
+
+| Método | Fórmula |
+|---|---|
+| Beneficiarios (MATLAB, igual que GGI3) | `beneficiarios × L/persona/día × días / 1000`; si se da la capacidad de suministro [m³/año], el menor de los dos |
+| Medido | volumen medido [m³/año] |
+| Capacidad del sistema (tuberías y bombas) | `caudal [L/s] × horas/día × 3600 × días / 1000` |
+| Cosecha de lluvia | `capacidad de almacenamiento [m³] × llenados por año`; si se da la oferta de lluvia disponible [m³/año], el menor de los dos |
+
+Dotación por defecto: 20 L/persona/día (acceso completo, OMS/UNICEF). Para acceso limitado (escuelas, centros comunitarios) el apéndice sugiere 2–3 L/persona/día. Los días son días de acceso u operación **por año** (máximo 366). Llenados por año: entero ≥ 1; el apéndice toma 1 como valor conservador.
+
+**Volumen tratado (Apéndice A-6, igual que GGI2).** `volumen anual tratado × (1/N) × Σ fracción mejorada`, con una fracción de 0 a 1 por desafío de calidad. El volumen anual sale de:
+
+| Método | Fórmula del volumen anual |
+|---|---|
+| Medido o conocido (MATLAB) | el volumen que escribe el usuario [m³] |
+| Capacidad de diseño | `caudal [L/s] × horas/día × 3600 × días / 1000` |
+| Beneficiarios | `beneficiarios × L/persona/día × días / 1000`; si se da la capacidad de diseño [m³/año], el menor de los dos |
+
+Volumen por persona por defecto: 22 L/persona/día, el ejemplo del apéndice para higiene mínima con inodoro convencional (Sphere, 2018).
 
 ## Reporte
 

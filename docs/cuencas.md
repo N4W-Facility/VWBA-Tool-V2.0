@@ -11,7 +11,7 @@ Módulo `app/core/basin/`. Reemplaza a `App_3_CreateBasins` y `ClipInfo.m` de MA
 | 3. Delimitación | `pygeoprocessing` toma las celdas que drenan a esa celda, con las direcciones de flujo originales de HydroSHEDS |
 | 4. Recorte | Pone cada capa en la malla de la cobertura (vecino más cercano), la recorta a la cuenca y la escribe por bloques |
 | 5. Cifras | Área, bosque, ríos, humedales, biodiversidad y personas |
-| 6. Series | `P.csv` y `ETP.csv` desde `P.mat` y `ETP.mat` (solo las celdas de la cuenca), y `CS.csv` |
+| 6. Series | `P.csv` y `ETP.csv` desde `P/Daily` y `ETP/Daily` (solo los bloques de la cuenca), y `CS.csv` |
 | 7. Archivos | `01-Basins/`, `02-Biophysic/`, `04-Report/Basin.png` y `project.json` |
 
 El proyecto se arma en una subcarpeta temporal: si algo falla o se cancela, la carpeta elegida queda como estaba. Solo se aceptan carpetas nuevas o vacías.
@@ -114,7 +114,7 @@ Se creó una cuenca de prueba en cada región (carpetas temporales) y se calcula
 |---|---|---|
 | Sin portafolio agrícola | 18 | Ningún píxel es agrícola hoy **y** en BaU (así lo exige MATLAB) |
 | Sin portafolio de conservación | 2 (`AU_6`, `GR_1`) | No hay cobertura que el portafolio pueda cambiar |
-| Evapotranspiración con días vacíos | 25; en `AU_1`, `AU_6`, `EU_7` y `EU_8` faltan los 10 años (no se contaron todas) | `ETP.mat` no tiene datos ahí. Los cálculos los cuentan como cero (como MATLAB) y la app avisa |
+| Evapotranspiración con días vacíos | 25; en `AU_1`, `AU_6`, `EU_7` y `EU_8` faltan los 10 años (no se contaron todas) | La ETP de la base no tiene datos ahí. Los cálculos los cuentan como cero (como MATLAB) y la app avisa |
 | Precipitación con días vacíos | 3 (`AF_1`, `AU_4`, `AU_7`), pocos días | Igual que arriba |
 | Sin `CN` o sin cobertura | `EU_7`, `GR_1` | La base no tiene datos: no se puede calcular conservación |
 

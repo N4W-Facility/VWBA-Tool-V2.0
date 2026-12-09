@@ -353,11 +353,11 @@ class Interface(unittest.TestCase):
 
     def test_2_preview_does_not_write(self):
         preview = self.call(self.api.portfolio, "agricultural", 579)
-        self.assertEqual(preview["pixels"], 61)
+        self.assertEqual(preview["pixels"], 69)     # real pixel areas: 61 with the MATLAB area
         self.assertFalse((self.folder / "03-Porfolio" / "_preview.tif").exists())
         self.assertEqual(self.call(self.api.state)["project"]["portfolio"]["area_agricultural_ha"], 0)
         limited = self.call(self.api.portfolio, "conservation", 1000)
-        self.assertEqual((round(limited["max_area"]), limited["pixels"]), (150, 16))
+        self.assertEqual((round(limited["max_area"]), limited["pixels"]), (133, 16))
         answer = self.api.calculate("ap1", {}, [], 0)
         self.assertFalse(answer["ok"])
         self.assertIn("area", answer["error"])
@@ -367,12 +367,12 @@ class Interface(unittest.TestCase):
                                ("cr_runoff", 235, {}), ("cr_seasonal", 235, {})):
             self.call(self.api.calculate, key, raw, [], area)
         results = Project.open(self.folder).results
-        expected = {"ap1": 126363, "ap2": 5587, "cr_runoff": 269900,
-                    "cr_recharge": 803, "cr_soil_water": 3964076}
+        expected = {"ap1": 126550, "ap2": 6323, "cr_runoff": 239149,
+                    "cr_recharge": 711, "cr_soil_water": 19918}
         for key, value in expected.items():
             self.assertAlmostEqual(results[key], value, delta=1, msg=key)
         saved = raster.read_raster(self.folder / "03-Porfolio" / "Portfolio_AgriPrac.tif")
-        self.assertEqual(int(np.nansum(saved.data == 1)), 61)
+        self.assertEqual(int(np.nansum(saved.data == 1)), 69)
         self.assertTrue(self.call(self.api.activity, "cr_seasonal")["series"])
 
     def test_4_outdated_and_edited_values(self):
@@ -390,14 +390,14 @@ class Interface(unittest.TestCase):
         self.call(self.api.calculate, "ap1", {}, [], 579)
 
     def test_4b_limited_portfolio_keeps_its_pixels(self):
-        """249 ha are limited to 150 ha (16 pixels); recalculating keeps the 16."""
-        for area in (100, 249, 150, 150):
+        """249 ha are limited to 133 ha (16 pixels); recalculating keeps the 16."""
+        for area in (100, 249, 133, 133):
             self.call(self.api.calculate, "cr_runoff", {}, [], area)
         preview = self.call(self.api.portfolio, "conservation", None)
-        self.assertEqual((preview["area"], preview["pixels"]), (150, 16))
+        self.assertEqual((preview["area"], preview["pixels"]), (133, 16))
         self.call(self.api.calculate, "cr_runoff", {}, [], 100)
-        self.assertEqual(self.call(self.api.portfolio, "conservation", 150)["pixels"], 16)
-        self.call(self.api.calculate, "cr_runoff", {}, [], 150)
+        self.assertEqual(self.call(self.api.portfolio, "conservation", 133)["pixels"], 16)
+        self.call(self.api.calculate, "cr_runoff", {}, [], 133)
         self.assertEqual(self.call(self.api.portfolio, "conservation", None)["pixels"], 16)
 
     def test_5_typed_activity(self):
@@ -407,6 +407,19 @@ class Interface(unittest.TestCase):
         self.assertEqual(self.fields("wcn1")["duration_days"]["value"], "365")
         self.assertFalse(self.api.calculate("wcn1", {**raw, "duration_days": "x"}, [], None)["ok"])
 
+    def test_5b_estimation_method(self):
+        """WASH: the chosen method is saved and only its fields are needed."""
+        raw = {"method": "rainwater", "storage_capacity_m3": "10", "fills_per_year": "3"}
+        answer = self.call(self.api.calculate, "wash_provided", raw, [], None)
+        self.assertAlmostEqual(answer["state"]["project"]["indicators"]["wash_provided"]["value"], 30)
+        self.assertEqual(self.fields("wash_provided")["method"]["value"], "rainwater")
+        # The assistant sees the fields of the chosen method and asks for no other
+        host = self.api._assistant.host
+        names = [i["name"] for i in host.indicator("wash_provided")["inputs"]]
+        self.assertIn("Storage capacity of the system", names)
+        self.assertNotIn("Number of beneficiaries", names)
+        self.assertIn("with the saved values", host.proposal("wash_provided", None))
+
     def test_6_report_and_project_info(self):
         info = {"name": "Chishui River Basin", "company": "TNC <Asia>", "year": "2026"}
         self.call(self.api.update_info, info)
@@ -415,7 +428,7 @@ class Interface(unittest.TestCase):
                    "bio": True, "carbon": True}
         path = Path(self.call(self.api.report, options, "html"))
         html = path.read_text(encoding="utf-8")
-        for text in ("126363", "TNC &lt;Asia&gt;", "Accounting year: 2026", "7725.69"):
+        for text in ("126549.63", "TNC &lt;Asia&gt;", "Accounting year: 2026", "6846.16"):
             self.assertIn(text, html)
         self.assertEqual(self.opened[-1], str(path))
         self.assertEqual(self.call(self.api.state)["project"]["report"], options)
@@ -432,7 +445,7 @@ class Interface(unittest.TestCase):
         host = self.api._assistant.host
         context = host.context("agricultural")
         self.assertIn("ap1 | Agricultural practices | Reduced runoff", context)
-        self.assertIn("126,363", context)
+        self.assertIn("126,550", context)
         results = Project.open(self.folder).results
         self.assertIn(f"{results['ap2'] + results['cr_soil_water']:,.0f} m³/yr", context)
         self.assertIn("method", host.indicator("cr_seasonal"))
@@ -440,7 +453,7 @@ class Interface(unittest.TestCase):
         with self.assertRaises(actions.ActionError):
             host.proposal("ggi5", None)                           # nothing typed yet
         result = host.calculate_for_assistant("ap2", 579)
-        self.assertEqual(result["results"][0]["value"], "5,587")
+        self.assertEqual(result["results"][0]["value"], "6,323")
 
     def test_8_errors_are_messages(self):
         for answer in (self.api.open_project(self._tmp.name), self.api.layer("../x"),

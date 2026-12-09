@@ -46,7 +46,7 @@ The tool fills the area you choose step by step until it is used up. Within each
 
 Each restoration step raises the cover one level.
 
-> Correction: the original tool took in step 1 every pixel that is forest in only one of the two maps. That also included pixels that are not forest today but become forest by 2100: they kept the class of the baseline, gave no benefit and used area of the portfolio. The tool now takes only forest of today that is lost by 2100. When the 2100 map already has a better cover, the pixel takes that cover: the change would happen anyway, so it adds no benefit (additionality), but the pixel still uses area of the portfolio.
+> Step 1 takes only forest of today that is lost by 2100. A pixel that is not forest today but becomes forest by 2100 is not taken: it would keep the class of the baseline, give no benefit and use area of the portfolio. When the 2100 map already has a better cover, the pixel takes that cover: the change would happen anyway, so it adds no benefit (additionality), but the pixel still uses area of the portfolio.
 
 ## Canopy storage (CS)
 

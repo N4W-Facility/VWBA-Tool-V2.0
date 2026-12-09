@@ -58,8 +58,9 @@ class DatabaseCheck(unittest.TestCase):
             self.assertFalse(api.picker_countries()["ok"])     # no basin without a full database
             for name in BASIN_FOLDERS:
                 (root / name).mkdir()
-            for name in ("Basin/Basin_WGS84.shp", "Countries/Countries.shp", "P/P.mat", "ETP/ETP.mat"):
-                (root / name).parent.mkdir(exist_ok=True)
+            for name in ("Basin/Basin_WGS84.shp", "Countries/Countries.shp", "P/Daily/P_2013.nc",
+                         "ETP/Daily/ETP_2013.nc"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text("x")
             self.assertEqual(database_missing(root), [])
             self.assertTrue(api.choose_database()["ok"])
@@ -182,13 +183,28 @@ class Basin(unittest.TestCase):
                     # MATLAB leaves some pixels of the border of the grid empty
                     expected = np.where(np.isnan(expected), result, expected)
                 np.testing.assert_allclose(result, expected, rtol=1e-6, equal_nan=True)
+        wetlands = self.db.path("Wetlands", "AS_2")
+        if wetlands.is_file():
+            # Corrected: wetland density of GLWD v2 x real cell area (docs/estado.md)
+            from app.core.basin.wetlands import WETLAND_BASIS, wetland_area_m2
+            self.assertEqual(new.basin["lakes_basis"], WETLAND_BASIS)
+            self.assertAlmostEqual(new.basin["lakes_area_m2"], wetland_area_m2(wetlands, geometry))
+            self.assertLess(new.basin["lakes_area_m2"], new.basin["area_m2"])
+            old.basin["lakes_area_m2"] = new.basin["lakes_area_m2"]
         for key in ("area_m2", "forest_area_m2", "river_length_km", "lakes_area_m2",
                     "biodiversity_areas_m2", "people"):
-            np.testing.assert_allclose(new.basin[key], old.basin[key], rtol=1e-6, err_msg=key)
+            # The area of the MATLAB project is recalculated from its clipped layers, whose
+            # pixel size is recovered to 1e-5 (Project.raster); the rest are as built
+            np.testing.assert_allclose(new.basin[key], old.basin[key], err_msg=key,
+                                       rtol=1e-5 if key == "area_m2" else 1e-6)
         for name in ("P", "ETP", "CS"):
             expected = np.loadtxt(old.series_path(name), delimiter=",", skiprows=1)
             result = np.loadtxt(new.series_path(name), delimiter=",", skiprows=1)
-            np.testing.assert_allclose(result, expected, atol=2e-6, err_msg=name)
+            # P and ETP come from the original netCDF (full precision); P.mat and ETP.mat,
+            # which MATLAB used, were rounded to 0.01 mm, so a day differs by up to 0.005 mm.
+            # CS is P times the mean interception, now weighted by the real pixel area.
+            np.testing.assert_allclose(result[:, :3], expected[:, :3], err_msg=name)
+            np.testing.assert_allclose(result[:, 3], expected[:, 3], err_msg=name, rtol=1e-5, atol=5e-3)
         self.assertTrue((new.folder / "04-Report" / "Basin.png").is_file())
         self.assertLess(read_raster(new.folder / "02-Biophysic" / "Slope.tif").data[
             ~np.isnan(read_raster(reference / "02-Biophysic" / "Slope.tif").data)].max(), 70)

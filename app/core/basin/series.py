@@ -1,39 +1,46 @@
-"""Daily series of a basin from P.mat and ETP.mat (MATLAB: Processing_TS_P.m, _ETP.m).
+"""Daily series of a basin from the yearly netCDF files of the database (MATLAB: Processing_TS_P.m, _ETP.m).
 
-The files are MATLAB 7.3 (HDF5) with the whole world; only the cells around the
-basin are read.
+<DATABASE>/P/Daily/P_YYYY.nc and <DATABASE>/ETP/Daily/ETP_YYYY.nc are built by
+tools/build_climate.py from the original sources (docs/datos.md): variable "value"
+(time, lat, lon) in mm/day, chunked by whole year x 32 x 32 cells, so only the
+chunks around the basin are read.
 """
+from pathlib import Path
+
 import h5py
 import numpy as np
 
 from ..timeseries import basin_mean_series, cells_around
 from .database import BasinError
 
-_DAY_MS = 86_400_000
+EPOCH = np.datetime64("1900-01-01")
 
 
-def _dates(file: h5py.File, count: int) -> np.ndarray:
-    """The Date variable is a MATLAB datetime: milliseconds kept in "#refs#"."""
-    for item in file["#refs#"].values():
-        if isinstance(item, h5py.Dataset) and item.dtype == np.float64 \
-                and item.size == count and count > 1:
-            values = item[()].ravel()
-            if np.all(np.diff(values) == _DAY_MS):
-                return values.astype("datetime64[ms]").astype("datetime64[D]")
-    raise BasinError(f"The daily dates of {file.filename} could not be read")
+def daily_files(folder) -> list[Path]:
+    """Yearly files of a variable, in time order."""
+    return sorted(Path(folder).glob("*_[0-9][0-9][0-9][0-9].nc"))
 
 
-def basin_series(path, bbox) -> tuple[np.ndarray, np.ndarray]:
+def basin_series(folder, bbox) -> tuple[np.ndarray, np.ndarray]:
     """(dates, mean daily values) of the grid cells inside bbox.
 
-    bbox -- (min_lon, min_lat, max_lon, max_lat) of the basin.
+    folder -- P/Daily or ETP/Daily of the database.
+    bbox   -- (min_lon, min_lat, max_lon, max_lat) of the basin.
     """
-    with h5py.File(path, "r") as file:
-        lon = file["Lon"][()].ravel()
-        lat = file["Lat"][()].ravel()[::-1]        # MATLAB flips it
-        data = file["Data"]                        # stored as [time, lon, lat]
-        ix = cells_around(lon, bbox[0], bbox[2])
-        iy = cells_around(lat, bbox[1], bbox[3])
-        block = data[:, ix[0]:ix[-1] + 1, iy[0]:iy[-1] + 1].transpose(2, 1, 0)
-        values = basin_mean_series(lon[ix[0]:ix[-1] + 1], lat[iy[0]:iy[-1] + 1], block, bbox)
-        return _dates(file, data.shape[0]), values
+    files = daily_files(folder)
+    if not files:
+        raise BasinError(f"The database has no daily series in {folder}")
+    dates, values = [], []
+    for path in files:
+        with h5py.File(path, "r") as file:
+            lon, lat = file["lon"][()], file["lat"][()]
+            ix = cells_around(lon, bbox[0], bbox[2])
+            iy = cells_around(lat, bbox[1], bbox[3])
+            rows, cols = slice(iy.min(), iy.max() + 1), slice(ix.min(), ix.max() + 1)
+            block = file["value"][:, rows, cols].astype(float).transpose(1, 2, 0)   # [lat, lon, time]
+            values.append(basin_mean_series(lon[cols], lat[rows], block, bbox))
+            dates.append(EPOCH + file["time"][()].astype("timedelta64[D]"))
+    dates = np.concatenate(dates)
+    if np.any(np.diff(dates) != np.timedelta64(1, "D")):
+        raise BasinError(f"The daily series in {folder} have missing or repeated days")
+    return dates, np.concatenate(values)

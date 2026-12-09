@@ -40,6 +40,10 @@ for k = 1:numel(files)
     cells = georefcells(R.LatitudeLimits, R.LongitudeLimits, size(Z), 'ColumnsStartFrom','north');
     geotiffwrite(file, Z, cells)
 end
+% Área de la cuenca con el área real de cada píxel (aprobado el 2026-12-09)
+L = GRIDobj(fullfile(project,'02-Biophysic','LULC.tif'));  A = RealPixelArea(L);
+app.BasinArea = sum(A(~isnan(L.Z)));
+out.basin_area = app.BasinArea;
 PorAP = fullfile(project,'03-Porfolio','Portfolio_AgriPrac.tif');
 PorCR = fullfile(project,'03-Porfolio','Portfolio_CR.tif');
 areas = [100 1500 100000];
@@ -77,7 +81,8 @@ AA = min(120*1E4, app.ForestArea);
 v.et_with       = ETP_Zhang(v.annual_rain, (app.ForestArea - AA)/app.BasinArea);
 % Serie de dosel recalculada como Processing_TS_CS
 G = GRIDobj(fullfile(project,'02-Biophysic','CS.tif'));  G.Z(G.Z == 0) = NaN;
-v.canopy = P.*(double(mean(G.Z(:),'omitnan'))/100);
+v.canopy = P.*(AreaMean(G.Z, RealPixelArea(G))/100);     % promedio ponderado por área
+CS = v.canopy;
 out.values = v;
 
 % Indicadores (código de los botones de App_1_VWBA_Tools)

@@ -8,38 +8,35 @@ Removing levees or protecting floodplains lets rivers flood their plains, oxbow 
 
 ## Equations
 
-Appendix A-11:
+Appendix A-11 computes the annual inundation volume of each condition, each with its own data, and subtracts them:
 
 ```equation
-V &= \text{area} \times 10,000 \times \text{mean depth} \times \text{number of inundations} && [\text{m}^3/\text{yr}]
-\mathrm{VWB} &= V_{\text{with}} - V_{\text{without}}
+V &= \text{area} \times 10,000 \times \text{mean depth} \times \text{inundations per year} && [\text{m}^3/\text{yr}]
+\mathrm{VWB} &= V_{\text{with}} - V_{\text{without}} && [\text{m}^3/\text{yr}]
 ```
 
-What the tool computes (as the original tool):
+**The benefit is more water on the floodplain.** Reconnection: the disconnected floodplain (baseline) floods little or never, and the project makes it flood again. Protection: the baseline is what would happen without protection (the floodplain is disconnected and the inundation lost), and the project keeps it. Both give a positive result; a negative result means that the project reduces the inundation.
 
-```equation
-\mathrm{VWB} &= \text{area} \times 10,000 \times (\text{depth}_{\text{without}} - \text{depth}_{\text{with}}) \times \text{inundations} && [\text{m}^3/\text{yr}]
-```
-
-> Known issue: the tool subtracts "without − with", the opposite of the appendix. **A project that increases the inundation gives a negative result.** It is listed as a possible error of the original tool, pending a decision. Until then, read the result with the sign changed.
+> The order matters: with project minus without project, so that more inundation gives a positive benefit. Each condition has its own area and number of inundations because, when a floodplain is reconnected, what usually changes is the area that floods and how often, more than the depth. Projects saved with the earlier form (one area and one number of inundations) keep those values in both conditions.
 
 ## Parameters
 
-| Parameter | Unit | Who sets it | Where it comes from | Limits |
-|---|---|---|---|---|
-| Surface area inundated | ha | You | Area flooded in average conditions (maps, images, hydraulic model) | ≥ 0 |
-| Average water depth without project | m | You | Measurements, design or hydraulic model | ≥ 0 |
-| Average water depth with project | m | You | The same, after the project | ≥ 0 |
-| Average number of inundations | per year | You | Local hydrology or hydraulic model | Integer ≥ 1 |
-
-The tool uses one area for both scenarios. If the area inundated also changes, the appendix computes each volume with its own area.
+| Parameter | Condition | Unit | Who sets it | Where it comes from | Limits |
+|---|---|---|---|---|---|
+| Surface area inundated | Without and with project | ha | You | Area flooded in average conditions (maps, images, hydraulic model) | ≥ 0 |
+| Average water depth | Without and with project | m | You | Measurements, design or hydraulic model | ≥ 0 |
+| Average number of inundations per year | Without project | times/yr | You | Local hydrology or hydraulic model; 0 for a floodplain that no longer floods | Integer ≥ 0 |
+| Average number of inundations per year | With project | times/yr | You | Project design, local hydrology or hydraulic model | Integer ≥ 1 |
 
 ## Worked example
 
-A levee removal raises the mean depth over {{ggi5.area}} ha from {{ggi5.without}} m to {{ggi5.with}} m, {{ggi5.times}} times a year:
+A levee removal reconnects a floodplain. Before, {{ggi5.area_without}} ha flooded {{ggi5.times_without}} time a year with {{ggi5.without}} m of mean depth; after, {{ggi5.area}} ha flood {{ggi5.times}} times a year with {{ggi5.with}} m:
 
-- Appendix: $({{ggi5.with}} - {{ggi5.without}}) \times {{ggi5.area}} \times 10,000 \times {{ggi5.times}} = 1,800,000$ m³/yr, an increase.
-- Tool: **{{ggi5.result}} m³/yr**, the same value with the opposite sign.
+```equation
+V_{\text{without}} &= {{ggi5.area_without}} \times 10,000 \times {{ggi5.without}} \times {{ggi5.times_without}} = {{ggi5.v_without}}\ \text{m}^3/\text{yr}
+V_{\text{with}} &= {{ggi5.area}} \times 10,000 \times {{ggi5.with}} \times {{ggi5.times}} = {{ggi5.v_with}}\ \text{m}^3/\text{yr}
+\mathrm{VWB} &= {{ggi5.v_with}} - {{ggi5.v_without}} = \mathbf{ {{ggi5.result}} }\ \text{m}^3/\text{yr}
+```
 
 ## References
 

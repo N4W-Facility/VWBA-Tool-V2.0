@@ -10,12 +10,18 @@ class InputField:
         key     -- Name of the value for core/actions.py.
         label   -- Text shown in the UI.
         unit    -- Unit shown next to the field.
-        type    -- 'number', 'series' (CSV file) or 'fractions' (list).
+        type    -- 'number', 'series' (CSV file), 'fractions' (list) or
+                   'choice' (one of options).
         default -- Initial text. Empty means the user must fill it.
         min/max -- Limits of a number (included).
         min_exclusive -- The minimum itself is not allowed (e.g. CN > 0).
         integer -- Only whole numbers (counts).
         source  -- Name of the "Global Database" value, if the field has one.
+        optional -- It may be left empty (its value is then None).
+        options -- For type 'choice': [{"value", "label", "formula"}]; the
+                   default is the value used when nothing was saved.
+        when    -- {choice key: [values]}: the field only applies (is shown,
+                   checked and passed) when that choice has one of the values.
     """
     key:     str
     label:   str
@@ -27,6 +33,9 @@ class InputField:
     source:  str = ""
     min_exclusive: bool = False
     integer: bool = False
+    optional: bool = False
+    options: list = field(default_factory=list)
+    when:    dict = field(default_factory=dict)
 
 
 @dataclass

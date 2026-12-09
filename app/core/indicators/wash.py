@@ -1,12 +1,15 @@
-"""Water, sanitation and hygiene (WASH). Same formulas as GGI3 and GGI2."""
+"""Water, sanitation and hygiene (WASH).
+
+The same appendices and formulas as GGI3 (Appendix A-3, volume provided) and
+GGI2 (Appendix A-6, volume treated), with all their estimation methods (see
+indicators/infrastructure.py). The default methods are the MATLAB ones:
+beneficiaries for the volume provided and a typed annual volume for the volume
+treated.
+"""
 from .infrastructure import ggi2_volume_treated, ggi3_volume_provided
 
+# WASH – Volume provided: same parameters and methods as GGI3
+wash_volume_provided = ggi3_volume_provided
 
-def wash_volume_provided(beneficiaries, per_capita_l_day, duration_days) -> float:
-    """WASH: volume provided."""
-    return ggi3_volume_provided(beneficiaries, per_capita_l_day, duration_days)
-
-
-def wash_volume_treated(annual_volume_m3, fractions_improved) -> float:
-    """WASH: volume treated."""
-    return ggi2_volume_treated(annual_volume_m3, fractions_improved)
+# WASH – Volume treated: same parameters and methods as GGI2
+wash_volume_treated = ggi2_volume_treated

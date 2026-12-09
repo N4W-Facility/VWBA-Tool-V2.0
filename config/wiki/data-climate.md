@@ -13,6 +13,8 @@ The methods take the climate of the basin from two daily series: precipitation (
 | Resolution | 0.5° × 0.5° (about 55 km) | 0.5° × 0.625° |
 | Period of the product | Daily from 1979 | Daily from 1980 |
 
+**Files in the database.** Both series come from the files published by each product, unchanged except for the layout: one netCDF file per year and variable (P/Daily/P_YYYY.nc and ETP/Daily/ETP_YYYY.nc), in mm/day, with latitude from north to south and longitude from −180 to 180 like the rest of the layers. Values keep the full precision of the source. Cells without data are empty; so are the small negative values of ETos (−1 to 0 mm/day, condensation in polar cells), which are not evapotranspiration. Each file is stored in blocks of one year × 32 × 32 cells, so the tool reads only the cells around the basin.
+
 **Basin series.** The tool takes the grid cells whose centre falls inside the bounding box of the basin and averages them day by day. If no centre falls inside (a basin smaller than one cell), the box is widened by 0.05° steps until one does. The result is P.csv and ETP.csv in the project.
 
 > Decision: a single series represents the whole basin. With cells of about 55 km, a small basin usually takes one or two cells, so the series describes the regional climate rather than the climate of each hillslope.

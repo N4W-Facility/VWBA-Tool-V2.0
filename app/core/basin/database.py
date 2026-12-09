@@ -33,7 +33,13 @@ LAYERS = {
     "Soil_Depth": "Soil_Depth/Soil_Depth_{}.tif",
     "Ks": "Ks/Ks_{}.tif",
 }
-COMMON = ("CN.csv", "Countries/Countries.shp", "P/P.mat", "ETP/ETP.mat")
+# Optional layers: the app uses them when the database has them
+OPTIONAL = {
+    # Percentage x 100 of each cell covered by wetlands, 15" (tools/build_wetlands.py)
+    "Wetlands": "Wetlands/Wetland_{}.tif",
+}
+# Daily climate: yearly netCDF from tools/build_climate.py; the first year marks the series
+COMMON = ("CN.csv", "Countries/Countries.shp", "P/Daily/P_2013.nc", "ETP/Daily/ETP_2013.nc")
 
 
 class BasinError(Exception):
@@ -102,7 +108,8 @@ class BasinDatabase:
         self.root = Path(root)
 
     def path(self, name: str, region: str = "") -> Path:
-        return self.root / (LAYERS[name].format(region) if name in LAYERS else name)
+        pattern = LAYERS.get(name) or OPTIONAL.get(name)
+        return self.root / (pattern.format(region) if pattern else name)
 
     def region_at(self, lon: float, lat: float) -> str:
         """Name of the region that contains the point (the first one, as MATLAB)."""
