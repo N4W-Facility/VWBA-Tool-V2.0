@@ -283,7 +283,8 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .wiki-equation .katex { font-size: 1.15em; }
 .wiki-math .katex { font-size: 1.05em; }
 .wiki-note { background: var(--active); border-radius: 8px; padding: 10px 14px; }
-.wiki-table { overflow-x: auto; }
+/* Tabla: misma regla que la ecuación; el recuadro no lleva overflow (si lo lleva, mide 0 de alto al desplazar la página). */
+.wiki-table-scroll { overflow-x: auto; overflow-y: hidden; }
 .wiki-table table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .wiki-table th, .wiki-table td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
 .wiki-table th { color: var(--muted); font-weight: 600; background: var(--soft); }

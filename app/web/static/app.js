@@ -716,9 +716,9 @@ function wikiBlock(b) {
   if (b.type === "note") return el("p", { class: "wiki-note" }, wikiSpans(b.text));
   if (b.type === "list") return el(b.ordered ? "ol" : "ul", {}, b.items.map(item => el("li", {}, wikiSpans(item))));
   if (b.type === "equation") return wikiMath(b.tex, true);
-  if (b.type === "table") return el("div", { class: "wiki-table" }, el("table", {},
+  if (b.type === "table") return el("div", { class: "wiki-table" }, el("div", { class: "wiki-table-scroll" }, el("table", {},
     el("thead", {}, el("tr", {}, b.header.map(c => el("th", {}, wikiSpans(c))))),
-    el("tbody", {}, b.rows.map(r => el("tr", {}, r.map(c => el("td", {}, wikiSpans(c))))))));
+    el("tbody", {}, b.rows.map(r => el("tr", {}, r.map(c => el("td", {}, wikiSpans(c)))))))));   // overflow only in the child (see estilos.css)
   if (b.type === "flow") return el("ol", { class: "wiki-flow" }, b.steps.map(step => el("li", {}, el("b", {}, wikiSpans(step.title)), el("span", {}, wikiSpans(step.text)))));
   return null;
 }
