@@ -1,4 +1,8 @@
-"""Location map of the report on satellite imagery (Esri World Imagery).
+"""Location map of the report on a street map (Esri World Street Map).
+
+A road map like the ones of web maps (roads, towns, rivers and names). Google
+Maps is not used: its terms do not allow its tiles inside a document without a
+paid key.
 
 The tiles that cover the basin are downloaded when the report is exported and
 joined into one image; the basin, its rivers and its outlet are drawn on top,
@@ -25,10 +29,12 @@ from PIL import Image
 
 from ..maps import project_vectors
 
-TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-ATTRIBUTION = "Imagery © Esri, Maxar, Earthstar Geographics, GIS User Community"
+TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+ATTRIBUTION = "Map © Esri, HERE, Garmin, USGS, NGA, OpenStreetMap contributors"
 TILE = 256
-TARGET_WIDTH = 1400          # pixels of imagery across the map
+TARGET_WIDTH = 650           # pixels of map across the box: the names of the map stay readable
+OUT_WIDTH_PX = 1000          # width of the saved image
+FIG_WIDTH_IN = 6.4           # sets the size of the text drawn on the map
 MAX_TILES = 64               # never more tiles than this (zoom goes down instead)
 MAX_ZOOM = 17
 TIMEOUT_S = 8
@@ -58,7 +64,7 @@ def _zoom(box) -> int:
         x0, y0 = _pixel(west, north, zoom)
         x1, y1 = _pixel(east, south, zoom)
         tiles = (int(x1 // TILE) - int(x0 // TILE) + 1) * (int(y1 // TILE) - int(y0 // TILE) + 1)
-        if x1 - x0 <= TARGET_WIDTH * 1.5 and tiles <= MAX_TILES:
+        if x1 - x0 <= TARGET_WIDTH * 1.4 and tiles <= MAX_TILES:
             break
         zoom -= 1
     return zoom
@@ -111,7 +117,7 @@ def _nice(value):
 
 
 def save_location_figure(path, project_folder, fetch=None) -> bool:
-    """Write the satellite location map. False (nothing written) if the imagery is not available."""
+    """Write the location map. False (nothing written) if the map is not available."""
     fetch = fetch or _download
     vectors = project_vectors(Path(project_folder))
     if not vectors["basin"]:
@@ -127,11 +133,11 @@ def save_location_figure(path, project_folder, fetch=None) -> bool:
     def xy(points):
         return [(_pixel(lon, lat, zoom)[0] - left, _pixel(lon, lat, zoom)[1] - top) for lon, lat in points]
 
-    figure = Figure(figsize=(8, 8 * height / width), dpi=width / 8)
+    figure = Figure(figsize=(FIG_WIDTH_IN, FIG_WIDTH_IN * height / width), dpi=OUT_WIDTH_PX / FIG_WIDTH_IN)
     axes = figure.add_axes((0, 0, 1, 1))
     axes.imshow(np.asarray(image), extent=(0, width, height, 0), interpolation="lanczos")
     basin = [xy(ring) for ring in vectors["basin"]]
-    # Outside of the basin a little darker, so the basin stands out
+    # Outside of the basin washed out, so the basin stands out
     outer = [(0, 0), (width, 0), (width, height), (0, height), (0, 0)]
     codes, verts = [], []
     def turn(ring):                       # signed area: rings opposite to the frame are holes
@@ -139,37 +145,37 @@ def save_location_figure(path, project_folder, fetch=None) -> bool:
     for ring in [outer] + [r if turn(r) * turn(outer) < 0 else r[::-1] for r in basin]:
         verts += ring
         codes += [MplPath.MOVETO] + [MplPath.LINETO] * (len(ring) - 1)
-    axes.add_patch(PathPatch(MplPath(verts, codes), facecolor=(0, 0, 0, 0.38), edgecolor="none"))
-    axes.add_collection(LineCollection([xy(r) for r in vectors["rivers"]], colors="#7fd3ff", linewidths=1.1))
-    halo = [patheffects.Stroke(linewidth=4.5, foreground=(0, 0, 0, 0.45)), patheffects.Normal()]
-    axes.add_collection(LineCollection(basin, colors="white", linewidths=2.2, path_effects=halo))
+    axes.add_patch(PathPatch(MplPath(verts, codes), facecolor=(1, 1, 1, 0.45), edgecolor="none"))
+    axes.add_collection(LineCollection([xy(r) for r in vectors["rivers"]], colors="#1f78d1", linewidths=1.0))
+    halo = [patheffects.Stroke(linewidth=4, foreground="white"), patheffects.Normal()]
+    axes.add_collection(LineCollection(basin, colors="#00646e", linewidths=2.2, path_effects=halo))
     if vectors["outlet"]:
         (ox, oy), = xy([vectors["outlet"]])
-        axes.plot(ox, oy, "o", color="#e8262f", markeredgecolor="white", markeredgewidth=1.5, markersize=9)
+        axes.plot(ox, oy, "o", color="#e8262f", markeredgecolor="white", markeredgewidth=1.5, markersize=8)
     axes.set_xlim(0, width)
     axes.set_ylim(height, 0)
     axes.set_axis_off()
-    text = {"color": "white", "fontsize": 9, "path_effects": [patheffects.withStroke(linewidth=2.5, foreground="black")]}
+    text = {"color": "#222222", "fontsize": 8, "path_effects": [patheffects.withStroke(linewidth=2.5, foreground="white")]}
     # Scale bar: a round length about a fifth of the width
     lat = _lonlat(left + width / 2, top + height / 2, zoom)[1]
     metres_per_pixel = 2 * math.pi * 6378137 * math.cos(math.radians(lat)) / (TILE * 2 ** zoom)
     length_m = _nice(width * metres_per_pixel / 5)
     bar = length_m / metres_per_pixel
     x, y = width * 0.04, height * 0.95
-    axes.plot([x, x + bar], [y, y], color="white", linewidth=3, solid_capstyle="butt",
-              path_effects=[patheffects.withStroke(linewidth=5, foreground="black")])
+    axes.plot([x, x + bar], [y, y], color="#222222", linewidth=2.5, solid_capstyle="butt",
+              path_effects=[patheffects.withStroke(linewidth=4.5, foreground="white")])
     label = f"{length_m / 1000:g} km" if length_m >= 1000 else f"{length_m:g} m"
     axes.text(x + bar / 2, y - height * 0.015, label, ha="center", va="bottom", **text)
     # North arrow
     nx, ny = width * 0.95, height * 0.06
     axes.annotate("N", xy=(nx, ny), xytext=(nx, ny + height * 0.08), ha="center", va="top",
-                  arrowprops={"arrowstyle": "-|>", "color": "white", "lw": 2}, fontweight="bold", **text)
+                  arrowprops={"arrowstyle": "-|>", "color": "#222222", "lw": 1.8}, fontweight="bold", **text)
     # Coordinates of two corners and the attribution
     nw, se = _lonlat(left, top, zoom), _lonlat(left + width, top + height, zoom)
     axes.text(width * 0.01, height * 0.01, f"{abs(nw[1]):.3f}°{'N' if nw[1] >= 0 else 'S'}, "
-              f"{abs(nw[0]):.3f}°{'E' if nw[0] >= 0 else 'W'}", ha="left", va="top", **{**text, "fontsize": 7.5})
+              f"{abs(nw[0]):.3f}°{'E' if nw[0] >= 0 else 'W'}", ha="left", va="top", **{**text, "fontsize": 6.5})
     axes.text(width * 0.99, height * 0.99, f"{abs(se[1]):.3f}°{'N' if se[1] >= 0 else 'S'}, "
               f"{abs(se[0]):.3f}°{'E' if se[0] >= 0 else 'W'}   ·   {ATTRIBUTION}",
-              ha="right", va="bottom", **{**text, "fontsize": 7})
-    figure.savefig(path, pil_kwargs={"quality": 88, "optimize": True})   # JPEG: a photo, ~10 times smaller than PNG
+              ha="right", va="bottom", **{**text, "fontsize": 6})
+    figure.savefig(path, pil_kwargs={"quality": 90, "optimize": True})   # JPEG: ~10 times smaller than PNG
     return True

@@ -59,7 +59,7 @@ class LocationMap(unittest.TestCase):
             asked.append((z, x, y))
             return Image.new("RGB", (256, 256), (40, 90, 40))
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "Location.jpg"
+            path = Path(folder) / "BasinMap.jpg"
             self.assertTrue(location.save_location_figure(path, SAMPLE, fetch=tile))
             width, height = Image.open(path).size
             self.assertGreater(width, 800)

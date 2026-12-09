@@ -3,7 +3,7 @@
 The report gathers the results of the project in one document, in HTML or PDF, saved in the folder 04-Report of the project. Each section is optional.
 
 ```flow
-1. Basin :: Name, description, organization, accounting year and a location map on satellite imagery.
+1. Basin :: Name, description, organization, accounting year and a location map on a street map.
 2. Volumetric benefits :: The indicators you include, with their objective and the link to their appendix.
 3. Freshwater metrics :: Rivers, wetlands, volume and people that benefit (The Nature Conservancy).
 4. Biodiversity :: Share of the basin in each class of global importance.
@@ -16,7 +16,7 @@ Only indicators with a result can be included: the box of an indicator that has 
 
 ## Location map
 
-The map shows the basin, its rivers and its outlet on the World Imagery of Esri (Maxar and Earthstar Geographics), with a scale bar, a north arrow and the coordinates of two corners. The imagery is downloaded the first time the report is exported and kept in 04-Report (Location.jpg); it is downloaded again only if the basin changes. Without internet, the map uses the shaded relief of the elevation model of the database.
+The map shows the basin, its rivers and its outlet on the World Street Map of Esri (roads, towns, rivers and names, like a web map), with a scale bar, a north arrow and the coordinates of two corners. The imagery is downloaded the first time the report is exported and kept in 04-Report (BasinMap.jpg); it is downloaded again only if the basin changes. Without internet, the map uses the shaded relief of the elevation model of the database.
 
 ## Freshwater metrics
 
@@ -64,4 +64,4 @@ The climate mitigation of the interventions of the portfolio, with the factors o
 - Howard, G. et al. (2020). Domestic water quantity, service level and health, second edition. World Health Organization, Geneva. [Report](https://www.who.int/publications/i/item/9789240015241)
 - Naturebase, The Nature Conservancy. [Platform](https://www.naturebase.org)
 - The Nature Conservancy. Freshwater Metrics Guidance for 2030 Goals.
-- Esri World Imagery. [Service](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)
+- Esri World Street Map. [Service](https://www.arcgis.com/home/item.html?id=3b93337983e9436f8db950e38a8629af)

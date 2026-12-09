@@ -493,13 +493,13 @@ def create_portfolio(kind: str, project: Project | None, area_ha: float):
 
 
 def _location_figure(folder):
-    """Satellite location map (report/location.py), made once per basin; the shaded relief without internet."""
+    """Street map of the location (report/location.py), made once per basin; the shaded relief without internet."""
     from .report.location import save_location_figure
     report, basin = folder / "04-Report", folder / "01-Basins" / "Basin.shp"
-    satellite = report / "Location.jpg"
-    fresh = satellite.is_file() and (not basin.is_file() or satellite.stat().st_mtime >= basin.stat().st_mtime)
-    if fresh or save_location_figure(satellite, folder):
-        return satellite
+    location = report / "BasinMap.jpg"
+    fresh = location.is_file() and (not basin.is_file() or location.stat().st_mtime >= basin.stat().st_mtime)
+    if fresh or save_location_figure(location, folder):
+        return location
     return report / "Basin.png"
 
 
