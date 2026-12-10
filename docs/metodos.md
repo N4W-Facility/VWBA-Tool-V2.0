@@ -168,3 +168,50 @@ Volumen por persona por defecto: 22 L/persona/día, el ejemplo del apéndice par
 | Volumen total | AP2 + almacenamiento estacional de CR, o un valor propio |
 | Beneficiarios | `entero inferior de volumen / (dotación / 1000 × 365)` |
 | Carbono | Área de cada intervención × factor ponderado por país (`FactorCO2Eq.csv`) |
+
+## Beneficios de calidad del agua (WQBA)
+
+Métodos D-1 a D-7 de *Water Quality Benefit Accounting* (WRI, 2025), apéndices C y D (`../References/Water_Quality_Benefit_Accounting.pdf`, págs. 45–65). No vienen de la herramienta MATLAB: es desarrollo nuevo. **El usuario escribe todos los valores**; no se usan la base de datos ni la cuenca. Código: `app/core/wqb.py`; catálogo, formularios y campos: `config/wqba.json`.
+
+**Elección.** Cada beneficio es una actividad × un contaminante × un indicador, calculado con un método:
+
+- Las actividades (24, en 6 categorías) y qué contaminantes, indicadores y métodos les corresponden son los de la **tabla C-2**. Los contaminantes de cada método son los de la **tabla C-1**.
+- Indicadores: carga reducida, carga evitada (solo *Land conservation or protection*, según C-2), reducción de concentración (%) y reducción de temperatura media o máxima (%). La temperatura solo va con su propio indicador.
+- Un método aparece si está en la fila de la actividad, admite el contaminante y tiene una forma para el indicador.
+
+**Unidades (SI).** Áreas en ha, caudales en m³/año, concentraciones en mg/L (bacterias en cfu/100 mL, temperatura en °C). Cargas en kg/año (bacterias en cfu/año). La guía trabaja en unidades de EE. UU.; los factores de abajo son las conversiones exactas.
+
+| Método | Forma | Fórmula |
+|---|---|---|
+| D-1 Eficiencia de reducción | UAL y eficiencia | `WQB = UAL × Área × Reducción / 100` |
+| D-1 | UAL de cada condición | `WQB = Área × (UAL_sin − UAL_con)`; carga evitada: `UAL_degradado − UAL_actual` |
+| D-2 Simple Method | Coberturas de cada condición | `L = k × C × A × P × Pj × Rv`; `Rv = (0.95·%I + Rv_MT·%MT + Rv_MO·%MO + Rv_F·%F) / 100`; `WQB = L_sin − L_con` |
+| D-3 USLE | Factores de cada condición | `A = R·K·LS·C·P` [t/ha/año]; `WQB = Área × (A_sin − A_con) × 1000` [kg/año]; contaminante ligado al sedimento: `× PF` [kg/kg] |
+| D-4 Sistema de tratamiento | Balance de masa | `WQB = k' × (Q_in·C_in − Q_out·C_out)` |
+| D-4, D-5, D-6 | Porcentaje | `WQB = 100 × (C₁ − C₂) / C₁` (también temperatura) |
+| D-5 Monitoreo | Entrada/salida, antes/después | como D-4 |
+| D-5 | Sitio de control | `WQB = k' × [(Q_c/A_c)·C_c − (Q_p/A_p)·C_p] × A_p` ⚠️ |
+| D-6 Modelación | Corridas del modelo | carga (Q·C) o UAL de cada corrida, o porcentaje |
+| D-7 Regional | Carga base y eficiencia | `WQB = L_sin × Reducción / 100` |
+
+- `k` (D-2): 0.01 para mg/L → kg (1 ha·mm = 10 000 L); 10⁵ para cfu/100 mL.
+- `k'` (cargas con Q en m³): 0.001 para mg/L → kg; 10⁴ para cfu/100 mL.
+- `Rv` por grupo hidrológico de suelo (tabla D2.1, VDEQ 2024): bosque 0.02/0.03/0.04/0.05, espacio abierto mixto 0.08/0.11/0.13/0.15, césped 0.15/0.20/0.22/0.25 (A/B/C/D); impermeable 0.95. Las cuatro coberturas deben sumar 100 % (±0.5).
+- USLE: R, K y LS son los mismos en las dos condiciones; K con proyecto es opcional, por si la actividad la cambia (la guía lo admite si hay monitoreo del suelo). El PF se pide solo para contaminantes distintos del sedimento.
+- La guía usa «sin proyecto / con proyecto» para la carga reducida y «degradado / actual» para la evitada.
+
+**Avisos (apéndice F).** Un beneficio ≤ 0 o una reducción mayor de 90 % se guardan con un aviso.
+
+**Totales.** Las cargas se suman solo dentro del mismo contaminante (y constituyente, si se escribió) e indicador. Los porcentajes nunca se suman.
+
+**Verificación** (`tests/test_wqb.py`), con los ejemplos resueltos del apéndice D:
+
+| Ejemplo | Guía | App |
+|---|---|---|
+| D1.1 restauración forestal | 20.1 t/año | 20 088 kg/año |
+| D-2 cobre | 1.35 lb/año (Rv redondeado a 0.34) | 1.389 lb/año (Rv exacto 0.3435) |
+| D3.1 fósforo | 45 t × 0.0011 = 0.05 t | sedimento × PF |
+| D-4 desinfección UV | 98 % | 98 % |
+| D-5 temperatura | 16 % | 16 % |
+| D-6 pastizal conservado | 1 800 t cortas/año | 1 800 t cortas/año |
+| D-7 Clean Water Roadmap | 47 kg-P/año | 46.72 kg/año |

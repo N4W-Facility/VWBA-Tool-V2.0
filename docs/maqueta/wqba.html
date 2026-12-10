@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maqueta — VWBA + WQBA</title>
+<link rel="stylesheet" href="../../app/web/static/estilos.css">
+<style>
+  /* barra de la maqueta (no es parte de la app) */
+  #mk { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 50; background: #222; color: #fff; border-radius: 99px; padding: 4px 6px; display: flex; gap: 4px; font-size: .82rem; box-shadow: 0 4px 14px #0003; }
+  #mk b { padding: 4px 10px; opacity: .7; font-weight: 400; }
+  #mk button { border: 0; border-radius: 99px; padding: 4px 12px; background: none; color: #fff; cursor: pointer; }
+  #mk button.on { background: #fff; color: #222; }
+  .screen[hidden] { display: none !important; }
+  h1 { font-size: 1.45rem; margin: 0; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stack { display: grid; gap: 14px; }
+  .badge { font-size: .72rem; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+  .badge.v { background: #e8f1fb; color: #1d5fa8; border-color: #c9ddf3; }
+  .badge.q { background: #eaf5ee; color: #1f6b3a; border-color: #cbe5d4; }
+  table.t { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  table.t th { text-align: left; font-weight: 600; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--border); padding: 8px; }
+  table.t td { border-bottom: 1px solid var(--border); padding: 9px 8px; vertical-align: top; }
+  table.t td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  table.t tr:hover td { background: var(--soft); }
+  .fw { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fw label { border: 2px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; display: grid; gap: 4px; }
+  .fw label:has(input:checked) { border-color: var(--accent); background: var(--active); }
+  .fw small, .hint { color: var(--muted); font-size: .85rem; line-height: 1.35; }
+  .field { display: grid; gap: 4px; }
+  .field span { font-size: .85rem; color: var(--muted); }
+  .field input, .field select { border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; font: inherit; background: var(--panel); color: var(--text); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--border); background: var(--panel); border-radius: 99px; padding: 5px 13px; cursor: pointer; font: inherit; font-size: .9rem; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .chip:disabled { opacity: .4; cursor: not-allowed; }
+  .wz { display: grid; gap: 4px; }
+  .wz-step { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--border); }
+  .wz-step > .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; background: var(--accent); color: var(--on-accent); }
+  .wz-step.off > .n { background: var(--border); color: var(--muted); }
+  .wz-step h3 { margin: 0 0 6px; font-size: .95rem; }
+  .methods { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+  .mcard { text-align: left; border: 2px solid var(--border); border-radius: 9px; padding: 9px 11px; background: var(--panel); cursor: pointer; font: inherit; display: grid; gap: 3px; }
+  .mcard b { font-size: .92rem; } .mcard small { color: var(--muted); font-size: .8rem; line-height: 1.3; }
+  .mcard[aria-pressed="true"] { border-color: var(--accent); background: var(--active); }
+  .mcard:disabled { opacity: .38; cursor: not-allowed; }
+  .formula { font-family: Consolas, monospace; background: var(--soft); border-radius: 6px; padding: 8px 10px; font-size: .88rem; }
+  .result { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; border-radius: 9px; background: var(--active); }
+  .result .big { font-size: 1.6rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .cols4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi { display: grid; gap: 2px; } .kpi b { font-size: 1.35rem; font-variant-numeric: tabular-nums; } .kpi span { color: var(--muted); font-size: .82rem; }
+  .note { border-left: 3px solid var(--busy); background: #fff8eb; padding: 8px 12px; border-radius: 4px; font-size: .88rem; }
+  .sec-title { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+  .sec-title h2 { font-size: 1.05rem; margin: 0; }
+</style>
+</head>
+<body>
+<div id="mk"><b>Maqueta</b>
+  <button data-s="new" class="on">1 · Nuevo proyecto</button>
+  <button data-s="list">2 · Water quality</button>
+  <button data-s="add">3 · Añadir beneficio</button>
+  <button data-s="sum">4 · Summary</button>
+</div>
+
+<div id="app">
+  <!-- ============ BARRA LATERAL ============ -->
+  <nav id="rail">
+    <div class="brand">Water Benefit Accounting<small>VWBA · WQBA</small></div>
+    <div class="card" style="padding:10px 12px;margin-top:12px">
+      <b>Rio Claro Restoration</b>
+      <div class="hint">Colombia · 2026</div>
+      <div class="row" style="gap:4px;margin-top:6px"><span class="badge v">VWBA</span><span class="badge q">WQBA</span></div>
+    </div>
+    <div class="steps">
+      <div class="step done"><div class="step-head"><span class="step-num">1</span><b>Basin</b><span class="step-note">VWBA</span></div>
+        <div class="step-body"><button class="nav small">Map and basin data</button></div></div>
+      <div class="step done"><div class="step-head"><span class="step-num">2</span><b>Volumetric</b><span class="step-note">4/19</span></div>
+        <div class="step-body">
+          <button class="nav small">Agricultural practices</button>
+          <button class="nav small">Demand management</button>
+          <button class="nav small">Infrastructure</button>
+          <button class="nav small">Conservation</button>
+          <button class="nav small">WASH</button>
+        </div></div>
+      <div class="step now"><div class="step-head"><span class="step-num">3</span><b>Water quality</b><span class="step-note" id="nq">5</span></div>
+        <div class="step-body">
+          <button class="nav small" data-go="list" aria-current="page">Benefits</button>
+          <button class="nav small" data-go="add">+ Add benefit</button>
+        </div></div>
+      <div class="step"><div class="step-head"><span class="step-num">4</span><b>Results</b></div>
+        <div class="step-body"><button class="nav small" data-go="sum">Summary</button><button class="nav small">Report</button></div></div>
+    </div>
+    <div class="rail-foot">
+      <div class="logos"><img src="../../app/web/static/img/logo_tnc.png" alt="TNC" style="max-width:120px"><img src="../../app/web/static/img/logo_n4w.png" alt="N4W" style="max-width:120px"></div>
+    </div>
+  </nav>
+
+  <main id="main">
+    <!-- ============ 1. NUEVO PROYECTO ============ -->
+    <section class="screen stack" id="s-new">
+      <div class="modal" style="position:static;background:none;padding:0">
+        <div class="card stack" style="max-width:640px">
+          <div><h1>New project</h1><div class="sub">Choose what this project will account for. You can change it later in <i>Info…</i></div></div>
+          <div class="grid2">
+            <label class="field"><span>Project name</span><input value="Rio Claro Restoration"></label>
+            <label class="field"><span>Organization</span><input value="—"></label>
+            <label class="field"><span>Region</span><input value="Colombia"></label>
+            <label class="field"><span>Accounting year</span><input value="2026"></label>
+          </div>
+          <div class="field"><span>Benefit frameworks (one or both)</span>
+            <div class="fw">
+              <label><span class="row"><input type="checkbox" id="cv" checked> <b>Volumetric (VWBA)</b></span>
+                <small>Water volumes (m³/yr) from the 19 VWBA methods. Needs a <b>basin</b> delineated from the global database.</small></label>
+              <label><span class="row"><input type="checkbox" id="cq" checked> <b>Water quality (WQBA)</b></span>
+                <small>Pollutant load reductions, concentration and temperature changes (WRI 2025, methods D-1 to D-7). <b>You enter the data</b>; no database or basin needed.</small></label>
+            </div>
+          </div>
+          <div class="note" id="fwnote">Both selected: steps <b>Basin</b>, <b>Volumetric</b>, <b>Water quality</b> and <b>Results</b>.</div>
+          <div class="row" style="justify-content:flex-end"><button class="btn">Cancel</button><button class="btn primary" data-go="list">Next</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2. LISTA DE BENEFICIOS DE CALIDAD ============ -->
+    <section class="screen stack" id="s-list" hidden>
+      <div class="row" style="justify-content:space-between">
+        <div><h1>Water quality benefits</h1><div class="sub">Each row is one activity × pollutant × indicator, calculated with one method.</div></div>
+        <button class="btn primary" data-go="add">+ Add benefit</button>
+      </div>
+      <div class="card" style="padding:6px 10px">
+        <table class="t">
+          <thead><tr><th>Activity</th><th>Pollutant</th><th>Indicator</th><th>Method</th><th style="text-align:right">Benefit</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="hint">Benefits are never added across pollutants or indicators. The Summary groups them by pollutant.</div>
+    </section>
+
+    <!-- ============ 3. AÑADIR BENEFICIO (ASISTENTE) ============ -->
+    <section class="screen stack" id="s-add" hidden>
+      <div><h1>Add water quality benefit</h1><div class="sub">Each answer narrows the next options (WQBA Tables C-1 and C-2).</div></div>
+      <div class="card wz" id="wz"></div>
+    </section>
+
+    <!-- ============ 4. RESUMEN ============ -->
+    <section class="screen stack" id="s-sum" hidden>
+      <div><h1>Summary</h1><div class="sub">Rio Claro Restoration · 2026</div></div>
+      <div class="sec-title"><span class="badge v">VWBA</span><h2>Volumetric benefits</h2></div>
+      <div class="card cols4">
+        <div class="kpi"><b>1,284,500</b><span>Total VWB (m³/yr)</span></div>
+        <div class="kpi"><b>842,000</b><span>Reduced runoff</span></div>
+        <div class="kpi"><b>312,500</b><span>Volume captured</span></div>
+        <div class="kpi"><b>130,000</b><span>Volume improved</span></div>
+      </div>
+      <div class="sec-title"><span class="badge q">WQBA</span><h2>Water quality benefits</h2></div>
+      <div class="card" style="padding:6px 10px">
+        <table class="t">
+          <thead><tr><th>Pollutant</th><th>Indicator</th><th style="text-align:right">Total</th><th>From</th></tr></thead>
+          <tbody id="sumrows"></tbody>
+        </table>
+      </div>
+      <div class="hint">Loads are summed only within the same pollutant and indicator. Percentages are listed, never summed.</div>
+    </section>
+  </main>
+</div>
+
+<script>
+// ---------------- datos de la guía WQBA (Tablas C-1, C-2) ----------------
+const POLL = { sediment: "Sediment", nutrients: "Nutrients", bacteria: "Bacteria", metals: "Metals", temperature: "Temperature" };
+const IND = { reduced: "Reduced load", avoided: "Avoided load", conc: "Concentration reduction (%)", temp: "Temperature reduction (%)" };
+const METH = {
+  D1: { name: "D-1 Pollutant reduction efficiency", d: "Unit area load × area × % reduction", poll: ["sediment","nutrients","bacteria","metals"], ind: ["reduced","avoided"] },
+  D2: { name: "D-2 Simple Method", d: "Runoff coefficients by cover + event mean concentration", poll: ["sediment","nutrients","bacteria","metals"], ind: ["reduced","avoided"] },
+  D3: { name: "D-3 USLE", d: "R·K·LS·C·P soil loss; sediment-bound pollutants with a potency factor", poll: ["sediment","nutrients","metals"], ind: ["reduced","avoided"] },
+  D4: { name: "D-4 Treatment system", d: "Mass balance between inlet and outlet", poll: ["sediment","nutrients","bacteria","metals"], ind: ["reduced","conc"] },
+  D5: { name: "D-5 Water quality monitoring", d: "Measured inlet/outlet, before/after or control site", poll: Object.keys(POLL), ind: ["reduced","conc","temp"] },
+  D6: { name: "D-6 Modeling", d: "Results of an external model (SWAT, HSPF, PLET…)", poll: Object.keys(POLL), ind: ["reduced","avoided","conc","temp"] },
+  D7: { name: "D-7 Region-specific", d: "Load × % reduction from a local tool (CAST, TMDL…)", poll: Object.keys(POLL), ind: ["reduced"] },
+};
+const ACT = {
+  "Agricultural (field management)": { "Cover crops":"D1 D2 D3 D6 D7", "Conservation crop rotation":"D1 D2 D3 D6 D7", "Agroforestry":"D1 D2 D3 D6 D7", "No-till or conservation tillage":"D1 D2 D3 D6 D7", "Nutrient management":"D1 D6 D7", "Irrigation efficiency":"D1 D3 D6 D7", "Contour planting":"D1 D3 D6 D7" },
+  "Agricultural (structural)": { "Terracing":"D1 D3 D6 D7", "Buffers, filter strips, setbacks":"D1 D6 D7", "Filtration devices (bioreactors…)":"D1 D4 D5 D6 D7", "Grassed waterways":"D1 D6 D7", "Drainage water management":"D1 D2 D4 D5 D6 D7" },
+  "Urban": { "Stormwater treatment with inlet/outlet":"D1 D4 D5 D6 D7", "Stormwater treatment without inlet/outlet":"D1 D2 D6 D7", "Wastewater treatment":"D1 D4 D5 D6 D7" },
+  "Legacy contaminants": { "Contaminated site cleanup":"D1 D4 D5 D6 D7" },
+  "Sanitation": { "Improved sanitation facilities":"D1 D4 D5 D6 D7" },
+  "Natural landscapes and rangelands": { "Groundwater recharge basin":"D1 D6 D7", "Wetland creation or restoration":"D1 D4 D5 D6 D7", "Land conservation (avoided degradation)":"D1 D2 D3 D6 D7", "Restoration of native vegetation":"D1 D2 D3 D6 D7", "Sustainable grazing":"D1 D2 D3 D6 D7", "Fire management":"D1 D3 D6 D7" },
+};
+const methodsOf = a => { for (const c in ACT) if (ACT[c][a]) return ACT[c][a].split(" "); return []; };
+
+// Rv por grupo hidrológico (Tabla D2.1)
+const RV = { A: [0.02,0.08,0.15], B: [0.03,0.11,0.20], C: [0.04,0.13,0.22], D: [0.05,0.15,0.25] };
+
+// ---------------- formularios por método (SI) ----------------
+const F = (k, label, unit, v) => ({ k, label, unit, v });
+function form(m, ind, poll) {
+  const pre = ind === "avoided" ? "degraded" : "pre", post = ind === "avoided" ? "current" : "post";
+  if (m === "D1") return { variants: { "Pre/post UAL": {
+      f: [F("A","Area","ha",32.4), F("u1",`UAL ${pre}`,"kg/ha/yr",820), F("u2",`UAL ${post}`,"kg/ha/yr",200)],
+      eq: `WQB = Area × (UAL_${pre} − UAL_${post})`, calc: v => [v.A*(v.u1-v.u2), "kg/yr"] },
+    "Reduction factor": {
+      f: [F("A","Area","ha",100), F("u","UAL","kg/ha/yr",12), F("r","Reduction","%",35)],
+      eq: "WQB = UAL × Area × %reduction", calc: v => [v.u*v.A*v.r/100, "kg/yr"] } } };
+  if (m === "D2") return { variants: { "Land cover composition": {
+      f: [F("C","Event mean concentration","mg/L",0.015), F("A","Area","ha",40.47), F("P","Annual precipitation","mm",1016), F("Pj","Fraction of events with runoff","-",0.9), F("hsg","Hydrologic soil group","A–D","C"),
+          F("i1",`Impervious ${pre}`,"%",20), F("t1",`Managed turf ${pre}`,"%",60), F("o1",`Mixed open ${pre}`,"%",15), F("f1",`Forest ${pre}`,"%",5),
+          F("i2",`Impervious ${post}`,"%",10), F("t2",`Managed turf ${post}`,"%",30), F("o2",`Mixed open ${post}`,"%",50), F("f2",`Forest ${post}`,"%",10)],
+      eq: `L = 0.01 × C × A × P × Pj × Rv\nRv = 0.95·%I + Rv_MT·%MT + Rv_MO·%MO + Rv_F·%F   (Table D2.1)\nWQB = L_${pre} − L_${post}`,
+      calc: v => { const r = RV[String(v.hsg).toUpperCase()] || RV.C;
+        const rv = (i,t,o,f) => (0.95*i + r[2]*t + r[1]*o + r[0]*f)/100;
+        const L = rv_ => 0.01*v.C*v.A*v.P*v.Pj*rv_;
+        return [L(rv(v.i1,v.t1,v.o1,v.f1)) - L(rv(v.i2,v.t2,v.o2,v.f2)), "kg/yr"]; } } } };
+  if (m === "D3") { const f = [F("A","Area","ha",25), F("R","R (erosivity)","MJ·mm/ha·h·yr",9000), F("K","K (erodibility)","t·ha·h/ha·MJ·mm",0.035), F("LS","LS (slope length & steepness)","-",6.1),
+        F("C1",`C ${pre}`,"-",0.003), F("P1",`P ${pre}`,"-",1.0), F("C2",`C ${post}`,"-",0.001), F("P2",`P ${post}`,"-",0.45)];
+      const sb = poll !== "sediment"; if (sb) f.push(F("PF","Potency factor","kg/kg sediment",0.0011));
+      return { variants: { "USLE": { f, eq: `A = R·K·LS·C·P   [t/ha/yr]\nWQB = Area × (A_${pre} − A_${post})` + (sb ? " × PF" : ""),
+        calc: v => { const d = v.A*v.R*v.K*v.LS*(v.C1*v.P1 - v.C2*v.P2); return sb ? [d*v.PF*1000, "kg/yr"] : [d*1000, "kg/yr"]; } } } }; }
+  const loadIO = (a,b) => ({ f: [F("Q1",`Flow ${a}`,"m³/yr",50000), F("C1",`Concentration ${a}`,"mg/L",2.0), F("Q2",`Flow ${b}`,"m³/yr",50000), F("C2",`Concentration ${b}`,"mg/L",0.6)],
+      eq: `WQB = (Q_${a}·C_${a} − Q_${b}·C_${b}) / 1000   [kg/yr]`, calc: v => [(v.Q1*v.C1 - v.Q2*v.C2)/1000, "kg/yr"] });
+  const concIO = (a,b) => ({ f: [F("C1",`Concentration ${a}`,"mg/L or cfu/100 mL",2500), F("C2",`Concentration ${b}`,"same unit",50)],
+      eq: `WQB = (C_${a} − C_${b}) / C_${a}`, calc: v => [100*(v.C1-v.C2)/v.C1, "%"] });
+  const temp = { f: [F("T1","Temperature before","°C",25), F("T2","Temperature after","°C",21), F("kind","Average or peak","avg/peak","peak")],
+      eq: "WQB = (T_pre − T_post) / T_pre", calc: v => [100*(v.T1-v.T2)/v.T1, "%"] };
+  if (m === "D4") return { variants: ind === "conc" ? { "Inlet / outlet": concIO("in","out") } : { "Inlet / outlet": loadIO("in","out") } };
+  if (m === "D5" || m === "D6") {
+    if (ind === "temp") return { variants: { [m === "D5" ? "Before / after" : "Model scenarios"]: temp } };
+    if (ind === "conc") return { variants: m === "D5" ? { "Inlet / outlet": concIO("in","out"), "Before / after": concIO("pre","post"), "Control / project": concIO("control","project") } : { "Model scenarios": concIO("pre","post") } };
+    if (ind === "avoided") return { variants: { "Model scenarios": loadIO("degraded","current") } };
+    return { variants: m === "D5" ? { "Inlet / outlet": loadIO("in","out"), "Before / after": loadIO("pre","post") } : { "Model scenarios": loadIO("pre","post") } };
+  }
+  if (m === "D7") return { variants: { "Regional tool": { f: [F("tool","Tool or program","name","Clean Water Roadmap"), F("L","Baseline load","kg/yr",64), F("r","Reduction efficiency","%",73)],
+      eq: "WQB = L_pre × %reduction", calc: v => [v.L*v.r/100, "kg/yr"] } } };
+}
+
+// ---------------- estado ----------------
+const rows = [
+  { a: "Restoration of native vegetation", p: "sediment", c: "", i: "reduced", m: "D1", val: 20088, u: "kg/yr" },
+  { a: "Agroforestry", p: "sediment", c: "", i: "reduced", m: "D3", val: 45000, u: "kg/yr" },
+  { a: "Agroforestry", p: "nutrients", c: "Total phosphorus", i: "reduced", m: "D3", val: 49.5, u: "kg/yr" },
+  { a: "Improved sanitation facilities", p: "bacteria", c: "Fecal coliform", i: "conc", m: "D4", val: 98, u: "%" },
+  { a: "Buffers, filter strips, setbacks", p: "temperature", c: "Peak, 7-day", i: "temp", m: "D5", val: 16, u: "%" },
+];
+const st = { a: "Agroforestry", p: "sediment", c: "", i: "reduced", m: "D3", vr: null, vals: {} };
+const fmt = (x,u) => u === "%" ? x.toFixed(1)+" %" : (Math.abs(x) >= 1000 ? (x/1000).toLocaleString("en",{maximumFractionDigits:1})+" t/yr" : x.toLocaleString("en",{maximumFractionDigits:1})+" kg/yr");
+
+function drawRows() {
+  document.getElementById("rows").innerHTML = rows.map(r => `<tr><td>${r.a}</td><td>${POLL[r.p]}${r.c ? `<div class="hint">${r.c}</div>` : ""}</td><td>${IND[r.i]}</td><td>${METH[r.m].name}</td><td class="num">${fmt(r.val,r.u)}</td><td><button class="btn" style="padding:2px 9px">Edit</button></td></tr>`).join("");
+  document.getElementById("nq").textContent = rows.length;
+  const g = {}; rows.forEach(r => { const k = r.p+"|"+r.i+(r.u==="%"?"|"+rows.indexOf(r):""); (g[k] ||= { ...r, val: 0, n: [] }); g[k].val += r.val; g[k].n.push(r.a); });
+  document.getElementById("sumrows").innerHTML = Object.values(g).map(r => `<tr><td>${POLL[r.p]}${r.c ? `<div class="hint">${r.c}</div>` : ""}</td><td>${IND[r.i]}</td><td class="num">${fmt(r.val,r.u)}</td><td class="hint">${[...new Set(r.n)].join(", ")}</td></tr>`).join("");
+}
+
+function drawWizard() {
+  const ok = methodsOf(st.a);
+  const avail = mk => ok.includes(mk) && METH[mk].poll.includes(st.p) && METH[mk].ind.includes(st.i);
+  const indOk = i => ok.some(mk => METH[mk].ind.includes(i) && METH[mk].poll.includes(st.p)) && (st.p === "temperature" ? i === "temp" : i !== "temp");
+  if (!indOk(st.i)) st.i = Object.keys(IND).find(indOk) || st.i;
+  if (!avail(st.m)) st.m = Object.keys(METH).find(avail) || null;
+  const fm = st.m && form(st.m, st.i, st.p);
+  const vnames = fm ? Object.keys(fm.variants) : [];
+  if (!vnames.includes(st.vr)) st.vr = vnames[0];
+  const V = fm && fm.variants[st.vr];
+
+  let h = `<div class="wz-step"><span class="n">1</span><div><h3>Activity</h3>
+    <label class="field" style="max-width:420px"><select id="w-a">${Object.entries(ACT).map(([c,acts]) => `<optgroup label="${c}">${Object.keys(acts).map(a => `<option ${a===st.a?"selected":""}>${a}</option>`).join("")}</optgroup>`).join("")}</select></label></div></div>`;
+  h += `<div class="wz-step"><span class="n">2</span><div><h3>Pollutant</h3><div class="row"><div class="chips">${Object.entries(POLL).map(([k,n]) => `<button class="chip" data-p="${k}" aria-pressed="${k===st.p}">${n}</button>`).join("")}</div>
+    <label class="field" style="min-width:220px"><input id="w-c" placeholder="Constituent (optional), e.g. Total phosphorus" value="${st.c}"></label></div></div></div>`;
+  h += `<div class="wz-step"><span class="n">3</span><div><h3>Indicator</h3><div class="chips">${Object.entries(IND).map(([k,n]) => `<button class="chip" data-i="${k}" aria-pressed="${k===st.i}" ${indOk(k)?"":"disabled"}>${n}</button>`).join("")}</div></div></div>`;
+  h += `<div class="wz-step"><span class="n">4</span><div><h3>Method</h3><div class="methods">${Object.entries(METH).map(([k,m]) => `<button class="mcard" data-m="${k}" aria-pressed="${k===st.m}" ${avail(k)?"":"disabled"} title="${avail(k)?"":"Not applicable to this activity, pollutant or indicator"}"><b>${m.name}</b><small>${m.d}</small></button>`).join("")}</div></div></div>`;
+  if (V) {
+    h += `<div class="wz-step"><span class="n">5</span><div class="stack" style="gap:10px"><h3 style="margin:0">Data</h3>
+      ${vnames.length > 1 ? `<div class="segmented" style="justify-self:start">${vnames.map(n => `<button data-v="${n}" aria-pressed="${n===st.vr}" style="${n===st.vr?"background:var(--active);color:var(--accent);font-weight:600":""}">${n}</button>`).join("")}</div>` : ""}
+      <div class="formula" style="white-space:pre-wrap">${V.eq}</div>
+      <div class="cols3">${V.f.map(f => `<label class="field"><span>${f.label} <i>[${f.unit}]</i></span><input data-k="${f.k}" value="${st.vals[st.m+st.vr+f.k] ?? f.v}"></label>`).join("")}</div>
+      <label class="field"><span>Source / justification of the values (goes to the report)</span><input placeholder="e.g. White et al. 2015, Sierra Nevada ecoregion"></label>
+      <div class="row"><button class="btn primary" id="w-calc">Calculate</button><span class="hint">The app calculates in Python; this mockup calculates in the page only to show the result.</span></div>
+      <div id="w-res"></div></div></div>`;
+  }
+  document.getElementById("wz").innerHTML = h;
+  const wz = document.getElementById("wz");
+  wz.querySelector("#w-a").onchange = e => { st.a = e.target.value; drawWizard(); };
+  wz.querySelector("#w-c").oninput = e => st.c = e.target.value;
+  wz.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { st.p = b.dataset.p; drawWizard(); });
+  wz.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { st.i = b.dataset.i; drawWizard(); });
+  wz.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { st.m = b.dataset.m; drawWizard(); });
+  wz.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { st.vr = b.dataset.v; drawWizard(); });
+  wz.querySelectorAll("[data-k]").forEach(inp => inp.oninput = () => st.vals[st.m+st.vr+inp.dataset.k] = inp.value);
+  const calc = wz.querySelector("#w-calc");
+  if (calc) calc.onclick = () => {
+    const v = {}; V.f.forEach(f => { const s = st.vals[st.m+st.vr+f.k] ?? f.v; v[f.k] = isNaN(+s) ? s : +s; });
+    const [x,u] = V.calc(v);
+    document.getElementById("w-res").innerHTML = `<div class="result"><span class="big">${fmt(x,u)}</span><span>${IND[st.i]} · ${POLL[st.p]}${st.c ? " ("+st.c+")" : ""}</span>
+      <button class="btn primary" style="margin-left:auto" id="w-save">Save benefit</button></div>`;
+    document.getElementById("w-save").onclick = () => { rows.push({ a: st.a, p: st.p, c: st.c, i: st.i, m: st.m, val: x, u }); drawRows(); show("list"); };
+  };
+}
+
+// ---------------- navegación de la maqueta ----------------
+function show(s) {
+  document.querySelectorAll(".screen").forEach(e => e.hidden = e.id !== "s-"+s);
+  document.querySelectorAll("#mk button").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  document.querySelectorAll("#rail [data-go]").forEach(b => b.toggleAttribute("aria-current", b.dataset.go === s));
+}
+document.querySelectorAll("#mk button").forEach(b => b.onclick = () => show(b.dataset.s));
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+const fwn = () => { const v = cv.checked, q = cq.checked;
+  fwnote.innerHTML = !v && !q ? "Choose at least one framework." : v && q ? "Both selected: steps <b>Basin</b>, <b>Volumetric</b>, <b>Water quality</b> and <b>Results</b>."
+    : v ? "VWBA only: steps <b>Basin</b>, <b>Volumetric</b> and <b>Results</b> (as today)." : "WQBA only: <b>no basin and no database needed</b>. Steps <b>Water quality</b> and <b>Results</b>."; };
+cv.onchange = cq.onchange = fwn;
+drawRows(); drawWizard();
+</script>
+</body>
+</html>

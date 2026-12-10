@@ -48,7 +48,7 @@ These layers are clipped to the basin and used for the basin figures and the TNC
 - **Rivers:** HydroRIVERS, every river with a catchment of at least 10 km² or a mean flow of at least 0.1 m³/s.
 - **People:** GPWv4 rev. 11 population density (people/km²), converted to people per m² and summed over the basin on a UTM grid.
 - **Wetlands:** lakes and wetlands of GLWD v2 (Lehner et al. 2025) at 15″ (about 500 m). See below.
-- **Bio:** areas of global importance for conserving terrestrial biodiversity of Jung et al. (2021), the layer of biodiversity alone (*BiodiversityOnly*), ranked from 1 (highest importance) to 100, on cells of about 10 km.
+- **Bio:** areas of global importance for conserving terrestrial biodiversity of Jung et al. (2021), the layer of biodiversity alone (**BiodiversityOnly**), ranked from 1 (highest importance) to 100, on cells of about 10 km.
 - **MSA:** mean species abundance of GLOBIO 4 for 2015 (Schipper et al. 2020): the fraction of the original species abundance that remains, from 0 (none) to 1 (intact).
 
 ## Lakes and wetlands
@@ -72,7 +72,7 @@ Basin area :: Share × real area of each cell whose centre is inside the basin, 
 
 The report estimates the climate mitigation of the interventions with two files of the database:
 
-- **Countries:** country polygons of *World Administrative Boundaries – Countries and Territories* (World Food Programme, distributed by OpenDataSoft), 256 countries and territories. The author added the fields `ISO` and `Code`: `Code` is the row of each country in the table below.
+- **Countries:** country polygons of **World Administrative Boundaries – Countries and Territories** (World Food Programme, distributed by OpenDataSoft), 256 countries and territories. The author added the fields `ISO` and `Code`: `Code` is the row of each country in the table below.
 - **FactorCO2Eq.csv:** factors of Naturebase, the platform of The Nature Conservancy with the mitigation of nature-based activities worldwide. For 205 countries, the mitigation per hectare and year (t CO₂e/ha·yr) of conservation, reforestation, best management practices (BMPs) and removal of invasive species. The report uses the first three.
 
 The factor of the basin is the mean of the countries weighted by the share of the basin in each one. A factor of 0 (no data for that country) is replaced by the global mean of the non-zero factors. The mitigation is that factor × the area of each intervention.

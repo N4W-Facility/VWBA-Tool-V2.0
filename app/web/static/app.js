@@ -65,8 +65,11 @@ function modal(title, body, actions) {
 
 /* ---------- side bar: three steps in order (basin -> indicators -> results) ---------- */
 function rail() {
-  const current = route(), open = Boolean(S.project), n = open ? counts() : { ok: 0, stale: 0, total: 0 };
-  const calculated = n.ok + n.stale;
+  const current = route(), open = Boolean(S.project);
+  const vwba = !open || hasFramework("vwba"), wqba = !open || hasFramework("wqba"), basin = open && S.project.has_basin;
+  const n = open && vwba ? counts() : { ok: 0, stale: 0, total: 0 };
+  const quality = open && wqba ? S.project.wqb.length : 0;
+  const calculated = n.ok + n.stale + quality;
   const item = (key, label, extra, locked) => el("button", { class: "nav", type: "button", disabled: locked, "aria-current": current === key ? "page" : undefined, onclick: () => go(key) },
     el("span", { class: "label" }, label), extra);
   // state: done | now | locked
@@ -75,9 +78,10 @@ function rail() {
       el("span", { class: "step-num", "aria-hidden": "true" }, state === "done" ? "✓" : number),
       el("b", {}, title), note ? el("span", { class: "step-note" }, note) : null),
     el("div", { class: "step-body" }, ...children));
-  const basinState = open ? "done" : "locked";
-  const indicatorsState = !open ? "locked" : n.ok === n.total ? "done" : "now";
-  const resultsState = calculated ? (indicatorsState === "done" ? "done" : "now") : "locked";
+  const basinState = !open ? "locked" : basin ? "done" : "now";
+  const indicatorsState = !basin ? "locked" : n.ok === n.total ? "done" : "now";
+  const qualityState = !open ? "locked" : quality ? "done" : "now";
+  const resultsState = calculated ? ((!vwba || indicatorsState === "done") && (!wqba || quality) ? "done" : "now") : "locked";
   const dot = (id, label, info, onclick) => el(onclick ? "button" : "span", { class: `dot ${info && !info.starting ? (info.ok ? "ok" : "off") : ""} ${onclick ? "linkish" : ""}`, id, type: onclick ? "button" : undefined, onclick, title: info?.message || info?.path || "" }, label);
   const bot = UI.status?.assistant;
   // The project holds the basin, indicators and results: shown apart from the steps.
@@ -86,6 +90,7 @@ function rail() {
         el("span", { class: "project-kicker" }, "Project"),
         el("b", { class: "project-name" }, S.project.name),
         el("span", { class: "project-meta" }, [S.project.basin?.region, S.project.info.year].filter(Boolean).join(" · ") || "\u00a0"),
+        el("span", { class: "project-meta" }, S.project.frameworks.map(f => el("span", { class: `badge fw-${f}` }, f.toUpperCase()))),
         el("div", { class: "project-actions" },
           el("button", { class: "nav small", type: "button", "aria-current": current === "home" ? "page" : undefined, onclick: () => go("home") }, el("span", { class: "label" }, "Change…")),
           el("button", { class: "nav small", type: "button", onclick: editProject }, el("span", { class: "label" }, "Info…"))))
@@ -94,17 +99,9 @@ function rail() {
         el("b", { class: "project-name" }, "No project open"),
         button("Create or open…", () => go("home"), true));
   document.getElementById("rail").replaceChildren(
-    el("div", { class: "brand" }, "VWBA", el("small", {}, "Volumetric Water Benefits")),
+    el("div", { class: "brand" }, "Water Benefit Accounting", el("small", {}, "Volumetric · Water quality")),
     project,
-    el("div", { class: "steps" },
-      step(1, "Basin", basinState, null,
-        open ? item("basin", "Map and data", null, false) : el("p", { class: "step-hint" }, "Needs a project.")),
-      step(2, "Indicators", indicatorsState, open ? `${n.ok}/${n.total}` : null,
-        ...Object.entries(C.blocks).map(([view, b]) => item(view, b.title, open ? el("span", { class: "count" }, `${counts(view).ok}/${counts(view).total}`) : null, !open)),
-        ),
-      step(3, "Results", resultsState, null,
-        item("summary", "Summary", null, !calculated), item("report", "Report", null, !calculated),
-        calculated || !open ? null : el("p", { class: "step-hint" }, "Calculate at least one indicator (step 2)."))),
+    el("div", { class: "steps" }, ...railSteps()),
     el("div", { class: "rail-foot" },
       dot("db-dot", databaseReady() ? "Database connected" : S.database ? "Database incomplete" : "Database not found",
         { ok: databaseReady(), path: S.database }, databaseReady() ? null : () => go("home")),
@@ -114,6 +111,30 @@ function rail() {
       el("div", { class: "logos" },
         el("img", { src: "img/logo_tnc.png", alt: "The Nature Conservancy" }),
         el("img", { src: "img/logo_n4w.png", alt: "Nature for Water Facility" }))));
+  // Steps of the frameworks of the project (both when no project is open), numbered in order
+  function railSteps() {
+    const list = [];
+    const add = (title, state, note, ...children) => list.push(step(list.length + 1, title, state, note, ...children));
+    if (vwba) {
+      add("Basin", basinState, open && !basin ? "VWBA" : null,
+        !open ? el("p", { class: "step-hint" }, "Needs a project.")
+          : basin ? item("basin", "Map and data", null, false)
+          : item("basin", "Delineate the basin", null, false));
+      add("Volumetric", indicatorsState, basin ? `${n.ok}/${n.total}` : null,
+        ...Object.entries(C.blocks).map(([view, b]) => item(view, b.title, basin ? el("span", { class: "count" }, `${counts(view).ok}/${counts(view).total}`) : null, !basin)),
+        open && !basin ? el("p", { class: "step-hint" }, "Needs the basin.") : null);
+    }
+    if (wqba) {
+      add("Water quality", qualityState, open ? String(quality) : null,
+        item("wqb", "Benefits", null, !open),
+        el("button", { class: "nav", type: "button", disabled: !open, "aria-current": current === "wqb-edit" ? "page" : undefined,
+          onclick: () => { UI.wqb = { inputs: {} }; go("wqb-edit"); } }, el("span", { class: "label" }, "+ Add benefit")));
+    }
+    add("Results", resultsState, null,
+      item("summary", "Summary", null, !calculated), vwba ? item("report", "Report", null, !(basin && n.ok + n.stale)) : null,
+      calculated || !open ? null : el("p", { class: "step-hint" }, "Calculate at least one indicator or benefit."));
+    return list;
+  }
 }
 // The global database is required to create basin projects
 const databaseReady = () => Boolean(S.database) && !S.database_missing?.length;
@@ -161,20 +182,23 @@ function settings() {
 }
 
 /* ---------- home ---------- */
+// First screen of a project: the basin if it accounts for volumetric benefits
+const landing = () => hasFramework("vwba") ? "basin" : "wqb";
 function home() {
   const open = (name, ...args) => e => busy(e.currentTarget, "Opening…", async () => {
     const state = await api(name, ...args);
-    if (state) { setState(state); go("basin"); }
+    if (state) { setState(state); go(landing()); }
   });
   const tile = (title, text, action, disabled, hint) => el("button", { class: "card tile", type: "button", disabled, onclick: action }, el("b", {}, title), el("span", { class: "note" }, text), hint ? el("span", { class: "hint" }, hint) : null);
   const recent = S.recent ?? [];
   return el("div", { class: "home" },
-    el("div", {}, el("h1", {}, "Volumetric Water Benefit Accounting"), el("p", { class: "sub" }, "Open a basin project to calculate its volumetric water benefits.")),
+    el("div", {}, el("h1", {}, "Water Benefit Accounting"), el("p", { class: "sub" }, "Volumetric (VWBA) and water quality (WQBA) benefits of water stewardship projects.")),
     databaseCard(),
     el("div", { class: "tiles" },
-      el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go("basin"); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
+      el("button", { class: "card tile", type: "button", id: "open-folder", onclick: e => { const target = e.currentTarget; target.disabled = true; api("choose_project").then(state => { if (state) { setState(state); go(landing()); } }).catch(report_error).finally(() => { target.disabled = false; }); } },
         el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of its earlier version.")),
-      tile("＋ New basin project", "Choose an outlet on the map, delineate the basin and prepare its data.", () => { newWizard(); go("new"); }, !databaseReady(), databaseReady() ? null : "Needs the global database (above)."),
+      tile("＋ New project", "Volumetric benefits: delineate the basin and prepare its data. Water quality benefits: only the values you enter.", () => { newWizard(); go("new"); }, false,
+        databaseReady() ? null : "Volumetric benefits need the global database (above)."),
       tile("Wiki: methods and data", "How each indicator is calculated and where each dataset comes from. No project needed.", () => go("wiki"))),
     recent.length ? el("h2", {}, "Recent") : null,
     recent.length ? el("div", { class: "tiles" }, ...recent.map(folder => tile(folder.split(/[\\/]/).filter(Boolean).pop(), folder, open("open_project", folder)))) : null);
@@ -184,7 +208,7 @@ function home() {
 const WORLD = [-170, -55, 180, 75];
 const FAR_OUTLET_M = 5000;   // warn when the point is moved farther than this to reach a river
 function newWizard() {
-  UI.wizard = { step: 0, info: { name: "", author: "", company: "", year: String(new Date().getFullYear()), description: "" },
+  UI.wizard = { step: 0, info: { name: "", author: "", company: "", year: String(new Date().getFullYear()), description: "", frameworks: databaseReady() ? ["vwba", "wqba"] : ["wqba"] },
     folder: "", lat: "", lon: "", result: null, view: null, countries: null, detail: null, request: 0, job: null };
 }
 // Edit the basin of the open project: the delineation is only a draft until "Save and clip database"
@@ -199,28 +223,52 @@ async function editBasin() {
 function newProject() {
   if (!UI.wizard) newWizard();
   const w = UI.wizard;
-  const steps = w.edit ? ["1  Outlet and basin", "2  Save and clip database"] : ["1  Project", "2  Outlet and basin", "3  Save and clip database"];
+  const basinSteps = !w.edit && !w.info.frameworks.includes("vwba");
+  const steps = w.edit ? ["1  Outlet and basin", "2  Save and clip database"] : basinSteps ? ["1  Project"] : ["1  Project", "2  Outlet and basin", "3  Save and clip database"];
   const stepper = el("div", { class: "stepper" }, steps.map((n, i) => el("span", { class: i === w.step - (w.edit ? 1 : 0) ? "on" : "" }, n)));
   const body = [wizardInfo, wizardOutlet, wizardProgress][w.step](w);
-  const close = w.step < 2 ? button(w.edit ? "Discard and close" : "Close", () => { UI.wizard = null; go(S.project ? "basin" : "home"); }) : null;
+  const close = w.step < 2 ? button(w.edit ? "Discard and close" : "Close", () => { UI.wizard = null; go(S.project ? landing() : "home"); }) : null;
   return el("div", {}, w.edit
-    ? head(`Edit basin · ${S.project.name}`, "Try other outlets freely: nothing is saved until you press Save and clip database.", close)
-    : head("New basin project", "From a point on a river to a project ready to calculate.", close), stepper, body);
+    ? head(`${S.project.has_basin ? "Edit basin" : "Delineate basin"} · ${S.project.name}`, "Try other outlets freely: nothing is saved until you press Save and clip database.", close)
+    : head("New project", "Choose the benefits to account for. Volumetric benefits start from a point on a river.", close), stepper, body);
 }
 function wizardInfo(w) {
   const input = (key, label, props = {}) => field(label, textInput(w.info[key], { name: key, ...props, oninput: e => { w.info[key] = e.target.value; } }));
   const description = el("textarea", { rows: 3, oninput: e => { w.info.description = e.target.value; } });
   description.value = w.info.description;
-  const folder = el("input", { name: "folder", value: w.folder, placeholder: "C:\\Users\\…\\My basin", oninput: e => { w.folder = e.target.value.trim(); } });
+  const folder = el("input", { name: "folder", value: w.folder, placeholder: "C:\\Users\\…\\My project", oninput: e => { w.folder = e.target.value.trim(); } });
+  const vwba = w.info.frameworks.includes("vwba");
+  const next = button(vwba ? "Continue" : "Create project", e => {
+    if (!w.info.name.trim()) return toast("Write a project name.");
+    if (!w.folder) return toast("Choose the folder of the project.");
+    if (!w.info.frameworks.length) return toast("Choose at least one kind of benefit.");
+    if (vwba && !databaseReady()) return toast("Volumetric benefits need the global database: connect it on the Home screen.");
+    if (vwba) { w.step = 1; return render(); }
+    return busy(e.target, "Creating…", async () => {
+      setState(await api("create_project", w.info, w.folder, w.info.frameworks));
+      UI.wizard = null; toast("Project created."); go("wqb");
+    });
+  }, true, { id: "wizard-next" });
   return el("div", { class: "card stack", style: "max-width:660px" }, input("name", "Project name *"), input("author", "Author"), input("company", "Organization"),
     input("year", "Accounting year (report only)", { type: "number" }), field("Description", el("div", { class: "input" }, description)),
+    frameworkChoice(w.info.frameworks, () => render()),
     field("Project folder * (new or empty)", el("div", { class: "row" }, el("div", { class: "input", style: "flex:1" }, folder),
       button("Browse…", e => busy(e.target, "…", async () => { const chosen = await api("choose_new_folder", w.info.name); if (chosen) { w.folder = chosen; folder.value = chosen; } })))),
-    el("div", { class: "row" }, button("Continue", () => {
-      if (!w.info.name.trim()) return toast("Write a project name.");
-      if (!w.folder) return toast("Choose the folder of the project.");
-      w.step = 1; return render();
-    }, true, { id: "wizard-next" })));
+    el("div", { class: "row" }, next));
+}
+/* The two kinds of benefit, not exclusive. list is changed in place; changed() repaints. */
+function frameworkChoice(list, changed, hasBasin = false) {
+  const option = (key, title, text) => el("label", { class: `framework ${list.includes(key) ? "on" : ""}` },
+    el("span", { class: "row" }, el("input", { type: "checkbox", name: `framework-${key}`, checked: list.includes(key), onchange: e => {
+      const at = list.indexOf(key);
+      if (e.target.checked && at < 0) list.push(key);
+      if (!e.target.checked && at >= 0) list.splice(at, 1);
+      list.sort((a, b) => a.localeCompare(b));
+      changed();
+    } }), el("b", {}, title)), el("span", { class: "note" }, text));
+  return field("Benefits to account for (one or both)", el("div", { class: "frameworks" },
+    option("vwba", "Volumetric (VWBA)", hasBasin ? "Water volumes (m³/yr) of the basin indicators." : "Water volumes (m³/yr). Needs a basin delineated from the global database."),
+    option("wqba", "Water quality (WQBA)", "Pollutant loads, concentration and temperature reductions (methods D-1 to D-7). You enter the values: no database or basin.")));
 }
 function wizardOutlet(w) {
   const summary = el("div", { class: "stack" });
@@ -267,7 +315,8 @@ function wizardOutlet(w) {
         : el("p", { class: "note" }, `The outlet (black) is the river cell closest to your point (pink): ${fmt(r.moved_m)} m away.`),
       el("p", { class: "note" }, "If this is not the basin you expect, click on the river further downstream or upstream and delineate again."),
       el("p", { class: "note" }, "Draft only: the project does not change until you save."),
-      button("Save and clip database", e => w.edit ? confirmReplace(w) : busy(e.target, "Starting…", async () => {
+      button("Save and clip database", e => w.edit && S.project.has_basin ? confirmReplace(w) : busy(e.target, "Starting…", async () => {
+        if (w.edit) { await api("replace_basin"); w.job = null; w.step = 2; return render(); }
         await api("create_basin", w.info, w.folder);
         w.job = null; w.step = 2; render();
       }), true, { id: "create" }),
@@ -355,7 +404,15 @@ function later(build) {
 /* ---------- basin ---------- */
 const BASIN_TABS = { overview: "Overview", cover: "Land cover", climate: "Climate" };
 const COVER_VIEWS = { today: "Today", bau: "Business as usual", change: "Change" };
+function noBasin() {
+  return el("div", { class: "narrow" }, head("Basin", "The project has no basin yet."),
+    el("div", { class: "card stack" },
+      el("p", {}, "Volumetric benefits are calculated on a basin: choose its outlet on a river, and the app delineates it and clips the global database to it."),
+      databaseReady() ? null : el("p", { class: "warn" }, "Connect the global database first (Home screen or Settings)."),
+      el("div", { class: "row" }, button("Delineate the basin", e => busy(e.target, "Opening…", editBasin), true, { id: "delineate-new", disabled: !databaseReady() }))));
+}
 function basinScreen() {
+  if (!S.project.has_basin) return noBasin();
   const info = S.project.info;
   UI.basinTab ??= "overview"; UI.cover ??= "today";
   const mapLayer = () => UI.basinTab === "climate" ? "P" : UI.basinTab === "cover" && UI.cover === "bau" ? "LULC_BaU" : "LULC";
@@ -429,9 +486,20 @@ function editProject() {
   const input = (key, label, props = {}) => field(label, textInput(info[key], { ...props, oninput: e => { info[key] = e.target.value; } }));
   const description = el("textarea", { rows: 3, oninput: e => { info.description = e.target.value; } });
   description.value = info.description;
+  const frameworks = [...S.project.frameworks];
+  const choice = el("div", {});
+  const paintChoice = () => choice.replaceChildren(frameworkChoice(frameworks, paintChoice, S.project.has_basin),
+    el("p", { class: "note" }, "Turning a kind of benefit off hides it; its values stay in the project."));
+  paintChoice();
   modal("Edit project", el("div", { class: "stack" }, input("name", "Project name *"), input("author", "Author"), input("company", "Organization"),
-    input("year", "Accounting year (report only)", { type: "number" }), field("Description", el("div", { class: "input" }, description))),
-  close => button("Save", e => busy(e.target, "Saving…", async () => { setState(await api("update_info", info)); close(); render(); }), true));
+    input("year", "Accounting year (report only)", { type: "number" }), field("Description", el("div", { class: "input" }, description)), choice),
+  close => button("Save", e => busy(e.target, "Saving…", async () => {
+    if (!frameworks.length) return toast("Choose at least one kind of benefit.");
+    setState(await api("update_info", info));
+    if (frameworks.join() !== S.project.frameworks.join()) setState(await api("set_frameworks", frameworks));
+    close();
+    if (hasFramework("vwba") && !S.project.has_basin) { toast("Delineate the basin to calculate volumetric benefits."); go("basin"); } else render();
+  }), true));
 }
 
 /* ---------- thematic block ---------- */
@@ -661,7 +729,8 @@ function activityForm(a, data, paintEquations = () => {}) {
 
 /* ---------- summary ---------- */
 function summary() {
-  const n = counts();
+  const vwba = hasFramework("vwba") && S.project.has_basin, wqba = hasFramework("wqba");
+  const n = vwba ? counts() : { ok: 0, stale: 0 };
   const rows = Object.entries(C.blocks).flatMap(([view, b]) => [
     el("tr", { class: "group-row" }, el("th", { colspan: 5 }, `${b.title} · ${counts(view).ok} of ${counts(view).total}`)),
     ...b.tabs.flatMap(tab => Object.entries(activity(tab.key).indicators).map(([key, name]) => {
@@ -674,13 +743,17 @@ function summary() {
         el("td", {}, chip(key)));
     })),
   ]);
+  const parts = [vwba ? `${n.ok} indicators calculated · ${n.stale} outdated` : null, wqba ? `${S.project.wqb.length} water quality benefits` : null];
   return el("div", {},
-    head("Summary", `${n.ok} calculated · ${n.stale} outdated`,
+    head("Summary", parts.filter(Boolean).join(" · "),
       button("Export CSV", e => busy(e.target, "Saving…", async () => { const path = await api("export_csv"); if (path) toast(`Saved: ${path}`); })),
-      button("Create report →", () => go("report"), true)),
-    el("div", { class: "card table-card" }, el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "Indicator"), el("th", {}, "Appendix"), el("th", { class: "num" }, "Result"), el("th", {}, "Unit"), el("th", {}, "Status"))),
-      el("tbody", {}, rows))));
+      vwba ? button("Create report →", () => go("report"), true) : null),
+    el("div", { class: "stack" },
+      vwba ? el("h2", {}, "Volumetric benefits (VWBA)") : null,
+      vwba ? el("div", { class: "card table-card" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Indicator"), el("th", {}, "Appendix"), el("th", { class: "num" }, "Result"), el("th", {}, "Unit"), el("th", {}, "Status"))),
+        el("tbody", {}, rows))) : null,
+      wqba ? wqbSummary() : null));
 }
 
 /* ---------- report: configuration only, as in MATLAB (App_4) ---------- */
@@ -792,11 +865,15 @@ function wikiScreen() {
 }
 
 /* ---------- start ---------- */
-const SCREENS = { home, new: newProject, basin: basinScreen, summary, report, wiki: wikiScreen };
+const SCREENS = { home, new: newProject, basin: basinScreen, summary, report, wiki: wikiScreen, wqb: wqbScreen, "wqb-edit": wqbEditor };
 function render() {
   let name = route();
+  if ((!SCREENS[name] && !C.blocks[name]) || (!S.project && name !== "new" && name !== "wiki")) name = "home";
+  // Screens of a framework the project does not account for, or that need the basin
+  if (S.project && (C.blocks[name] || name === "basin" || name === "report") && !hasFramework("vwba")) name = "summary";
+  if (S.project && (C.blocks[name] || name === "report") && !S.project.has_basin) name = "basin";
+  if (S.project && name.startsWith("wqb") && !hasFramework("wqba")) name = "summary";
   const isBlock = Boolean(C.blocks[name]);
-  if ((!SCREENS[name] && !isBlock) || (!S.project && name !== "new" && name !== "wiki")) name = "home";
   const main = document.getElementById("main");
   const scroll = main.dataset.route === name ? main.scrollTop : 0;
   UI.token += 1;

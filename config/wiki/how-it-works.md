@@ -1,6 +1,11 @@
 # How the tool works
 
-The tool estimates the **volumetric water benefits** (VWB) of water stewardship activities with the methods of the VWBA guide (World Resources Institute and partners). Each indicator follows one appendix of the guide; this wiki explains how the tool applies it, where every parameter comes from and which assumptions it makes.
+The tool estimates two kinds of benefits of water stewardship activities, each with the methods of its guide (World Resources Institute and partners):
+
+- **Volumetric water benefits** (VWB, VWBA guide): cubic metres of water captured, provided, treated or restored. They are calculated over a basin with the global database. Each indicator follows one appendix of the guide.
+- **Water quality benefits** (WQB, WQBA guide): pollution that no longer reaches a water body, as a load (kg/yr) or a percent reduction. They need no basin: you enter the values. See [Water quality benefits](wiki:wqba).
+
+A project accounts for one kind or both. This wiki explains how the tool applies each method, where every parameter comes from and which assumptions it makes. The rest of this page is about volumetric benefits.
 
 ## From the basin to the report
 
@@ -30,7 +35,7 @@ This is a design decision of the tool, not an error. The difference between the 
 | **Edited by you** | It had a database value and you changed it. |
 | **You enter it** | The tool has no default: the value is yours. |
 
-Each tab opens with a **Method** card: what the indicator estimates, its equations and, under *Calculation steps*, the steps of the calculation. They are the same as in the page of the indicator in this wiki, which adds the parameters, a worked example and the references.
+Each tab opens with a **Method** card: what the indicator estimates, its equations and, under **Calculation steps**, the steps of the calculation. They are the same as in the page of the indicator in this wiki, which adds the parameters, a worked example and the references.
 
 Some tabs start with an **Estimation method** selector. The first option is the default; the others are options of the same appendix (for example, a metered volume instead of beneficiaries). The tab shows only the fields of the chosen method, and the **Method** card shows its equations. Fields marked **optional** may be left empty: the text of the field says what happens then (usually, a cap is not applied).
 

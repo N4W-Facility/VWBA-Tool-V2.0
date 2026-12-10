@@ -71,7 +71,7 @@ A new supply serves {{ggi3.people}} people with {{ggi3.litres}} L/person/day all
 - **Metering is preferred.** The appendix uses the beneficiaries approach only when the volume cannot be metered.
 - **Local norms can raise the volume.** If a national rule sets reasonable access above 20 L/person/day and the project meets it, that value can be used.
 - **Limited access** (schools, community centres): 20 L is likely too high; the Sphere Handbook gives 2–6 L for basic hygiene and 3 L for drinking and handwashing in schools.
-- **Cap with the capacity.** If the pumping or delivery capacity is known, write it in *Supply capacity*: the tool counts the lower of the two volumes.
+- **Cap with the capacity.** If the pumping or delivery capacity is known, write it in **Supply capacity**: the tool counts the lower of the two volumes.
 - **Same method as WASH.** [WASH – Volume provided](wiki:wash_provided) uses this equation.
 
 ## References

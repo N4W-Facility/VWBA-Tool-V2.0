@@ -22,11 +22,11 @@ import numpy as np
 from ..assistant import DEFAULT_MODEL, Assistant, Ollama, OllamaError
 from ..assistant.knowledge import method_in_words
 from ..assistant.ollama import START_WAIT
-from ..core import actions, maps, wiki
+from ..core import actions, maps, wiki, wqb
 from ..core.basin_profile import profile as build_profile
 from ..core.catalog import load_activities, load_blocks, reference_links
 from ..core.indicators import INDICATORS
-from ..core.project import BASIC, Project, ProjectError
+from ..core.project import BASIC, Project, ProjectError, check_frameworks
 from ..core.raster import bounds, cell_areas
 from ..core.report import METRIC_LABELS, indicator_info
 from ..core.report.pdf import html_to_pdf
@@ -66,7 +66,7 @@ def endpoint(function):
     def wrapper(*args):
         try:
             return {"ok": True, "data": _plain(function(*args))}
-        except (actions.ActionError, ProjectError, OllamaError) as exc:
+        except (actions.ActionError, ProjectError, OllamaError, wqb.WqbError) as exc:
             return {"ok": False, "error": str(exc)}
         except Exception as exc:
             log.exception("%s failed", function.__name__)
@@ -122,6 +122,7 @@ class Api:
             "basin_steps": list(_basin_steps()),
             "portfolio_sources": list(actions.PORTFOLIO_SOURCES),
             "wiki": wiki.index(),
+            "wqba": wqb.catalog(),
             "state": self._state(),
         }
 
@@ -207,6 +208,91 @@ class Api:
             for key in ("name", "author", "company", "description", "year"):
                 if key in info:
                     project.info[key] = str(info[key]).strip()
+            project.save()
+        return self._state()
+
+    @endpoint
+    def create_project(self, info, folder, frameworks):
+        """A project without a basin (water quality benefits only); it is opened."""
+        if not str(folder).strip() or not Path(folder).is_absolute():
+            raise actions.ActionError("Choose the folder of the project")
+        if "vwba" in (frameworks or ()):
+            raise actions.ActionError("Volumetric benefits need a basin: delineate it to create the project")
+        Project.create(folder, info, frameworks)
+        return self._open(folder)
+
+    @endpoint
+    def set_frameworks(self, frameworks):
+        """Benefits the open project accounts for. Values already entered are kept."""
+        project = self._require()
+        chosen = check_frameworks(frameworks)
+        with self._lock:
+            project.data["frameworks"] = chosen
+            project.save()
+        return self._state()
+
+    # -------------------------------------------------- water quality benefits
+
+    @endpoint
+    def wqb_choices(self, choice):
+        """Options left for each choice of a water quality benefit, and its form when complete.
+
+        A choice that no longer fits is cleared; when only one option is left it is taken.
+        "choice" of the answer is the choice so corrected.
+        """
+        def keep(value, options):
+            return value if value in options else options[0] if len(options) == 1 else ""
+
+        c = wqb.catalog()
+        activity = str(choice.get("activity", ""))
+        allowed = c["activities"].get(activity, {}).get("pollutants", [])
+        pollutant = keep(str(choice.get("pollutant", "")), allowed)
+        indicators = wqb.indicators_for(activity, pollutant)
+        indicator = keep(str(choice.get("indicator", "")), indicators)
+        methods = wqb.methods_for(activity, pollutant, indicator) if indicator else []
+        method = keep(str(choice.get("method", "")), methods)
+        variants = wqb.variants_for(method, indicator) if method else []
+        variant = str(choice.get("variant", ""))
+        variant = variant if variant in variants else variants[0] if variants else ""
+        fixed = {**choice, "activity": activity, "pollutant": pollutant, "indicator": indicator,
+                 "method": method, "variant": variant}
+        return {"choice": fixed, "pollutants": allowed, "indicators": indicators, "methods": methods,
+                "variants": [{"key": v, "label": c["variants"][v]["label"]} for v in variants],
+                "form": wqb.form(activity, pollutant, indicator, method, variant) if variant else None}
+
+    @endpoint
+    def wqb_preview(self, choice):
+        """Result of a water quality benefit (nothing is saved)."""
+        self._require()
+        return wqb.calculate(choice)
+
+    @endpoint
+    def wqb_save(self, choice):
+        """Calculate a water quality benefit and save it (new, or replacing the same id)."""
+        project = self._require()
+        result = wqb.calculate(choice)
+        record = {k: str(choice.get(k, "")).strip() for k in
+                  ("activity", "pollutant", "constituent", "indicator", "method", "variant", "source")}
+        record.update(inputs=result["inputs"], value=result["value"], unit=result["unit"])
+        with self._lock:
+            records = project.wqb
+            wanted = str(choice.get("id") or "")
+            index = next((i for i, r in enumerate(records) if r.get("id") == wanted), None)
+            if index is None:
+                used = {r.get("id") for r in records}
+                record["id"] = next(f"wqb{n}" for n in range(1, len(records) + 2) if f"wqb{n}" not in used)
+                records.append(record)
+            else:
+                record["id"] = wanted
+                records[index] = record
+            project.save()
+        return {"state": self._state(), "id": record["id"], "warnings": result["warnings"]}
+
+    @endpoint
+    def wqb_delete(self, record_id):
+        project = self._require()
+        with self._lock:
+            project.data["wqb"] = [r for r in project.wqb if r.get("id") != str(record_id)]
             project.save()
         return self._state()
 
@@ -352,7 +438,7 @@ class Api:
 
     @endpoint
     def map_data(self):
-        project = self._require()
+        project = self._require_basin()
         base = project.raster("LULC")
         return {"bounds": bounds(base), "rows": base.data.shape[0], "cols": base.data.shape[1],
                 **maps.project_vectors(project.folder),
@@ -361,7 +447,7 @@ class Api:
 
     @endpoint
     def layer(self, name):
-        project = self._require()
+        project = self._require_basin()
         if name not in maps.LAYERS:
             raise actions.ActionError(f"Unknown layer: {name}")
         return self._cached(("layer", name),
@@ -370,7 +456,7 @@ class Api:
     @endpoint
     def basin_profile(self):
         """Location, land cover (today and business as usual) and climate of the basin."""
-        project = self._require()
+        project = self._require_basin()
         return self._cached(("basin_profile",),
                             lambda: build_profile(project, self._settings.database()))
 
@@ -397,7 +483,7 @@ class Api:
 
         area None -> the saved portfolio of the project.
         """
-        project = self._require()
+        project = self._require_basin()
         with self._lock:
             return self._portfolio(project, kind, area)
 
@@ -421,7 +507,7 @@ class Api:
     def activity(self, key):
         """Values of the fields and results of a tab."""
         with self._lock:
-            return self._activity(self._require(), key)
+            return self._activity(self._require_basin(), key)
 
     @endpoint
     def field_value(self, key, field_key, raw, area=None):
@@ -483,7 +569,7 @@ class Api:
     @endpoint
     def calculate(self, key, raw, edited, area=None):
         with self._lock:
-            project = self._require()
+            project = self._require_basin()
             warnings = self._calculate(project, key, raw, edited, area)
             return {"activity": self._activity(project, key), "state": self._state(),
                     "warnings": warnings}
@@ -493,7 +579,7 @@ class Api:
     @endpoint
     def report(self, options, fmt):
         """Create the report and open it. fmt: "html" or "pdf"."""
-        project = self._require()
+        project = self._require_basin()
         include = options.get("include", {})
         try:
             endowment = float(options.get("endowment") or 0)
@@ -524,22 +610,31 @@ class Api:
 
     @endpoint
     def export_csv(self):
-        """Table of the 20 indicators, saved where the user chooses."""
+        """Table of the indicators (VWBA) and water quality benefits (WQBA), saved where the user chooses."""
         project = self._require()
-        target = self._ask_save(str(project.folder), "Indicators_VWBA.csv")
+        target = self._ask_save(str(project.folder), "Indicators.csv")
         if not target:
             return None
         state = self._state()["project"]["indicators"]
         try:
             with open(target, "w", newline="", encoding="utf-8-sig") as stream:
                 writer = csv.writer(stream)
-                writer.writerow(["Activity", "Indicator", "Appendix", "Result", "Unit", "Status"])
-                for key, row in zip(INDICATORS, indicator_info()):
-                    item = state[key]
-                    status = ("Not calculated" if item["value"] is None
-                              else "Outdated" if item["stale"] else "Calculated")
-                    writer.writerow([row["Activity"].replace("<br>", " "), row["Index"],
-                                     row["Anexo"], item["value"], self._unit(key), status])
+                writer.writerow(["Framework", "Activity", "Indicator", "Method", "Result", "Unit",
+                                 "Status", "Pollutant", "Source of the values"])
+                if "vwba" in project.frameworks:
+                    for key, row in zip(INDICATORS, indicator_info()):
+                        item = state[key]
+                        status = ("Not calculated" if item["value"] is None
+                                  else "Outdated" if item["stale"] else "Calculated")
+                        writer.writerow(["VWBA", row["Activity"].replace("<br>", " "), row["Index"],
+                                         f"Appendix {row['Anexo']}", item["value"], self._unit(key),
+                                         status, "", ""])
+                if "wqba" in project.frameworks:
+                    for r in project.wqb:
+                        n = wqb.describe(r)
+                        pollutant = n["pollutant"] + (f" ({r['constituent']})" if r.get("constituent") else "")
+                        writer.writerow(["WQBA", n["activity"], n["indicator"], f"{n['method']} · {n['variant']}",
+                                         r["value"], r["unit"], "Calculated", pollutant, r.get("source", "")])
         except OSError as exc:
             raise actions.ActionError(f"The file could not be saved: {exc}") from exc
         return target
@@ -581,6 +676,12 @@ class Api:
         if self._project is None:
             raise actions.ActionError("Open a project first")
         return self._project
+
+    def _require_basin(self) -> Project:
+        project = self._require()
+        if not project.has_basin:
+            raise actions.ActionError("The project has no basin yet: delineate it in the Basin step")
+        return project
 
     def _basin_database(self):
         from ..core.basin import BasinDatabase
@@ -652,10 +753,12 @@ class Api:
     def _open(self, folder):
         try:
             project = Project.open(folder)
-            project.raster("LULC")                  # fail now if the layers are missing
+            if project.has_basin:
+                project.raster("LULC")              # fail now if the layers are missing
         except (OSError, ValueError) as exc:
             raise actions.ActionError(f"The project could not be opened: {exc}") from exc
-        self._update_wetlands(project)
+        if project.has_basin:
+            self._update_wetlands(project)
         # The conversation lasts while the same project stays open
         same = self._project is not None and Path(self._project.folder).resolve() == Path(project.folder).resolve()
         with self._lock:
@@ -697,6 +800,9 @@ class Api:
             "basin": project.basin, "portfolio": project.portfolio,
             "indicators": indicators, "result_areas": areas,
             "report": project.data.get("report"),
+            "frameworks": project.frameworks, "has_basin": project.has_basin,
+            "wqb": [{**r, "names": wqb.describe(r)} for r in project.wqb],
+            "wqb_totals": wqb.totals(project.wqb),
         }
         return state
 
@@ -848,6 +954,22 @@ _SCENARIO_PAIRS = (("cn_without", "cn_with"), ("co2e_baseline", "co2e_with"),
                    ("inundations_without", "inundations_with"))
 
 
+def _quality_lines(project) -> list:
+    """Water quality benefits of the project, for the assistant (never added across pollutants)."""
+    lines = [f"WATER QUALITY BENEFITS ({len(project.wqb)}) as activity | pollutant | indicator | method | result:"]
+    for r in project.wqb:
+        n = wqb.describe(r)
+        pollutant = n["pollutant"] + (f" ({r['constituent']})" if r.get("constituent") else "")
+        lines.append(f"- {n['activity']} | {pollutant} | {n['indicator']} | {n['method']} | "
+                     f"{_fmt(r['value'])} {r['unit']}")
+    for t in wqb.totals(project.wqb):
+        if t["count"] > 1:
+            name = wqb.catalog()["pollutants"][t["pollutant"]] + (f" ({t['constituent']})" if t["constituent"] else "")
+            lines.append(f"Total {name}, {wqb.catalog()['indicators'][t['indicator']].lower()}: "
+                         f"{_fmt(t['value'])} {t['unit']}")
+    return lines
+
+
 def _input_info(field, value):
     """One input of a tab for the assistant: a choice gives the name of the option."""
     text = _fmt_text(value["value"])
@@ -913,7 +1035,14 @@ class _AssistantHost:
         state = api._state()["project"]
         basin, portfolio = project.basin, project.portfolio
         header = (f"Project: {project.name} | organization: {state['info']['company'] or '-'} | "
-                  f"accounting year: {state['info']['year'] or '-'}")
+                  f"accounting year: {state['info']['year'] or '-'} | benefits accounted: "
+                  + " and ".join({"vwba": "volumetric (VWBA)", "wqba": "water quality (WQBA)"}[f]
+                                 for f in project.frameworks))
+        quality = _quality_lines(project) if "wqba" in project.frameworks else []
+        if not project.has_basin:
+            return "\n".join([f"Screen: {title}", header,
+                              "The project has no basin: volumetric indicators cannot be calculated yet.",
+                              *quality])
         basin_line = (f"Basin area: {basin['area_m2'] / 1e4:,.0f} ha; forest area: "
                       f"{basin['forest_area_m2'] / 1e4:,.0f} ha; river length: "
                       f"{basin['river_length_km']:,.1f} km; lakes and wetlands area: "
@@ -949,7 +1078,7 @@ class _AssistantHost:
         return "\n".join([
             screen_line, header, basin_line, portfolio_line, *total,
             f"CALCULATED INDICATORS ({len(done)}) as activity | block | tab | indicator | result:",
-            *done, f"NOT CALCULATED INDICATORS ({len(missing)}):", *missing])
+            *done, f"NOT CALCULATED INDICATORS ({len(missing)}):", *missing, *quality])
 
     def indicator(self, key):
         api = self._api
@@ -985,6 +1114,9 @@ class _AssistantHost:
         with api._lock:
             project = api._require()
             state = api._state()["project"]
+            if not project.has_basin:
+                return {"rule": "The project has no basin: there are no volumetric indicators to compare.",
+                        "calculated": [], "not_calculated": []}
             fields = {key: {f["key"]: f["value"] for f in api._activity(project, key)["fields"]}
                       for key in api._activities}
         names = self.activity_names()
@@ -1024,7 +1156,7 @@ class _AssistantHost:
             row["rank"] = rank
             if largest > 0:
                 row["percent_of_largest"] = 100 * row["value"] / largest
-        basin_ha = project.basin["area_m2"] / 1e4
+        basin_ha = project.basin.get("area_m2", 0) / 1e4
         return {"rule": "Each indicator measures a different benefit: compare them, never add them.",
                 "basin_area_ha": _fmt(basin_ha),
                 "calculated": [{k: _fmt(v) for k, v in row.items()} for row in rows],

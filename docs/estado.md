@@ -112,6 +112,28 @@ Opciones de los apéndices oficiales (`../References/`) que MATLAB no tenía. Se
 
 Fórmulas en [metodos.md](metodos.md#wash). La oferta de lluvia la escribe el usuario: el apéndice no da un coeficiente de escorrentía para calcularla desde la precipitación del proyecto.
 
+## Beneficios de calidad del agua (WQBA), 2026-12-10
+
+Programados los métodos D-1 a D-7 de la guía WQBA ([metodos.md](metodos.md#beneficios-de-calidad-del-agua-wqba)). Los datos los escribe el usuario. Cada proyecto elige qué beneficios contabiliza: volumétricos (VWBA), de calidad (WQBA) o ambos. Un proyecto solo WQBA no necesita cuenca ni base de datos.
+
+Erratas de la guía y cómo se resolvieron:
+
+| Dónde | Errata | En la app |
+|---|---|---|
+| D-2, factor de conversión | El texto dice 2.2266×10⁻¹ (mg/L) y 2.2266×10⁻⁴ (µg/L); el ejemplo usa 2.266×10⁻⁴ | Se calcula en SI con factores exactos (1 µg/L·acre·in = 2.2662×10⁻⁴ lb) |
+| D-2, ejemplo del cobre | Rv sin proyecto = 0.34; la suma da 0.3435 | Se usa el valor exacto: 1.389 lb/año en vez de 1.35 |
+| D-3, carga ligada al sedimento | `(A_pre·PF_pre) − (A_post·PF_pre)` | Un solo PF para las dos condiciones (la guía dice que el PF no suele cambiar) |
+| D-5, sitio de control | `C_control` en los dos términos | El término del proyecto usa `C_proyecto` |
+| D-6 | «a separate simulation for without-project conditions» (dos veces *without*) | La segunda corrida es la condición con proyecto |
+| D3.1, ejemplo | Con C de 0.003 a 0.001 y P de 1 a 0.45, el sedimento debería bajar al 15 % (48.4 → 7.3 t), no a 3.4 t | No se usa como prueba (faltan R, K y LS); solo se verifica el factor de fósforo |
+
+Wiki (2026-12-10): grupo *Water quality* con una página general y una por método (D-1 a D-7), con las mismas secciones que las de VWBA y ejemplos calculados por la app. La tarjeta del método y las ecuaciones del editor salen de esas páginas. El asistente conoce los métodos (`assistant/knowledge.py`).
+
+Pendiente de WQBA:
+
+- Sección de calidad del agua en el reporte HTML/PDF. Por ahora, el reporte exige cuenca y solo trae lo volumétrico; los beneficios de calidad salen en *Summary* y en el CSV.
+- Participación del financiador (% del costo), que usan los ejemplos de la guía: no se pide todavía.
+
 ## Pendiente
 
 - Probar la app con proyectos propios y en el PC de un colega.

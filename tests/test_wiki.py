@@ -70,6 +70,33 @@ class Wiki(unittest.TestCase):
                 for blocks in shown:                     # an equation whatever the option
                     self.assertIn("equation", [b["type"] for b in blocks])
 
+    def test_water_quality_method_cards(self):
+        """Each WQBA method has its page; each form of the method finds its equations there."""
+        from app.core import wqb
+        methods = wqb.catalog()["methods"]
+        pages = {p["method"]: p["id"] for p in wiki.index() if "method" in p}
+        self.assertEqual(sorted(pages), sorted(methods))
+        for method, page_id in pages.items():
+            with self.subTest(page=page_id):
+                card = wiki.method_card(page_id)
+                self.assertTrue(card["intro"])
+                self.assertEqual([b["type"] for b in card["flow"]], ["flow"])
+                variants = [wqb.catalog()["variants"][v] for v in methods[method]["variants"]]
+                self.assertEqual(sorted(card["options"]), sorted(v["wiki"] for v in variants if v.get("wiki")))
+                for v in variants:
+                    shown = card["equations"] + card["options"].get(v.get("wiki"), [])
+                    self.assertIn("equation", [b["type"] for b in shown], v["label"])
+
+    def test_water_quality_examples(self):
+        """The worked examples of the WQBA pages are those of the guide (see tests/test_wqb.py)."""
+        f = wiki.examples()
+        self.assertEqual(f["wqb.d1_ual.result"], "20,088")
+        self.assertEqual(f["wqb.d2.rv_a"], "0.3435")
+        self.assertEqual(f["wqb.d4_percent.result"], "98")
+        self.assertEqual(f["wqb.d5_percent.result"], "16")
+        self.assertEqual(f["wqb.d7.result"], "46.72")
+        self.assertAlmostEqual(_number(f["wqb.d6.result"]) / 907.18474, 1800, delta=2)   # short tons
+
     def test_unknown_things_are_rejected(self):
         with self.assertRaises(wiki.WikiError):
             wiki.fill("{{no.such.figure}}")

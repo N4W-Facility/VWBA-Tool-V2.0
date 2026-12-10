@@ -32,6 +32,7 @@ La "A" de los métodos significa **Anexo** de la guía VWBA.
 | `numeric.py` | — | Redondeo y promedios como en MATLAB; área real de los píxeles (`cell_areas_m2`, elipsoide WGS84) y promedio ponderado (`nanmean(x, weights)`) |
 | `actions.py` | callbacks de `App_1_VWBA_Tools` | Lo que hace cada botón: *Database*, calcular, portafolio y reporte |
 | `project.py`, `raster.py` | — | Carpeta del proyecto, `project.json` y GeoTIFF (con Pillow). `raster.bounds` y `raster.cell_areas` (área real por fila); `Project.cell_areas(nombre)`; `Project._upgrade_area` recalcula el área de los proyectos guardados |
+| `wqb.py` | — (nuevo: guía WQBA 2025) | Beneficios de calidad del agua, métodos D-1 a D-7: opciones según las tablas C-1/C-2 (`methods_for`, `indicators_for`), formulario de cada elección (`form`), validación (`parse`), fórmulas (`KINDS`) y totales por contaminante. Catálogo en `config/wqba.json` |
 | `settings.py` | — | Carpeta de la base de datos y último proyecto. `database_missing()` dice qué le falta a la base para crear cuencas (sin GDAL, rápido); sus listas siguen a `basin/database.py` (lo verifica `tests/test_basin.py`) |
 
 La plantilla del reporte está en `config/report/`.
@@ -89,7 +90,7 @@ Una página sin *Equations* (como `cr_seasonal`) nombra en `index.json` (`"card"
 
 | Archivo | Qué hace |
 |---|---|
-| `config/wiki/index.json` | Lista de páginas: `id` (nombre del `.md`), `title`, `group` y, si explica una actividad, `activity` |
+| `config/wiki/index.json` | Lista de páginas: `id` (nombre del `.md`), `title`, `group` y, si explica una actividad, `activity`; si explica un método de calidad del agua, `method` (`D1`…`D7`) |
 | `config/wiki/<id>.md` | Contenido en un markdown reducido |
 | `core/wiki.py` | Lee el markdown y lo entrega como bloques; `api.wiki_page(id)` lo pasa a la página, que lo dibuja sin insertar HTML |
 
@@ -216,6 +217,14 @@ plots.save_seasonal_figure("SPI.png", result)
 Los indicadores que en MATLAB están escritos dentro de los botones (AP, WCN, GGI, WASH, CR) **no se pueden ejecutar fuera de la app**: se tradujeron leyendo su código y se prueban con valores calculados a mano (`tests/test_indicators.py`).
 
 La referencia del proyecto real la genera `tests/matlab/generate_project_reference.m` sobre una copia temporal de `../Project_Dummy`; sin esa carpeta, esas pruebas se omiten.
+
+## Calidad del agua (WQBA)
+
+- `config/wqba.json`: contaminantes, indicadores, métodos (con sus contaminantes de la tabla C-1), actividades (tabla C-2), formas de cada método (`variants`: tipo de fórmula, indicadores, campos y `wiki`) y campos. En las etiquetas, `{a}`/`{b}` son las dos condiciones («without project», «at the inlet»…), y `{conc}`, `{load}`, `{area_load}` y `{q}` dependen del contaminante.
+- Las ecuaciones no están en el JSON: están en la página de la wiki del método (`config/wiki/wqb_d1.md`…`wqb_d7.md`, con `"method"` en `index.json`). `wiki` de cada forma es el título `###` de *Equations* con sus ecuaciones; sin `wiki`, la página tiene una sola forma. El editor las muestra con `method_card`, como las pestañas VWBA. `test_wiki.test_water_quality_method_cards` verifica que cada método tenga página y cada forma sus ecuaciones; los ejemplos resueltos los calcula `wiki._wqb_examples` con `wqb.calculate` (`WQB_EXAMPLES`).
+- Cada `variant` tiene un `kind` que es una función de `wqb.KINDS`. `tests/test_wqb.py` verifica que los campos que lee cada fórmula estén en la forma, y que todas las combinaciones den un formulario sin marcadores.
+- `Api`: `create_project` (proyecto sin cuenca), `set_frameworks`, `wqb_choices` (opciones que quedan y formulario; si queda una sola opción la toma), `wqb_preview` (calcula sin guardar), `wqb_save` y `wqb_delete`. El estado lleva `frameworks`, `has_basin`, `wqb` y `wqb_totals`. Las pantallas volumétricas (`activity`, `calculate`, `map_data`, `report`…) piden la cuenca (`_require_basin`).
+- Página: `static/calidad.js` (lista, editor en 5 pasos y tablas del resumen). La barra lateral numera los pasos según los marcos del proyecto (`app.js`, `railSteps`).
 
 ## Lo que no está programado
 

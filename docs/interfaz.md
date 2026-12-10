@@ -7,7 +7,7 @@ La app reemplazará por completo a la herramienta MATLAB: empieza en la delimita
 | Tema | Decisión |
 |---|---|
 | Interfaz | Web (HTML, CSS, JavaScript) en una ventana nativa con `pywebview`. Es la única interfaz (la clásica con `customtkinter` se retiró) |
-| Cálculos | Los de MATLAB (anexos A, guía VWBA 2019). La guía 2.0 es para un trabajo posterior sobre calidad del agua |
+| Cálculos | Volumétricos: los de MATLAB (anexos A, guía VWBA 2019). Calidad del agua: métodos D-1 a D-7 de la guía WQBA (WRI, 2025), con valores que escribe el usuario |
 | Asistente | Obligatorio. Modelo local con Ollama. Las cifras siempre salen de la app |
 | Equipos | Colegas con un PC igual (GPU NVIDIA de 8 GB, 64 GB de RAM) |
 | Año contable | Solo es un dato del reporte |
@@ -33,7 +33,7 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
 - **Proyectos recientes:** el inicio lista hasta 10, del más reciente al más antiguo (`recent_projects` en `settings.json`, `RECENT_MAX` en `core/settings.py`). Al abrir uno pasa primero y no se repite (las rutas se comparan sin distinguir mayúsculas ni la barra final). No se muestran las carpetas que ya no existen. La configuración de versiones anteriores, que solo guardaba `last_project`, se convierte sola en el primer elemento de la lista.
 - **Base de datos obligatoria:** el inicio muestra la tarjeta *Global database* (conectada / incompleta / sin conectar). Sin una base completa, *New basin project* queda bloqueado; abrir un proyecto existente sí se puede. *Choose…* rechaza una carpeta incompleta y dice qué le falta. El aviso del panel lleva al inicio.
 - **Tarjeta del proyecto** arriba del panel, separada de los pasos: el proyecto reúne cuenca, indicadores y resultados. Muestra nombre, región y año, con *Change…* (crear o abrir otro) e *Info…* (editar los datos del proyecto); sin proyecto, *Create or open…*.
-- **Panel lateral en tres pasos**, en orden: ① *Basin* (mapa y datos de la cuenca), ② *Indicators* (los cinco bloques, con su avance) y ③ *Results* (*Summary* y *Report*). Cada paso muestra si está hecho (✓), en curso o bloqueado, y qué falta: los pasos necesitan un proyecto abierto y los resultados al menos un indicador calculado.
+- **Panel lateral en pasos** (desde el 2026-12-10 dependen de los marcos del proyecto: ver *Calidad del agua (WQBA)* al final). Con VWBA, en orden: ① *Basin* (mapa y datos de la cuenca), ② *Indicators* (los cinco bloques, con su avance) y ③ *Results* (*Summary* y *Report*). Cada paso muestra si está hecho (✓), en curso o bloqueado, y qué falta: los pasos necesitan un proyecto abierto y los resultados al menos un indicador calculado.
 - **Cuenca:** mapa a la izquierda y, a la derecha, tres pestañas que cambian la capa del mapa (`core/basin_profile.py`, endpoint `basin_profile`, en caché hasta reabrir el proyecto):
   - *Overview* (capa: coberturas hoy): *Basin area*, *Forest area*, *River length*, *Lakes and wetlands area* (capa `Lakes`), *Population* y *Location*, más el avance de los indicadores.
     - *Location* muestra países y continente, por ejemplo «China · Asia». Al pasar el ratón aparece la zona de la base (`AS_2`).
@@ -167,3 +167,14 @@ Revisado con Edge sin ventana en seis tamaños, de 2560×1400 a 876×468 px de C
 
 - ¿Varias intervenciones del mismo tipo o escenarios para comparar? Se mantiene lo de MATLAB: un portafolio por tipo y un resultado por indicador.
 - Idioma de la interfaz.
+
+## Calidad del agua (WQBA), 2026-12-10
+
+Maqueta aprobada: `docs/maqueta/wqba.html`.
+
+- **Nuevo proyecto:** dos casillas no excluyentes, *Volumetric (VWBA)* y *Water quality (WQBA)*. Con VWBA sigue el flujo de la cuenca (necesita la base). Solo con WQBA, *Create project* crea la carpeta sin cuenca y abre *Water quality*. *Info…* permite cambiar los marcos después.
+- **Barra lateral:** los pasos dependen de los marcos y se numeran en orden: *Basin* y *Volumetric* (VWBA), *Water quality* (WQBA) y *Results*. Un proyecto con VWBA y sin cuenca muestra *Delineate the basin*.
+- **Water quality:** tabla de beneficios (actividad, contaminante, indicador, método y resultado) y totales por contaminante e indicador; clic en una fila para editarla.
+- **Añadir beneficio:** 1 actividad (agrupada por categoría), 2 contaminante (y constituyente opcional), 3 indicador, 4 método (los que no aplican salen desactivados con su motivo; al elegir uno aparece su tarjeta: introducción, *Calculation steps* y enlace a la wiki), 5 valores (forma del método si hay varias, sus ecuaciones dibujadas con KaTeX, campos con unidad y fuente de los valores). *Calculate* muestra el resultado y los avisos; *Save benefit* lo guarda.
+- **Summary:** VWBA y WQBA por separado; el CSV lleva la columna *Framework*. *Report* solo existe con VWBA y cuenca.
+- **Wiki:** grupo *Water quality* con la página general (`wqba`) y una página por método (`wqb_d1`…`wqb_d7`), con las mismas secciones que las de VWBA. Como en las pestañas VWBA, la tarjeta del método y las ecuaciones del editor salen de esas páginas; la lista de beneficios enlaza a la página general.

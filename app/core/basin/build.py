@@ -8,6 +8,7 @@ basin; Slope is computed in metres (MATLAB mixes degrees and metres; no
 calculation uses it) and the layers declare their real pixel size.
 """
 import gc
+import json
 import shutil
 import threading
 import traceback
@@ -22,11 +23,13 @@ from ..project import (
     AREA_BASIS,
     BASIC,
     DEFAULT_PORTFOLIO,
+    FRAMEWORKS,
     PORTFOLIO_DIR,
     PROJECT_FILE,
     REPORT_DIR,
     SCHEMA_VERSION,
     Project,
+    check_frameworks,
 )
 from ..timeseries import canopy_storage_series, write_time_series
 from .database import BasinDatabase, BasinError
@@ -422,7 +425,8 @@ def replace_basin(database: BasinDatabase, region: str, geometry, point, folder,
     if not str(info.get("name", "")).strip():
         raise BasinError("Write a project name")
     database.check(region)
-    work = _build(database, region, geometry, point, folder, info, progress, cancel, outlet)
+    work = _build(database, region, geometry, point, folder, info, progress, cancel, outlet,
+                  _kept(folder))
     previous = folder / "_replacing"
     shutil.rmtree(previous, ignore_errors=True)
     previous.mkdir()
@@ -450,10 +454,21 @@ def replace_basin(database: BasinDatabase, region: str, geometry, point, folder,
     return Project.open(folder)
 
 
+def _kept(folder: Path) -> dict:
+    """What a new basin does not change: the water quality benefits (they do not use it)."""
+    try:
+        old = json.loads((folder / PROJECT_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    frameworks = set(old.get("frameworks", FRAMEWORKS)) | {"vwba"}      # projects saved before: both
+    return {"wqb": old.get("wqb", []), "frameworks": sorted(frameworks & set(FRAMEWORKS), key=FRAMEWORKS.index)}
+
+
 def _build(database, region, geometry, point, folder: Path, info: dict, progress, cancel,
-           outlet) -> Path:
+           outlet, kept: dict | None = None) -> Path:
     """Build every layer and project.json in folder/_creating; return that folder.
 
+    kept -- entries of the previous project.json that stay (replace_basin).
     Nothing is left behind if it fails or is cancelled.
     """
     work = folder / "_creating"
@@ -469,7 +484,9 @@ def _build(database, region, geometry, point, folder: Path, info: dict, progress
             "delineation": {"point": list(point), "outlet": list(outlet or point),
                             "stream_threshold_cells": STREAM_THRESHOLD},
             "portfolio": dict(DEFAULT_PORTFOLIO), "inputs": {}, "results": {},
+            "frameworks": check_frameworks(info.get("frameworks") or FRAMEWORKS), "wqb": [],
         }
+        data.update(kept or {})
         Project(work, data).save()
     except BaseException as exc:
         # Close the files still held by GDAL, or Windows does not let them be deleted

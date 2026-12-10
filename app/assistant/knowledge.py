@@ -141,10 +141,33 @@ def activity_method(key: str) -> str:
             f"{a.method.title}: {method_in_words(a.method.body)} | {needs}")
 
 
+QUALITY_NOTES = """WATER QUALITY BENEFITS (WQBA)
+- A project accounts for volumetric benefits (VWBA), water quality benefits (WQBA) \
+or both (chosen when it is created or in Info...). Water quality needs no basin and \
+no database: the user enters every value, with its source.
+- Each benefit is one activity x one pollutant (sediment, nutrients, bacteria, metals, \
+temperature) x one indicator (reduced load, avoided load only for land conservation, \
+concentration reduction %, temperature reduction %), calculated with one method D-1 \
+to D-7. The choices allowed come from Tables C-1 and C-2 of the guide.
+- Loads in kg/yr (bacteria in cfu/yr). Loads are added only within the same \
+pollutant, constituent and indicator; percentages are never added.
+- A benefit of zero or less, or a reduction above 90 %, is saved with a warning."""
+
+
+def quality_methods() -> list[str]:
+    """One line per water quality method: summary and the forms it offers."""
+    from ..core import wqb
+    c = wqb.catalog()
+    return [f"- {m['section']} {m['name']}: {m['summary']} Forms: "
+            f"{'; '.join(dict.fromkeys(c['variants'][v]['label'] for v in m['variants']))}."
+            for m in c["methods"].values()]
+
+
 def knowledge() -> str:
     """Fixed text of every conversation: how the app works and one line per activity."""
     lines = [NOTES, "", "ACTIVITIES (key | tab | block | result)"]
     for block, tab, a in _tabs():
         lines.append(f"- {tab['key']} | {tab['name']} | {block['title']} | "
                      f"{', '.join(a.indicators.values())} ({a.unit})")
+    lines += ["", QUALITY_NOTES, "WATER QUALITY METHODS", *quality_methods()]
     return "\n".join(lines)

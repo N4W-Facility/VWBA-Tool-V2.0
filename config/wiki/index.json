@@ -26,6 +26,14 @@
     {"id": "cr_runoff", "title": "CR – Avoided runoff", "group": "Land conservation and restoration", "activity": "cr_runoff"},
     {"id": "cr_seasonal", "title": "CR – Maintained recharge and seasonal storage", "group": "Land conservation and restoration", "activity": "cr_seasonal", "card": ["Step 2: daily soil water balance", "Step 4 and 5: indicators"]},
     {"id": "wash_provided", "title": "WASH – Volume provided", "group": "WASH", "activity": "wash_provided"},
-    {"id": "wash_treated", "title": "WASH – Volume treated", "group": "WASH", "activity": "wash_treated"}
+    {"id": "wash_treated", "title": "WASH – Volume treated", "group": "WASH", "activity": "wash_treated"},
+    {"id": "wqba", "title": "Water quality benefits", "group": "Water quality"},
+    {"id": "wqb_d1", "title": "D-1 – Pollutant reduction efficiency", "group": "Water quality", "method": "D1"},
+    {"id": "wqb_d2", "title": "D-2 – Simple Method", "group": "Water quality", "method": "D2"},
+    {"id": "wqb_d3", "title": "D-3 – Universal Soil Loss Equation", "group": "Water quality", "method": "D3"},
+    {"id": "wqb_d4", "title": "D-4 – Treatment system", "group": "Water quality", "method": "D4"},
+    {"id": "wqb_d5", "title": "D-5 – Water quality monitoring", "group": "Water quality", "method": "D5"},
+    {"id": "wqb_d6", "title": "D-6 – Modeling", "group": "Water quality", "method": "D6"},
+    {"id": "wqb_d7", "title": "D-7 – Region-specific methods", "group": "Water quality", "method": "D7"}
   ]
 }

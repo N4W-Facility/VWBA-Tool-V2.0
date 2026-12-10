@@ -1,6 +1,8 @@
 # Volumetric Water Benefit Accounting & TNC Freshwater Metrics Estimation
 
-Aplicación de escritorio para Windows que calcula **beneficios volumétricos de agua** (en m³/año) de actividades de conservación y gestión del agua. Es la versión en Python de una herramienta hecha en MATLAB para The Nature Conservancy / Nature for Water Facility.
+Aplicación de escritorio para Windows que calcula **beneficios volumétricos de agua** (en m³/año) y **beneficios de calidad del agua** (cargas de contaminantes y reducciones de concentración o temperatura) de actividades de conservación y gestión del agua. La parte volumétrica es la versión en Python de una herramienta hecha en MATLAB para The Nature Conservancy / Nature for Water Facility; la de calidad sigue la guía *Water Quality Benefit Accounting* (WRI, 2025).
+
+Cada proyecto elige qué contabiliza: VWBA, WQBA o ambos. Un proyecto solo de calidad no necesita la base de datos ni una cuenca.
 
 ## Qué hace
 
@@ -14,7 +16,8 @@ Se abre el proyecto de una cuenca, se entra a un bloque temático, se elige una 
 | Green and gray infrastructure | GGI1 a GGI7 |
 | Land conservation and restoration | Escorrentía evitada; recarga y almacenamiento estacional, con portafolio de conservación |
 | WASH | Volumen provisto y tratado |
-| Summary | Los 20 indicadores y su estado; exportar CSV |
+| Water quality | Beneficios de calidad (métodos D-1 a D-7): el usuario elige actividad, contaminante, indicador y método, y escribe los valores |
+| Summary | Los 20 indicadores y su estado, y los beneficios de calidad; exportar CSV |
 | Report | Indicadores y secciones a incluir; exportar HTML o PDF |
 | Assistant | Chat con Ollama: explica, resume, compara e interpreta los métodos y resultados del proyecto; no calcula |
 

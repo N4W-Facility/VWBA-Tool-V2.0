@@ -214,7 +214,7 @@ def examples() -> dict[str, str]:
     figures = {}
     for example in (_ap1_example, _ap2_example, _ap3_example, _demand_examples, _wcn5_example,
                     _infrastructure_examples, _wash_examples, _cr_runoff_example,
-                    _cr_seasonal_example):
+                    _cr_seasonal_example, _wqb_examples):
         figures.update(example())
     return figures
 
@@ -438,4 +438,63 @@ def _cr_seasonal_example() -> dict[str, str]:
             out[f"{key}_r_{name}"] = _f(float(r[i]), 2)
         out[f"cr_seasonal.r_total_{name}"] = _f(float(r.sum()), 2)
     out["cr_seasonal.drain"] = _f(100 * (1 - np.exp(-soil["ks"] / (soil["smax"] - soil["fc"]))), 0)
+    return out
+
+
+# Water quality (WQBA): the examples of Appendix D of the guide, in SI units
+WQB_EXAMPLES = {
+    "d1_ual": ("native_vegetation", "sediment", "reduced", "D1", "d1_ual",
+               {"area_ha": 32.4, "ual_a": 820, "ual_b": 200}),
+    "d1_factor": ("cover_crops", "nutrients", "reduced", "D1", "d1_factor",
+                  {"area_ha": 100, "ual": 12, "reduction_pct": 35}),
+    "d2": ("stormwater_undefined", "metals", "reduced", "D2", "d2_simple",
+           {"emc": 0.015, "area_ha": 40.5, "precipitation_mm": 1016, "runoff_fraction": 0.9, "soil_group": "C",
+            "impervious_a": 20, "turf_a": 60, "open_a": 15, "forest_a": 5,
+            "impervious_b": 10, "turf_b": 30, "open_b": 50, "forest_b": 10}),
+    "d3": ("agroforestry", "sediment", "reduced", "D3", "d3_usle",
+           {"area_ha": 25, "r_factor": 5000, "k_factor": 0.03, "ls_factor": 2,
+            "c_a": 0.003, "p_a": 1, "c_b": 0.001, "p_b": 0.45}),
+    "d3_p": ("agroforestry", "nutrients", "reduced", "D3", "d3_usle",
+             {"area_ha": 25, "r_factor": 5000, "k_factor": 0.03, "ls_factor": 2,
+              "c_a": 0.003, "p_a": 1, "c_b": 0.001, "p_b": 0.45, "potency": 0.0011}),
+    "d4_load": ("wetland", "nutrients", "reduced", "D4", "d4_load",
+                {"q_a": 50000, "c_a": 2, "q_b": 40000, "c_b": 0.5}),
+    "d4_percent": ("wastewater_treatment", "bacteria", "concentration", "D4", "d4_percent",
+                   {"c_a": 2500, "c_b": 50}),
+    "d5_percent": ("stormwater_defined", "temperature", "temperature", "D5", "d5_percent_before",
+                   {"c_a": 25, "c_b": 21, "statistic": "peak"}),
+    "d5_control": ("wetland", "nutrients", "reduced", "D5", "d5_load_control",
+                   {"q_control": 200000, "area_control_ha": 100, "c_control": 2,
+                    "q_project": 150000, "area_project_ha": 120, "c_project": 1.2}),
+    "d6": ("land_conservation", "sediment", "avoided", "D6", "d6_ual",
+           {"model": "SWAT", "area_ha": 404.7, "ual_a": 4035, "ual_b": 0}),
+    "d7": ("buffers", "nutrients", "reduced", "D7", "d7_regional",
+           {"tool": "Clean Water Roadmap", "load_a": 64, "reduction_pct": 73}),
+}
+
+
+def _wqb_examples() -> dict[str, str]:
+    from . import wqb
+    out = {}
+    for name, (activity, pollutant, indicator, method, variant, inputs) in WQB_EXAMPLES.items():
+        r = wqb.calculate({"activity": activity, "pollutant": pollutant, "indicator": indicator,
+                           "method": method, "variant": variant, "inputs": {k: str(v) for k, v in inputs.items()}})
+        for key, value in inputs.items():
+            if not isinstance(value, str):
+                out[f"wqb.{name}.{key}"] = f"{value:,g}"
+        exact = abs(r["value"]) >= 100 or r["value"] == round(r["value"])
+        out[f"wqb.{name}.result"] = _f(r["value"], 0 if exact else 2)
+    # Intermediate values, with the same functions
+    v = WQB_EXAMPLES["d2"][5]
+    rv = {c: wqb.runoff_coefficient("C", v[f"impervious_{c}"], v[f"turf_{c}"], v[f"open_{c}"], v[f"forest_{c}"])
+          for c in "ab"}
+    common = wqb.SIMPLE_FACTOR["mass"] * v["emc"] * v["area_ha"] * v["precipitation_mm"] * v["runoff_fraction"]
+    out |= {"wqb.d2.rv_a": _f(rv["a"], 4), "wqb.d2.rv_b": _f(rv["b"], 4),
+            "wqb.d2.l_a": _f(common * rv["a"], 3), "wqb.d2.l_b": _f(common * rv["b"], 3)}
+    v = WQB_EXAMPLES["d3"][5]
+    soil = {c: v["r_factor"] * v["k_factor"] * v["ls_factor"] * v[f"c_{c}"] * v[f"p_{c}"] for c in "ab"}
+    out |= {"wqb.d3.soil_a": _f(soil["a"], 3), "wqb.d3.soil_b": _f(soil["b"], 3)}
+    v = WQB_EXAMPLES["d5_control"][5]
+    out |= {"wqb.d5_control.control_per_ha": _f(v["q_control"] / v["area_control_ha"], 0),
+            "wqb.d5_control.project_per_ha": _f(v["q_project"] / v["area_project_ha"], 0)}
     return out

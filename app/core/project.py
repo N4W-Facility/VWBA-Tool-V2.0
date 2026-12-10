@@ -41,6 +41,9 @@ AREA_BASIS = "wgs84"
 # area-weighted means). They are calculated again after a change of area.
 AREA_DEPENDENT = ("ap1", "ap2", "wcn5", "cr_runoff", "cr_recharge", "cr_soil_water")
 
+FRAMEWORKS = ("vwba", "wqba")
+"""vwba: volumetric benefits (needs a basin); wqba: water quality benefits (user values only)."""
+
 DEFAULT_PORTFOLIO = {
     "area_agricultural_ha": 0.0, "area_conservation_ha": 0.0, "conservation_percent": 50.0,
 }
@@ -48,6 +51,14 @@ DEFAULT_PORTFOLIO = {
 
 class ProjectError(Exception):
     """The folder is not a valid project."""
+
+
+def check_frameworks(frameworks) -> list:
+    """The frameworks chosen by the user, in the order of FRAMEWORKS."""
+    chosen = [f for f in FRAMEWORKS if f in (frameworks or ())]
+    if not chosen:
+        raise ProjectError("Choose at least one kind of benefit: volumetric or water quality")
+    return chosen
 
 
 def _plain(value):
@@ -148,6 +159,7 @@ class Project:
         data.setdefault("portfolio", dict(DEFAULT_PORTFOLIO))
         data.setdefault("inputs", {})
         data.setdefault("results", {})
+        data.setdefault("wqb", [])
         _upgrade_ggi5(data)
         _upgrade_ggi7(data)
         _upgrade_a15(data)
@@ -178,7 +190,32 @@ class Project:
             raise ProjectError(f"The folder has neither {PROJECT_FILE} nor {MATLAB_FILE}")
         return project
 
+    @classmethod
+    def create(cls, folder, info: dict, frameworks) -> "Project":
+        """A project without a basin (water quality benefits only, for now).
+
+        folder -- new or empty folder. A basin can be added later (Edit basin).
+        """
+        folder = Path(folder)
+        if not str(info.get("name", "")).strip():
+            raise ProjectError("Write a project name")
+        if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+            raise ProjectError("Choose a new or empty folder for the project")
+        data = {"schema_version": SCHEMA_VERSION,
+                "info": {k: str(info.get(k, "")).strip() for k in _INFO},
+                "frameworks": check_frameworks(frameworks), "basin": {},
+                "portfolio": dict(DEFAULT_PORTFOLIO), "inputs": {}, "results": {}, "wqb": []}
+        folder.mkdir(parents=True, exist_ok=True)
+        project = cls(folder, data)
+        project.save()
+        return project
+
     def _check(self):
+        if "frameworks" in self.data:
+            # Projects of this app can be opened without a basin (it is added later)
+            if not isinstance(self.data["frameworks"], list) or not self.frameworks:
+                raise ProjectError(f"{PROJECT_FILE} has no valid 'frameworks'")
+            return
         if not self.basin.get("area_m2", 0) > 0:
             raise ProjectError("The project has no basin area: create the basin first")
         if not (self.folder / BASIC).is_dir():
@@ -193,7 +230,7 @@ class Project:
         results that depend on it are removed, so that their tabs ask to
         calculate again. Returns True if the project changed.
         """
-        if self.basin.get("area_basis") == AREA_BASIS:
+        if self.basin.get("area_basis") == AREA_BASIS or not self.has_basin:
             return False
         try:
             land = self.raster("LULC")
@@ -228,6 +265,20 @@ class Project:
     @property
     def basin(self) -> dict:
         return self.data["basin"]
+
+    @property
+    def frameworks(self) -> list:
+        """Benefits the project accounts for (FRAMEWORKS). Projects saved before: both."""
+        return [f for f in self.data.get("frameworks", FRAMEWORKS) if f in FRAMEWORKS]
+
+    @property
+    def has_basin(self) -> bool:
+        return self.basin.get("area_m2", 0) > 0 and (self.folder / BASIC).is_dir()
+
+    @property
+    def wqb(self) -> list:
+        """Water quality benefits: one record per activity × pollutant × indicator (core/wqb.py)."""
+        return self.data["wqb"]
 
     @property
     def portfolio(self) -> dict:
