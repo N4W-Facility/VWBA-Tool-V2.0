@@ -20,7 +20,7 @@ function setState(state) {
   const before = S?.project?.portfolio;
   S = state;
   document.documentElement.dataset.theme = S.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  if (changed) Object.assign(UI, { tab: {}, area: {}, draft: {}, report: null, map: null, layers: {}, relief: undefined, profile: null });
+  if (changed) Object.assign(UI, { tab: {}, area: {}, draft: {}, report: null, map: null, layers: {}, relief: undefined, profile: null, wqb: null, wqbPending: false, summaryAll: false });
   if (!S.project) return;
   for (const [kind, key] of Object.entries(AREA_KEY)) {
     // A new saved portfolio replaces the area on screen
@@ -47,6 +47,7 @@ function counts(view) {
 /* ---------- common pieces ---------- */
 const head = (title, sub, ...actions) => el("div", { class: "page-head" },
   el("div", {}, el("h1", {}, title), el("p", { class: "sub" }, sub)), el("div", { class: "row" }, actions));
+const frameworkBadges = list => el("span", { class: "project-meta" }, list.map(f => el("span", { class: `badge fw-${f}`, title: f === "vwba" ? "Volumetric benefits" : "Water quality benefits" }, f.toUpperCase())));
 const stat = (label, value, unit, title) => el("div", { class: "stat", title }, el("span", {}, label), el("b", {}, value), unit && el("small", {}, unit));
 const field = (label, input, badge, ...extra) => el("div", { class: "field" }, el("label", {}, el("span", {}, label), badge), input, ...extra);
 const textInput = (value, props = {}, unit) => el("div", { class: "input" },
@@ -89,15 +90,15 @@ function rail() {
     ? el("section", { class: "project-card", title: S.project.folder },
         el("span", { class: "project-kicker" }, "Project"),
         el("b", { class: "project-name" }, S.project.name),
-        el("span", { class: "project-meta" }, [S.project.basin?.region, S.project.info.year].filter(Boolean).join(" · ") || "\u00a0"),
-        el("span", { class: "project-meta" }, S.project.frameworks.map(f => el("span", { class: `badge fw-${f}` }, f.toUpperCase()))),
+        S.project.info.year ? el("span", { class: "project-meta" }, `Accounting year ${S.project.info.year}`) : null,
+        frameworkBadges(S.project.frameworks),
         el("div", { class: "project-actions" },
-          el("button", { class: "nav small", type: "button", "aria-current": current === "home" ? "page" : undefined, onclick: () => go("home") }, el("span", { class: "label" }, "Change…")),
+          el("button", { class: "nav small", type: "button", "aria-current": current === "home" ? "page" : undefined, onclick: () => go("home") }, el("span", { class: "label" }, "Other project…")),
           el("button", { class: "nav small", type: "button", onclick: editProject }, el("span", { class: "label" }, "Info…"))))
     : el("section", { class: "project-card empty" },
         el("span", { class: "project-kicker" }, "Project"),
         el("b", { class: "project-name" }, "No project open"),
-        button("Create or open…", () => go("home"), true));
+        current === "home" ? null : button("Create or open…", () => go("home"), true));
   document.getElementById("rail").replaceChildren(
     el("div", { class: "brand" }, "Water Benefit Accounting", el("small", {}, "Volumetric · Water quality")),
     project,
@@ -199,9 +200,10 @@ function home() {
         el("b", {}, "Open project folder…"), el("span", { class: "note" }, "Projects of this app or of its earlier version.")),
       tile("＋ New project", "Volumetric benefits: delineate the basin and prepare its data. Water quality benefits: only the values you enter.", () => { newWizard(); go("new"); }, false,
         databaseReady() ? null : "Volumetric benefits need the global database (above)."),
-      tile("Wiki: methods and data", "How each indicator is calculated and where each dataset comes from. No project needed.", () => go("wiki"))),
+      tile("Wiki: methods and data", "How each volumetric indicator and water quality method is calculated, and where each dataset comes from. No project needed.", () => go("wiki"))),
     recent.length ? el("h2", {}, "Recent") : null,
-    recent.length ? el("div", { class: "tiles" }, ...recent.map(folder => tile(folder.split(/[\\/]/).filter(Boolean).pop(), folder, open("open_project", folder)))) : null);
+    recent.length ? el("div", { class: "tiles" }, ...recent.map(r => el("button", { class: "card tile", type: "button", title: r.folder, onclick: open("open_project", r.folder) },
+      el("b", {}, r.name), frameworkBadges(r.frameworks), el("span", { class: "note path" }, r.folder)))) : null);
 }
 
 /* ---------- new basin project ---------- */
@@ -427,7 +429,7 @@ function basinScreen() {
   };
   paint();
   return el("div", {},
-    head(S.project.name, info.description, button("Edit project info", editProject), button("Edit basin", e => busy(e.target, "Opening…", editBasin)), button("Go to indicators →", () => go("agricultural"), true)),
+    head(S.project.name, info.description, button("Edit basin", e => busy(e.target, "Opening…", editBasin)), button("Go to indicators →", () => go("agricultural"), true)),
     el("div", { class: "split basin" }, later(async () => (await projectMap({ layer: mapLayer() })).node),
       el("div", { class: "card basin-side" }, tabs, panel)));
 }
@@ -552,8 +554,11 @@ function block(view) {
     const charts = data.series.length ? el("div", { class: "card stack" }, seasonalCharts(data.series), el("p", { class: "note" }, "From the last calculation (TS_SWY.csv).")) : null;
     return el("div", { class: "stack" }, charts, data.balance ? balancePanel(data.balance) : null);
   }) : null;
+  // With a map, the Method card is below it: a link at the top of the form takes the user there
+  const toMethod = mapPlace ? el("a", { href: "#", class: "to-method", onclick: e => { e.preventDefault(); method.scrollIntoView({ behavior: "smooth", block: "start" }); } },
+    `How it is calculated: ${a.method.title} ↓`) : null;
   return el("div", {}, head(b.title, b.description), bar?.node, tabs,
-    el("div", { class: "split block" }, left, el("div", { class: "stack" }, mapPlace, method, chart)));
+    el("div", { class: "split block" }, el("div", { class: "stack" }, toMethod, left), el("div", { class: "stack" }, mapPlace, method, chart)));
 }
 const overlayOf = (kind, preview) => ({ image: preview.image, color: C.colors[kind], label: "Selected pixels" });
 /* null = the saved portfolio; a number = preview of that area */
@@ -660,7 +665,7 @@ function activityForm(a, data, paintEquations = () => {}) {
         paintBadge(spec.source ? "edited" : "user");
         check();
       },
-    }, spec.unit);
+    }, spec.unit === "-" ? "" : spec.unit);      // "-": dimensionless, no unit box
     // The error is painted here; check() of the form also blocks Calculate
     paints[spec.key] = () => { const message = numberProblem(spec, raw[spec.key] ?? ""); error.hidden = !message; error.textContent = message; return !message; };
     const fromDatabase = async () => {
@@ -730,10 +735,12 @@ function activityForm(a, data, paintEquations = () => {}) {
 /* ---------- summary ---------- */
 function summary() {
   const vwba = hasFramework("vwba") && S.project.has_basin, wqba = hasFramework("wqba");
-  const n = vwba ? counts() : { ok: 0, stale: 0 };
-  const rows = Object.entries(C.blocks).flatMap(([view, b]) => [
-    el("tr", { class: "group-row" }, el("th", { colspan: 5 }, `${b.title} · ${counts(view).ok} of ${counts(view).total}`)),
-    ...b.tabs.flatMap(tab => Object.entries(activity(tab.key).indicators).map(([key, name]) => {
+  const n = vwba ? counts() : { ok: 0, stale: 0, total: 0 };
+  // Only the indicators with a result, unless the user asks for all of them
+  const all = Boolean(UI.summaryAll);
+  const shown = key => all || S.project.indicators[key].value !== null;
+  const rows = Object.entries(C.blocks).flatMap(([view, b]) => {
+    const items = b.tabs.flatMap(tab => Object.entries(activity(tab.key).indicators).filter(([key]) => shown(key)).map(([key, name]) => {
       const value = S.project.indicators[key].value;
       return el("tr", { class: "clickable", tabindex: 0, onclick: () => openTab(tab.key), onkeydown: e => { if (e.key === "Enter") openTab(tab.key); } },
         el("td", {}, el("b", {}, name), tab.name === name ? null : el("div", { class: "note" }, tab.name)),
@@ -741,26 +748,35 @@ function summary() {
         el("td", { class: "num" }, value === null ? "—" : fmt(value)),
         el("td", { class: "note" }, activity(tab.key).unit),
         el("td", {}, chip(key)));
-    })),
-  ]);
-  const parts = [vwba ? `${n.ok} indicators calculated · ${n.stale} outdated` : null, wqba ? `${S.project.wqb.length} water quality benefits` : null];
+    }));
+    return items.length ? [el("tr", { class: "group-row" }, el("th", { colspan: 5 }, `${b.title} · ${counts(view).ok} of ${counts(view).total}`)), ...items] : [];
+  });
+  const toggle = n.total > n.ok ? button(all ? "Show only calculated" : `Show all ${n.total} indicators`, () => { UI.summaryAll = !all; render(); }) : null;
+  const loads = S.project.wqb_totals ?? [];
+  const cards = el("div", { class: "stats" },
+    vwba ? stat("Volumetric indicators", `${n.ok} of ${n.total}`, n.stale ? `${n.stale} outdated` : "calculated") : null,
+    wqba ? stat("Water quality benefits", fmt(S.project.wqb.length), S.project.wqb.length === 1 ? "benefit" : "benefits") : null,
+    ...(wqba ? loads.slice(0, 2).map(t => stat(`${wqbCatalog().pollutants[t.pollutant]}${t.constituent ? ` · ${t.constituent}` : ""}, ${wqbCatalog().indicators[t.indicator].toLowerCase()}`,
+      wqbValue(t.value, t.unit), t.unit)) : []));
   return el("div", {},
-    head("Summary", parts.filter(Boolean).join(" · "),
+    head("Summary", "Results of the project. Click a row to open it.",
       button("Export CSV", e => busy(e.target, "Saving…", async () => { const path = await api("export_csv"); if (path) toast(`Saved: ${path}`); })),
       reportable() ? button("Create report →", () => go("report"), true) : null),
     el("div", { class: "stack" },
-      vwba ? el("h2", {}, "Volumetric benefits (VWBA)") : null,
-      vwba ? el("div", { class: "card table-card" }, el("table", {},
+      cards,
+      vwba ? el("div", { class: "row between" }, el("h2", {}, "Volumetric benefits (VWBA)"), toggle) : null,
+      vwba ? (rows.length ? el("div", { class: "card table-card" }, el("table", {},
         el("thead", {}, el("tr", {}, el("th", {}, "Indicator"), el("th", {}, "Appendix"), el("th", { class: "num" }, "Result"), el("th", {}, "Unit"), el("th", {}, "Status"))),
-        el("tbody", {}, rows))) : null,
+        el("tbody", {}, rows)))
+        : el("p", { class: "note" }, "No indicator calculated yet. Open a block of the Volumetric step to calculate one.")) : null,
       wqba ? wqbSummary() : null));
 }
 
 /* ---------- report: configuration only, as in MATLAB (App_4) ---------- */
 // Volumetric sections: VWBA, the basin and a result; water quality: at least one benefit
-const reportVolumetric = () => hasFramework("vwba") && S.project.has_basin;
-const reportable = () => Boolean(S.project) && ((reportVolumetric() && C.indicators.some(i => S.project.indicators[i.key].value !== null))
-  || (hasFramework("wqba") && S.project.wqb.length > 0));
+// (the same rule as actions.create_report)
+const reportVolumetric = () => hasFramework("vwba") && S.project.has_basin && C.indicators.some(i => S.project.indicators[i.key].value !== null);
+const reportable = () => Boolean(S.project) && (reportVolumetric() || (hasFramework("wqba") && S.project.wqb.length > 0));
 function reportOptions() {
   const saved = S.project.report ?? {};
   const available = key => S.project.indicators[key].value !== null;
@@ -819,6 +835,7 @@ function report() {
     el("div", { class: "stack" },
       volumetric && stale ? el("div", { class: "card warn" }, `${stale} results are outdated. Recalculate them before sharing the report.`) : null,
       volumetric && quality ? el("h2", {}, "Volumetric benefits (VWBA)") : null,
+      !volumetric && hasFramework("vwba") ? el("div", { class: "card note" }, "The volumetric sections (indicators, freshwater metrics, biodiversity and carbon) appear here when at least one indicator is calculated.") : null,
       volumetric ? indicators : null,
       volumetric ? el("div", { class: "card stack" }, option("The Nature Conservancy - Impact Metrics", r.metrics, v => { r.metrics = v; render(); }, true), metrics) : null,
       volumetric ? el("div", { class: "card stack" },
@@ -871,7 +888,13 @@ function wikiScreen() {
   const id = UI.wikiPage ??= C.wiki[0].id;
   const groups = [...new Set(C.wiki.map(p => p.group))];
   // Each column scrolls on its own; the index keeps its position when another page opens
-  const index = el("nav", { class: "card wiki-index", onscroll: e => { UI.wikiIndexScroll = e.currentTarget.scrollTop; } }, groups.map(g => el("div", {}, el("span", { class: "project-kicker" }, g),
+  // Groups fold; the group of the page shown is always open, the others stay as the user left them
+  const here = C.wiki.find(p => p.id === id)?.group;
+  UI.wikiOpen ??= new Set(["Overview"]);
+  UI.wikiOpen.add(here);
+  const index = el("nav", { class: "card wiki-index", onscroll: e => { UI.wikiIndexScroll = e.currentTarget.scrollTop; } }, groups.map(g => el("details", {
+      open: UI.wikiOpen.has(g), ontoggle: e => { if (e.currentTarget.open) UI.wikiOpen.add(g); else UI.wikiOpen.delete(g); } },
+    el("summary", { class: "project-kicker" }, g),
     C.wiki.filter(p => p.group === g).map(p => el("button", { class: "nav", type: "button", "aria-current": p.id === id ? "page" : undefined, onclick: () => openWiki(p.id) }, el("span", { class: "label" }, p.title))))));
   // The card is fixed and only its content loads, so the layout does not jump between pages
   const article = el("article", { class: "card wiki-page" }, later(async () => {
@@ -894,6 +917,14 @@ function render() {
   if (S.project && C.blocks[name] && !S.project.has_basin) name = "basin";
   if (S.project && name === "report" && !reportable()) name = "summary";
   if (S.project && name.startsWith("wqb") && !hasFramework("wqba")) name = "summary";
+  // A water quality benefit calculated but not saved: ask before leaving the editor
+  if (UI.wqbPending && name !== "wqb-edit") {
+    const target = name;
+    location.hash = "wqb-edit";
+    modal("Leave without saving?", el("p", {}, "The water quality benefit was calculated but not saved. If you leave, it is lost."),
+      close => button("Leave without saving", () => { close(); UI.wqbPending = false; UI.wqb = null; go(target); }, true));
+    return;
+  }
   const isBlock = Boolean(C.blocks[name]);
   const main = document.getElementById("main");
   const scroll = main.dataset.route === name ? main.scrollTop : 0;

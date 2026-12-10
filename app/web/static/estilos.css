@@ -26,7 +26,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-#app { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr) auto; height: 100%; }
+#app { display: grid; grid-template-columns: 17rem minmax(0, 1fr) auto; height: 100%; }
 /* la app ocupa justo la ventana: sin esto, el alto del contenido de la barra lateral (~940 px)
    fija el alto de todo y en pantallas bajas se desplaza la pagina entera */
 #app > * { min-height: 0; }
@@ -161,6 +161,7 @@ h2 { font-size: 1.071rem; }
 .tile { text-align: left; cursor: pointer; }
 .tile:hover { border-color: var(--accent); }
 .tile b { display: block; margin-bottom: 4px; }
+.tile .note.path { display: block; margin-top: 6px; font-size: 0.7857rem; overflow-wrap: anywhere; }
 .stepper { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .stepper span { padding: 5px 12px; border-radius: 99px; border: 1px solid var(--border); font-size: 0.8571rem; color: var(--muted); }
 .stepper span.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -194,7 +195,8 @@ fieldset:disabled { opacity: .5; }
 .narrow { max-width: 920px; }
 .center { text-align: center; }
 .check input, td input[type="checkbox"] { accent-color: var(--accent); }
-.export-bar { position: sticky; bottom: -40px; margin-bottom: -40px; padding-bottom: 20px !important; display: flex; gap: 10px; justify-content: flex-end; align-items: center; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+/* sticky above the 84 px of padding of #main (room for the Assistant button); the shadow hides what scrolls below it */
+.export-bar { position: sticky; bottom: -40px; margin-bottom: -40px; padding-bottom: 20px !important; box-shadow: 0 48px 0 var(--bg); display: flex; gap: 10px; justify-content: flex-end; align-items: center; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
 .export-bar .note { margin-right: auto; }
 
 /* tabla */
@@ -235,6 +237,7 @@ tbody tr[aria-selected="true"] { background: var(--active); }
 .chat-form { display: flex; gap: 8px; }
 .chat-form .input { flex: 1; }
 #chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 15; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 11px 18px; cursor: pointer; box-shadow: 0 6px 18px rgb(0 0 0 / .22); }
+#chat-fab.off { background: var(--soft); color: var(--muted); box-shadow: none; border: 1px solid var(--border); }
 #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 50; background: var(--text); color: var(--bg); border-radius: 8px; padding: 9px 16px; max-width: 80vw; }
 .msg .body strong { font-weight: 700; }
 .chat-error { color: var(--error); font-size: 0.9286rem; }
@@ -268,7 +271,12 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 /* indice y pagina con su propia barra de desplazamiento; la pantalla ocupa el alto de #main (padding 24 + 84) */
 .split.wiki { align-items: stretch; grid-template-columns: 17rem minmax(0, 1fr); height: calc(100vh - 108px); min-height: 320px; }
 .wiki-index { display: grid; gap: 14px; align-content: start; overflow-y: auto; min-height: 0; }
-.wiki-index > div { display: grid; gap: 2px; }
+.wiki-index > details { display: grid; gap: 2px; }
+.wiki-index > details > summary { cursor: pointer; list-style: none; padding: 2px 0; }
+.wiki-index > details > summary::-webkit-details-marker { display: none; }
+.wiki-index > details > summary::before { content: "▸ "; }
+.wiki-index > details[open] > summary::before { content: "▾ "; }
+.wiki-index > details > .nav { display: flex; width: 100%; }
 .wiki-page { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 24px 28px; line-height: 1.6; overflow-y: auto; min-height: 0; }
 .wiki-index, .wiki-page { scrollbar-gutter: stable; }
 /* La página ocupa todo el ancho (tablas, ecuaciones y diagramas lo aprovechan); solo el texto corrido

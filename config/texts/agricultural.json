@@ -9,7 +9,7 @@
         {
           "key": "cn_without",
           "label": "Curve Number without activities",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "max": 100,
           "source": "cn_without",
@@ -18,7 +18,7 @@
         {
           "key": "cn_with",
           "label": "Curve Number with activities",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "max": 100,
           "source": "cn_agricultural",
@@ -103,13 +103,13 @@
         {
           "key": "iia",
           "label": "Incremental improvement by activity (IIA)",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0
         },
         {
           "key": "tin",
           "label": "Total improvement needed (TIN)",
-          "unit": "Ad",
+          "unit": "-",
           "default": 1,
           "min": 0,
           "min_exclusive": true
@@ -117,14 +117,14 @@
         {
           "key": "na",
           "label": "WQ challenges addressed by the activity",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "integer": true
         },
         {
           "key": "nl",
           "label": "WQ challenges caused by land use",
-          "unit": "Ad",
+          "unit": "-",
           "default": 1,
           "min": 1,
           "integer": true,

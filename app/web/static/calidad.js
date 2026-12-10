@@ -100,7 +100,7 @@ function wqbEditor() {
     // 4. methods: every method of the guide, the ones that do not apply are disabled
     const methods = Object.entries(cat.methods).map(([key, m]) => el("button", {
       class: "method-pick", type: "button", "data-method": key, "aria-pressed": String(key === d.method), disabled: !answer.methods.includes(key),
-      title: answer.methods.includes(key) ? "" : "Not applicable to this activity, pollutant and indicator (WQBA Tables C-1 and C-2)",
+      title: answer.methods.includes(key) ? "" : "The WQBA guide does not use this method for this activity, pollutant and indicator",
       onclick: () => { d.method = key; change(); } }, el("b", {}, `${m.section} ${m.name}`), el("small", {}, m.summary)));
     const f = answer.form;
     place.replaceChildren(
@@ -116,8 +116,8 @@ function wqbEditor() {
   function change() { result.replaceChildren(); paint().catch(report_error); }
   paint().catch(error => { place.textContent = error.message; });
   return el("div", {},
-    head(d.id ? "Edit water quality benefit" : "Add water quality benefit", "Each choice narrows the next ones (WQBA Tables C-1 and C-2).",
-      button("← Back to the list", () => { UI.wqb = null; go("wqb"); })),
+    head(d.id ? "Edit water quality benefit" : "Add water quality benefit", "Each choice shows only the options the WQBA guide allows for it.",
+      button("← Back to the list", () => go("wqb"))),
     place);
 
   function wqbForm(d, answer) {
@@ -139,7 +139,7 @@ function wqbEditor() {
       errors[spec.key] = el("span", { class: "error", hidden: true });
       return field(spec.label + (spec.optional ? " (optional)" : ""), textInput(value, {
         name: spec.key, inputmode: spec.type === "number" ? "decimal" : "text", oninput: set }, spec.unit === "-" ? "" : spec.unit),
-        null, errors[spec.key]);
+        null, errors[spec.key], spec.hint ? el("span", { class: "note" }, spec.hint) : null);
     });
     // D-2: the four covers of each condition add up to 100 % (same tolerance as core/wqb.py)
     const covers = ["a", "b"].map(c => ["impervious", "turf", "open", "forest"].map(k => `${k}_${c}`))
@@ -163,6 +163,7 @@ function wqbEditor() {
     }
     const calculate = button("Calculate", e => busy(e.target, "Calculating…", async () => {
       const r = await api("wqb_preview", d);
+      UI.wqbPending = true;
       result.replaceChildren(el("div", { class: "card result-big wqb-result" },
         el("div", { class: "row between" }, el("span", {}, `${cat.indicators[d.indicator]} · ${cat.pollutants[d.pollutant]}${d.constituent ? ` · ${d.constituent}` : ""}`)),
         el("div", {}, el("b", { "data-result": "wqb" }, wqbValue(r.value, r.unit)), ` ${r.unit}`),
@@ -178,6 +179,7 @@ function wqbEditor() {
   }
   async function save() {
     const answer = await api("wqb_save", d);
+    UI.wqbPending = false;
     setState(answer.state);
     UI.wqb = null;
     toast(answer.warnings.length ? `Saved. ${answer.warnings.join(" · ")}` : "Benefit saved.");

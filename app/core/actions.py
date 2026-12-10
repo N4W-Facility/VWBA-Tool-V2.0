@@ -514,12 +514,15 @@ def create_report(project: Project | None, database, *, included, include_metric
     include, in the order of the project.
     """
     project = _require_project(project)
-    vwba = "vwba" in project.frameworks and project.has_basin
+    # The volumetric sections need the basin and at least one result (as the Report screen)
+    vwba = "vwba" in project.frameworks and project.has_basin and any(k in project.results for k in INDICATORS)
     wanted = set(quality_ids or ())
     records = [r for r in project.wqb if r.get("id") in wanted and r.get("value") is not None] \
         if "wqba" in project.frameworks else []
     if not vwba and not records:
-        raise ActionError("Choose at least one water quality benefit for the report")
+        raise ActionError("Calculate at least one indicator, or choose a water quality benefit, for the report"
+                          if "wqba" not in project.frameworks else
+                          "Choose at least one water quality benefit for the report")
     if vwba and include_metrics and not endowment_l_day > 0:
         raise ActionError("The volume per person must be greater than zero")
     quality = [{**wqb.describe(r), "constituent": (r.get("constituent") or "").strip(),

@@ -342,7 +342,7 @@ class Interface(unittest.TestCase):
 
     def test_1_boot_and_map(self):
         boot = self.call(self.api.boot)
-        self.assertEqual(boot["state"]["recent"], [str(self.folder)])
+        self.assertEqual([r["folder"] for r in boot["state"]["recent"]], [str(self.folder)])
         self.assertEqual(len(boot["indicators"]), 20)
         self.assertEqual(len(boot["activities"]), 19)
         data = self.call(self.api.map_data)

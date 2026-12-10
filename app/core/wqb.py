@@ -101,11 +101,11 @@ def check_choice(activity: str, pollutant: str, indicator: str, method: str, var
     if activity not in c["activities"]:
         raise WqbError("Choose an activity")
     if pollutant not in c["activities"][activity]["pollutants"]:
-        raise WqbError("That pollutant does not apply to the activity (WQBA Table C-2)")
+        raise WqbError("The WQBA guide does not give that pollutant for the activity")
     if indicator not in indicators_for(activity, pollutant):
-        raise WqbError("That indicator does not apply to the activity and pollutant (WQBA Table C-2)")
+        raise WqbError("The WQBA guide does not give that indicator for the activity and pollutant")
     if method not in methods_for(activity, pollutant, indicator):
-        raise WqbError("That method does not apply to these choices (WQBA Tables C-1 and C-2)")
+        raise WqbError("The WQBA guide does not use that method for these choices")
     if variant not in variants_for(method, indicator):
         raise WqbError("Choose how the method is applied")
 
@@ -128,7 +128,8 @@ def form(activity: str, pollutant: str, indicator: str, method: str, variant: st
         fields.append({"key": key, "label": _fill(f["label"], words), "unit": _fill(f.get("unit", ""), words),
                        "type": f.get("type", "number"), "min": f.get("min"), "max": f.get("max"),
                        "min_exclusive": bool(f.get("min_exclusive")), "optional": bool(f.get("optional")),
-                       "default": f.get("default", ""), "options": f.get("options", [])})
+                       "default": f.get("default", ""), "options": f.get("options", []),
+                       "hint": f.get("hint", "")})
     return {"variant": variant, "label": spec["label"], "wiki": spec.get("wiki"),
             "fields": fields, "unit": result_unit(pollutant, indicator)}
 

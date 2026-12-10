@@ -24,13 +24,15 @@ const assistant = (() => {
     home: ["What can you help me with?", "Explain the reduced runoff method"],
     new: ["Where should I place the outlet?"],
     basin: ["Summarize this basin", "What is still missing?"],
-    summary: ["Which indicators are calculated?", "¿Qué significa cada resultado calculado?"],
+    summary: ["Which indicators are calculated?", "What does each result mean?"],
     report: ["Write an executive summary draft", "What is still missing?"],
     agricultural: ["Explain the reduced runoff method", "How are the pixels chosen?"],
     demand: ["What data do I need for water use efficiency?"],
     infrastructure: ["What data do I need for volume captured?"],
     conservation: ["Explain the maintained recharge method", "How are the pixels chosen?"],
     wash: ["What data do I need for volume provided?"],
+    wqb: ["Which method fits my activity?", "Why are percentages not added?"],
+    "wqb-edit": ["Which method fits my activity?", "What is a unit area load?"],
   };
 
   function toggle(show) { box.hidden = !show; fab.hidden = show; if (show) input.focus({ preventScroll: true }); }
@@ -38,7 +40,7 @@ const assistant = (() => {
     screen = name;
     const open = S.project?.folder ?? null;
     if (open !== folder || !log.childElementCount) { folder = open; log.replaceChildren(); greet(); }
-    const title = C.blocks[name]?.title ?? { home: "Home", new: "New basin", basin: "Basin", summary: "Summary", report: "Report" }[name];
+    const title = C.blocks[name]?.title ?? { home: "Home", new: "New project", basin: "Basin", summary: "Summary", report: "Report", wiki: "Wiki", wqb: "Water quality benefits", "wqb-edit": "Water quality benefit" }[name];
     where.textContent = `Looking at: ${title}${S.project ? ` · ${S.project.name}` : ""}`;
     chips.replaceChildren(...(SUGGEST[name] ?? []).map(q => el("button", { type: "button", onclick: () => { if (!working) ask(q); } }, q)));
   }
@@ -54,6 +56,9 @@ const assistant = (() => {
     if (!info) return;
     model.className = `note dot ${info.starting ? "" : info.ok ? "ok" : "off"}`;
     model.textContent = info.ok ? `${info.model} on this computer` : info.message;
+    // Without a model the button stays (the panel explains why) but does not call attention
+    fab.classList.toggle("off", !info.ok && !info.starting);
+    fab.title = info.ok ? "" : info.message ?? "";
   }
   const scroll = () => { log.scrollTop = log.scrollHeight; };
   function add(node) { log.append(node); scroll(); return node; }

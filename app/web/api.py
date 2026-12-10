@@ -7,6 +7,7 @@ pywebview exposes all public attributes to the page.
 import csv
 import filecmp
 import functools
+import json
 import logging
 import math
 import os
@@ -786,7 +787,7 @@ class Api:
                  "database_missing": database_missing(database) if database else [],
                  "theme": self._settings.theme,
                  "model": self._model(), "project": None,
-                 "recent": [p for p in self._settings.recent_projects if Path(p).is_dir()]}
+                 "recent": [_recent(p) for p in self._settings.recent_projects if Path(p).is_dir()]}
         project = self._project
         if project is None:
             return state
@@ -829,10 +830,12 @@ class Api:
         """The area is the one of the saved portfolio, which is then kept as it is.
 
         The saved area of a limited portfolio is rounded down, so creating it
-        again from that number could lose a pixel.
+        again from that number could lose a pixel. An area of 0 has no
+        portfolio, even if a file is left (projects converted from the earlier
+        format keep their file but not its area): the map shows no pixels.
         """
         name, area_key = actions.PORTFOLIOS[kind]
-        return (abs(area - project.portfolio[area_key]) < 0.01
+        return (area > 0 and abs(area - project.portfolio[area_key]) < 0.01
                 and project.portfolio_path(name).is_file())
 
     def _portfolio(self, project, kind, area):
@@ -1169,3 +1172,19 @@ class _AssistantHost:
                 "not_calculated": [f"{names[k]}: {n}" for k, a in api._activities.items()
                                    for i, n in a.indicators.items()
                                    if state["indicators"][i]["value"] is None]}
+
+
+def _recent(folder: str) -> dict:
+    """A recent project for Home: its folder, name and frameworks, read from project.json.
+
+    Without project.json (a project of the earlier version) or if it cannot be
+    read: the folder name and both frameworks, as the project opens.
+    """
+    name, frameworks = Path(folder).name, list(wqb.FRAMEWORKS)
+    try:
+        data = json.loads((Path(folder) / "project.json").read_text(encoding="utf-8"))
+        name = str(data.get("info", {}).get("name") or name)
+        frameworks = [f for f in data.get("frameworks", frameworks) if f in wqb.FRAMEWORKS] or frameworks
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {"folder": str(folder), "name": name, "frameworks": frameworks}

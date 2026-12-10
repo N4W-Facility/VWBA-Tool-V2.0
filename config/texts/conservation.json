@@ -9,7 +9,7 @@
         {
           "key": "cn_without",
           "label": "Curve Number without activities",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "max": 100,
           "source": "cn_without",
@@ -18,7 +18,7 @@
         {
           "key": "cn_with",
           "label": "Curve Number with activities",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "max": 100,
           "source": "cn_conservation",
@@ -47,7 +47,7 @@
         {
           "key": "cn_without",
           "label": "Curve Number without activities",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "max": 100,
           "source": "cn_without",
@@ -56,7 +56,7 @@
         {
           "key": "cn_with",
           "label": "Curve Number with activities",
-          "unit": "Ad",
+          "unit": "-",
           "min": 0,
           "max": 100,
           "source": "cn_conservation",

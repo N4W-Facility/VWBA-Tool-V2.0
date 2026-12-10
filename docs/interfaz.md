@@ -179,3 +179,18 @@ Maqueta aprobada: `docs/maqueta/wqba.html`.
 - **Summary:** VWBA y WQBA por separado; el CSV lleva la columna *Framework*.
 - **Report** (un solo reporte; decisión del 2026-12-10): las secciones siguen los marcos. Las volumétricas (indicadores, métricas TNC, biodiversidad, carbono, mapa) solo con VWBA y cuenca; con WQBA, una tabla de beneficios con su casilla *Include in report* (los nuevos entran marcados). El documento lleva cada beneficio con su resultado y los totales de carga por contaminante e indicador; los valores escritos no van (decisión del usuario). Título: *Volumetric*, *Water Quality* o *Water Benefit Accounting* según lo incluido. *Report* está disponible si hay un indicador calculado (con cuenca) o un beneficio de calidad.
 - **Wiki:** grupo *Water quality* con la página general (`wqba`) y una página por método (`wqb_d1`…`wqb_d7`), con las mismas secciones que las de VWBA. Como en las pestañas VWBA, la tarjeta del método y las ecuaciones del editor salen de esas páginas; la lista de beneficios enlaza a la página general.
+
+## Revisión de usabilidad, 2026-12-10
+
+Autoevaluación con capturas de todas las pantallas; se corrigió:
+
+- **Summary:** arriba, un recuadro por marco (indicadores calculados, beneficios de calidad y los dos primeros totales de carga). La tabla VWBA muestra solo los indicadores con resultado; *Show all 20 indicators* muestra el resto. Sin resultados, una nota en vez de 20 filas vacías.
+- **Report:** la parte volumétrica aparece cuando hay al menos un indicador calculado (lo mismo exige `create_report`). La barra *Export* fija ya no deja ver filas por debajo.
+- **Portafolio:** un área de 0 ha no muestra píxeles aunque quede el archivo del portafolio (proyectos convertidos del formato anterior; `api._is_saved`).
+- **Home, Recent:** nombre del proyecto, sus marcos y la carpeta (de `project.json`, `api._recent`).
+- **Panel lateral:** la tarjeta del proyecto muestra el año contable y los marcos, sin el código de zona de la base (sigue como ayuda en *Location* de *Basin*). «Change…» pasa a «Other project…»; «Create or open…» no aparece estando en *Home*. *Basin* ya no repite «Edit project info» (está en *Info…*). El panel es algo más ancho (17rem) para que los bloques con contador no se partan.
+- **Siglas:** los campos adimensionales (antes «Ad») no muestran caja de unidad. Los mensajes WQBA dicen «the WQBA guide» en vez de nombrar tablas. UAL, EMC, Pj, eficiencia y factor de potencia llevan una explicación corta bajo el campo (`hint` en `config/wqba.json`).
+- **Asistente:** sin modelo, el botón queda atenuado con el motivo como ayuda; hay sugerencias para las pantallas de calidad del agua.
+- **Editor WQBA:** si se calculó un beneficio y no se guardó, salir pide confirmación.
+- **Wiki:** los grupos del índice se pliegan; el de la página abierta queda abierto.
+- **Bloques VWBA:** un enlace arriba del formulario lleva a la tarjeta del método, que está bajo el mapa.
