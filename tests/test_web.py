@@ -525,6 +525,21 @@ class Interface(unittest.TestCase):
             self.assertIn(text, html)
         self.assertEqual(self.opened[-1], str(path))
         self.assertEqual(self.call(self.api.state)["project"]["report"], options)
+        self.assertIn("Volumetric Water Benefit Accounting", html)
+        self.assertNotIn("Water Quality Benefit", html)                 # no water quality benefits yet
+        # Both frameworks: the volumetric sections and the water quality benefits chosen
+        self.call(self.api.wqb_save, {"activity": "wetland", "pollutant": "nutrients", "indicator": "reduced", "method": "D4",
+                                      "variant": "d4_load", "inputs": {"q_a": "50000", "c_a": "2", "q_b": "40000", "c_b": "0.5"}})
+        both = {**options, "metrics": False, "bio": False, "carbon": False, "wqb": {"wqb1": True}}
+        download, location._download = location._download, offline
+        try:
+            html = Path(self.call(self.api.report, both, "html")).read_text(encoding="utf-8")
+        finally:
+            location._download = download
+        for text in ("Water Benefit Accounting", "126549.63", "Water Quality Benefit", "Wetland creation or restoration", "80.00"):
+            self.assertIn(text, html)
+        self.call(self.api.wqb_delete, "wqb1")
+        self.call(self.api.report, options, "html")                     # as before, for the PDF below
         if find_edge():
             pdf = Path(self.call(self.api.report, options, "pdf"))
             self.assertGreater(pdf.stat().st_size, 200_000)       # with the images

@@ -1,6 +1,6 @@
 # Report
 
-The report gathers the results of the project in one document, in HTML or PDF, saved in the folder 04-Report of the project. Each section is optional.
+The report gathers the results of the project in one document, in HTML or PDF, saved in the folder 04-Report of the project. Its sections follow the frameworks of the project: the volumetric sections need the basin; a project with only water quality benefits gets a report with its name, description and benefits. Each section is optional.
 
 ```flow
 1. Basin :: Name, description, organization, accounting year and a location map on a street map.
@@ -8,11 +8,16 @@ The report gathers the results of the project in one document, in HTML or PDF, s
 3. Freshwater metrics :: Rivers, wetlands, volume and people that benefit (The Nature Conservancy).
 4. Biodiversity :: Share of the basin in each class of global importance.
 5. Carbon :: Climate mitigation of the portfolio areas.
+6. Water quality benefits :: The benefits you include, with their result, and the total load of each pollutant and indicator.
 ```
 
 ## Indicators
 
 Only indicators with a result can be included: the box of an indicator that has not been calculated is disabled. An outdated result (its data changed after the calculation) can be included, but the screen warns about it; recalculate it before sharing the report.
+
+## Water quality benefits
+
+The report lists each water quality benefit you include: activity, pollutant (and constituent), indicator, method and result. Below, the **total loads**: the loads of the same pollutant, constituent and indicator are added; percent reductions are not (see [Water quality benefits](wiki:wqba)). The values you entered are not part of the report; they stay in the project.
 
 ## Location map
 

@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import layers, parameters, portfolio, timeseries
+from . import layers, parameters, portfolio, timeseries, wqb
 from .indicators import (
     INDICATORS,
     agricultural,
@@ -505,25 +505,45 @@ def _location_figure(folder):
 
 def create_report(project: Project | None, database, *, included, include_metrics=False,
                   selected_metrics=(False, False, False, False), user_total_vwb_m3=None,
-                  endowment_l_day=150.0, include_biodiversity=False, include_carbon=False) -> Path:
-    """Write the HTML report and Report.csv from the stored results.
+                  endowment_l_day=150.0, include_biodiversity=False, include_carbon=False,
+                  quality_ids=None) -> Path:
+    """Write the HTML report (and Report.csv) from the stored results.
 
-    included follows indicators.INDICATORS.
+    included follows indicators.INDICATORS. The volumetric sections need VWBA and
+    the basin (and the database); quality_ids are the water quality benefits to
+    include, in the order of the project.
     """
     project = _require_project(project)
-    database = _require_database(database)
-    basin, areas = project.basin, project.portfolio
-    if include_metrics and not endowment_l_day > 0:
+    vwba = "vwba" in project.frameworks and project.has_basin
+    wanted = set(quality_ids or ())
+    records = [r for r in project.wqb if r.get("id") in wanted and r.get("value") is not None] \
+        if "wqba" in project.frameworks else []
+    if not vwba and not records:
+        raise ActionError("Choose at least one water quality benefit for the report")
+    if vwba and include_metrics and not endowment_l_day > 0:
         raise ActionError("The volume per person must be greater than zero")
-    figure = _location_figure(project.folder)
-    countries = project.raster("Countries") if include_carbon else None
-    # Only indicators with a result enter the report
-    included = [inc and k in project.results for inc, k in zip(included, INDICATORS)]
+    quality = [{**wqb.describe(r), "constituent": (r.get("constituent") or "").strip(),
+                "value": r["value"], "unit": r["unit"]} for r in records]
+    names = wqb.catalog()
+    totals = [{**t, "pollutant": names["pollutants"].get(t["pollutant"], t["pollutant"]),
+               "indicator": names["indicators"].get(t["indicator"], t["indicator"])} for t in wqb.totals(records)]
+    info = {"project_name": project.name, "description": project.info.get("description", ""),
+            "organization": project.info.get("company", ""),
+            "accounting_year": str(project.info.get("year", "")),
+            "quality": quality, "quality_totals": totals}
     try:
+        if not vwba:
+            logos = Path(database) / "Report" if database is not None and (Path(database) / "Report").is_dir() else None
+            data = ReportData(include_vwba=False, logos_dir=str(logos) if logos else "", **info)
+            return write_report(project.folder, data)
+        database = _require_database(database)
+        basin, areas = project.basin, project.portfolio
+        figure = _location_figure(project.folder)
+        countries = project.raster("Countries") if include_carbon else None
+        # Only indicators with a result enter the report
+        included = [inc and k in project.results for inc, k in zip(included, INDICATORS)]
         data = ReportData(
-            project_name=project.name, description=project.info.get("description", ""),
-            organization=project.info.get("company", ""),
-            accounting_year=str(project.info.get("year", "")),
+            **info,
             basin_area_m2=basin["area_m2"],
             area_agricultural_ha=areas["area_agricultural_ha"],
             area_conservation_ha=areas["area_conservation_ha"],

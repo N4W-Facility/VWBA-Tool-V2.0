@@ -53,7 +53,7 @@ Los portafolios creados con MATLAB usaron el píxel ancho: **volver a crearlos e
 - `results` guarda el último valor de cada indicador (m³). Son los que usa el reporte.
 - `edited` lista los campos que escribió el usuario; los demás se vuelven a tomar de la base al calcular.
 - `result_areas` es el área del portafolio con la que se calculó cada actividad: si cambia, el resultado aparece como desactualizado.
-- `report` guarda las opciones elegidas en la pantalla *Report*.
+- `report` guarda las opciones elegidas en la pantalla *Report*; `report.wqb` es `{id del beneficio: incluido}`.
 - `info.year` (año contable) y `info.company` (organización) solo salen en el reporte.
 - La ruta del proyecto no se guarda: es la carpeta donde está el archivo.
 - Nombre, autor, organización, año y descripción se cambian con **Edit project info** en la pantalla *Basin*. **Edit basin** vuelve a delimitar la cuenca: reemplaza `01-Basins` … `04-Report` y `project.json` (conserva `info`; borra portafolios, valores y resultados). Se construye primero en `_creating/` y, durante el cambio, lo anterior pasa por `_replacing/`: si algo falla, el proyecto queda como estaba.

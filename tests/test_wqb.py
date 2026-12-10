@@ -288,6 +288,37 @@ class ProjectWithoutBasin(unittest.TestCase):
         self.assertEqual(Project.open(self.folder).frameworks, ["vwba", "wqba"])
         self.assertFalse(self.api.set_frameworks([])["ok"])
 
+    def test_report_without_basin(self):
+        self.call(self.api.create_project, {"name": "Río <Claro>", "company": "TNC"}, str(self.folder), ["wqba"])
+        self.api._settings.database = lambda: None                       # a water quality report needs no database
+        options = {"include": {}, "endowment": "150", "own_total": False, "wqb": {}}
+        self.assertFalse(self.api.report(options, "html")["ok"])             # nothing to report yet
+        base = {"activity": "native_vegetation", "pollutant": "sediment", "indicator": "reduced", "method": "D1",
+                "variant": "d1_ual"}
+        for area in ("32.4", "10"):
+            self.call(self.api.wqb_save, {**base, "inputs": {"area_ha": area, "ual_a": "820", "ual_b": "200"}})
+        self.call(self.api.wqb_save, {"activity": "wastewater_treatment", "pollutant": "bacteria", "indicator": "concentration",
+                                      "method": "D4", "variant": "d4_percent", "constituent": "E. coli",
+                                      "inputs": {"c_a": "2500", "c_b": "50"}})
+        self.assertFalse(self.api.report(options, "html")["ok"])             # none chosen
+        options["wqb"] = {"wqb1": True, "wqb2": True, "wqb3": True}
+        html = Path(self.call(self.api.report, options, "html")).read_text(encoding="utf-8")
+        self.assertIn("Water Quality Benefit Accounting", html)
+        self.assertIn("Río &lt;Claro&gt;", html)
+        self.assertIn("Bacteria (E. coli)", html)
+        self.assertIn("26288.00", html)                                    # total of the two sediment loads
+        self.assertIn("98.00", html)
+        for volumetric in ("Volumetric Water Benefit", "Portfolio areas", "03-FigBasin", "Fig_Header", "N4W_Header"):
+            self.assertNotIn(volumetric, html)
+        self.assertIn("logo_tnc.png", html)                                # the logos of the app
+        self.assertFalse((self.folder / "Report.csv").exists())
+        # Only the benefits chosen
+        options["wqb"] = {"wqb1": True, "wqb2": False, "wqb3": False}
+        html = Path(self.call(self.api.report, options, "html")).read_text(encoding="utf-8")
+        self.assertIn("20088.00", html)
+        self.assertNotIn("Bacteria", html)
+        self.assertEqual(self.call(self.api.state)["project"]["report"]["wqb"], options["wqb"])
+
     def test_a_new_basin_keeps_the_quality_benefits(self):
         from app.core.basin.build import _kept
 

@@ -1,6 +1,7 @@
 """HTML and CSV report."""
 import csv
 import html
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from .metrics import (
 )
 
 REPORT_DIR = BASE / "config" / "report"
+STATIC_IMG = BASE / "app" / "web" / "static" / "img"      # logos when there is no database (WQBA only)
+WQBA_GUIDE = "Water Quality Benefit Accounting guide (World Resources Institute and partners, 2025)"
 METRIC_LABELS = (
     "Estimated length of rivers benefited (km)",
     "Estimated area of wetlands benefited (ha)",
@@ -25,10 +28,16 @@ class ReportData:
     """Everything the report needs.
 
     indicator_values, calculated and included follow indicators.INDICATORS.
+    The volumetric sections need the basin (include_vwba); the water quality
+    section lists the benefits given in quality (rows of wqb.describe plus
+    value and unit) and their totals (wqb.totals).
     """
     project_name: str
     description: str
-    basin_area_m2: float
+    basin_area_m2: float = 0.0
+    include_vwba: bool = True
+    quality: list = field(default_factory=list)
+    quality_totals: list = field(default_factory=list)
     area_agricultural_ha: float = 0.0
     area_conservation_ha: float = 0.0
     river_length_km: float = 0.0
@@ -169,29 +178,77 @@ def _project_line(data: ReportData) -> str:
     return f"<p>{' &middot; '.join(parts)}</p>" if parts else ""
 
 
+def _quality_value(value: float, unit: str) -> str:
+    """Two decimals; bacteria counts of a million or more in scientific notation, as on screen."""
+    return f"{value:.2e}" if unit == "cfu/yr" and abs(value) >= 1e6 else _num(value)
+
+
+def _quality_section(data: ReportData) -> str:
+    """Water quality benefits (WQBA): one row per benefit and the totals of the loads."""
+    if not data.quality:
+        return ""
+    e = html.escape
+    rows = []
+    for r in data.quality:
+        pollutant = r["pollutant"] + (f" ({r['constituent']})" if r.get("constituent") else "")
+        rows.append((e(r["activity"]), e(pollutant), e(r["indicator"]), e(r["method"]),
+                     _quality_value(r["value"], r["unit"]), e(r["unit"])))
+    out = ("        <h2>Water Quality Benefit</h2>\n"
+           f"        <p>Water quality benefits are estimated with the methods of Appendix D of the {WQBA_GUIDE}.</p>\n"
+           + _table(("Activity", "Pollutant", "Indicator", "Method", "Benefit", "Unit"), rows))
+    if data.quality_totals:
+        totals = [(e(t["pollutant"] + (f" ({t['constituent']})" if t["constituent"] else "")), e(t["indicator"]),
+                   str(t["count"]), _quality_value(t["value"], t["unit"]), e(t["unit"])) for t in data.quality_totals]
+        out += ("        <h3>Total loads</h3>\n"
+                "        <p>Loads are added only within the same pollutant and indicator. "
+                "Percent reductions are not added.</p>\n"
+                + _table(("Pollutant", "Indicator", "Benefits", "Total", "Unit"), totals))
+    return out
+
+
+def _between(text: str, start: str, end: str) -> str:
+    """Remove the template block from start to end (both markers included)."""
+    return re.sub(re.escape(start) + r".*?" + re.escape(end), "", text, flags=re.DOTALL)
+
+
 def build_report_html(data: ReportData) -> str:
     """Fill the HTML template with the report data."""
     text = (REPORT_DIR / "Template_Report.html").read_text(encoding="utf-8")
+    quality = _quality_section(data)
+    title = ("Water Benefit Accounting" if data.include_vwba and quality
+             else "Volumetric Water Benefit Accounting" if data.include_vwba
+             else "Water Quality Benefit Accounting")
     replacements = [
+        ("00-TitleReport", title),
         ("01-NameBasin", html.escape(data.project_name)),
         ("02-DescriptionBasin", html.escape(data.description)),
         ("<!ProjectInfo>", _project_line(data)),
-        ("03-FigBasin", data.basin_figure),
-        ("03-AreaAG", _num(data.area_agricultural_ha)),
-        ("03-AreaCR", _num(data.area_conservation_ha)),
-        ("            <!ValueTableVWBA>", _indicator_table(data)),
+        ("\t\t<!WQBTable>", quality),
     ]
-    if data.include_metrics:
-        replacements.append(("        <!MetricTable>", _metrics_section(data)))
-    if data.include_biodiversity:
-        replacements.append(("\t\t<!BioTable>", _biodiversity_section(data)))
-    carbon = data.carbon()
-    if carbon is not None:
-        replacements.append(("\t\t<!CO2Table>", _carbon_section(carbon)))
-    for placeholder, logo in (("Fig_Header", "N4W_Header.jpg"), ("Fig_Footer_1", "N4WLogo.png"),
-                              ("Fig_Footer_2", "TNCLogo.png")):
-        path = str(Path(data.logos_dir) / logo) if data.logos_dir else logo
-        replacements.append((placeholder, path))
+    if data.include_vwba:
+        replacements += [
+            ("03-FigBasin", data.basin_figure),
+            ("03-AreaAG", _num(data.area_agricultural_ha)),
+            ("03-AreaCR", _num(data.area_conservation_ha)),
+            ("            <!ValueTableVWBA>", _indicator_table(data)),
+        ]
+        if data.include_metrics:
+            replacements.append(("        <!MetricTable>", _metrics_section(data)))
+        if data.include_biodiversity:
+            replacements.append(("\t\t<!BioTable>", _biodiversity_section(data)))
+        carbon = data.carbon()
+        if carbon is not None:
+            replacements.append(("\t\t<!CO2Table>", _carbon_section(carbon)))
+    else:
+        text = _between(text, "<!VWBAStart>", "<!VWBAEnd>")
+    # Logos of the database; without it (WQBA only) those of the app, and no header picture
+    logos = (("Fig_Footer_1", "N4WLogo.png", "logo_n4w.png"), ("Fig_Footer_2", "TNCLogo.png", "logo_tnc.png"))
+    if data.logos_dir:
+        replacements.append(("Fig_Header", str(Path(data.logos_dir) / "N4W_Header.jpg")))
+    else:
+        text = _between(text, "<!HeaderStart>", "<!HeaderEnd>")
+    for placeholder, logo, own in logos:
+        replacements.append((placeholder, str(Path(data.logos_dir) / logo) if data.logos_dir else str(STATIC_IMG / own)))
     for placeholder, value in replacements:
         text = text.replace(placeholder, value)
     return text
@@ -215,11 +272,15 @@ def summary_csv(data: ReportData) -> str:
 
 
 def write_report(project_dir, data: ReportData) -> Path:
-    """Write 04-Report/Resport_VWBA.html and Report.csv. Returns the HTML path."""
+    """Write 04-Report/Resport_VWBA.html and, with the volumetric sections, Report.csv.
+
+    Returns the HTML path.
+    """
     project = Path(project_dir)
     folder = project / "04-Report"
     folder.mkdir(parents=True, exist_ok=True)
     html_path = folder / "Resport_VWBA.html"       # file name used by the MATLAB tool
     html_path.write_text(build_report_html(data), encoding="utf-8")
-    (project / "Report.csv").write_text(summary_csv(data), encoding="utf-8")
+    if data.include_vwba:
+        (project / "Report.csv").write_text(summary_csv(data), encoding="utf-8")
     return html_path

@@ -131,9 +131,10 @@ Wiki (2026-12-10): grupo *Water quality* con una página general y una por méto
 
 Corregido (2026-12-10): en D-3, el factor C de la USLE usaba los campos de concentración (`c_a`/`c_b`, en mg/L y sin máximo). Ahora tiene sus campos (`cover_a`/`cover_b`, de 0 a 1). Un beneficio D-3 guardado antes conserva su resultado; al editarlo hay que escribir C de nuevo.
 
+Reporte (2026-12-10): un solo reporte con secciones según los marcos. Con WQBA trae la tabla de beneficios elegidos (resultado, sin los valores escritos) y los totales de carga; un proyecto solo WQBA tiene reporte sin cuenca ni base (sin `Report.csv`, con los logos de la app).
+
 Pendiente de WQBA:
 
-- Sección de calidad del agua en el reporte HTML/PDF. Por ahora, el reporte exige cuenca y solo trae lo volumétrico; los beneficios de calidad salen en *Summary* y en el CSV.
 - Participación del financiador (% del costo), que usan los ejemplos de la guía: no se pide todavía.
 
 ## Pendiente

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Report - VWBA</title>
+    <title>Report - 00-TitleReport</title>
     <style>
         body {
             font-family: Arial, Helvetica, sans-serif;
@@ -117,11 +117,13 @@
 <body>
 
     <div class="header">
-        Volumetric Water Benefit Accounting
+        00-TitleReport
     </div>
+	<!HeaderStart>
 	<div class="image-container">
-            <img src="Fig_Header" alt="Imagen de la Cuenca del río Carlillos">
+            <img src="Fig_Header" alt="Nature for Water Facility">
 	</div>
+	<!HeaderEnd>
     <div class="container">
 		<! Bloque 1 - Nombre de la cuenca>
         <h1>01-NameBasin</h1>
@@ -129,7 +131,8 @@
 		<! Bloque 2 - Descripción de la cuenca>
         <p>02-DescriptionBasin</p>
         <!ProjectInfo>		
-        
+        <!VWBAStart>
+
 		<! Bloque 3 - Imagen de localización de la cuenca>
 		<div class="image-container">
             <img class="basin-map" src="03-FigBasin" alt="Location of the basin">
@@ -164,6 +167,10 @@
 
         <! Bloque 7 - CO2>
 		<!CO2Table>
+        <!VWBAEnd>
+
+		<! Bloque 8 - Calidad del agua (WQBA)>
+		<!WQBTable>
     </div>
     <footer class="footer">
         <div><a href="https://nature4water.org/">Nature for Water - Facility</a></div>

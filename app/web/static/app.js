@@ -131,7 +131,7 @@ function rail() {
           onclick: () => { UI.wqb = { inputs: {} }; go("wqb-edit"); } }, el("span", { class: "label" }, "+ Add benefit")));
     }
     add("Results", resultsState, null,
-      item("summary", "Summary", null, !calculated), vwba ? item("report", "Report", null, !(basin && n.ok + n.stale)) : null,
+      item("summary", "Summary", null, !calculated), item("report", "Report", null, !reportable()),
       calculated || !open ? null : el("p", { class: "step-hint" }, "Calculate at least one indicator or benefit."));
     return list;
   }
@@ -747,7 +747,7 @@ function summary() {
   return el("div", {},
     head("Summary", parts.filter(Boolean).join(" · "),
       button("Export CSV", e => busy(e.target, "Saving…", async () => { const path = await api("export_csv"); if (path) toast(`Saved: ${path}`); })),
-      vwba ? button("Create report →", () => go("report"), true) : null),
+      reportable() ? button("Create report →", () => go("report"), true) : null),
     el("div", { class: "stack" },
       vwba ? el("h2", {}, "Volumetric benefits (VWBA)") : null,
       vwba ? el("div", { class: "card table-card" }, el("table", {},
@@ -757,6 +757,10 @@ function summary() {
 }
 
 /* ---------- report: configuration only, as in MATLAB (App_4) ---------- */
+// Volumetric sections: VWBA, the basin and a result; water quality: at least one benefit
+const reportVolumetric = () => hasFramework("vwba") && S.project.has_basin;
+const reportable = () => Boolean(S.project) && ((reportVolumetric() && C.indicators.some(i => S.project.indicators[i.key].value !== null))
+  || (hasFramework("wqba") && S.project.wqb.length > 0));
 function reportOptions() {
   const saved = S.project.report ?? {};
   const available = key => S.project.indicators[key].value !== null;
@@ -765,6 +769,8 @@ function reportOptions() {
     // As in MATLAB, an indicator is included by default when it has a result
     include: Object.fromEntries(C.indicators.map(i => [i.key, available(i.key) && saved.include?.[i.key] !== false])),
   };
+  // Water quality benefits: included unless they were left out last time (new ones are included)
+  UI.report.wqb = Object.fromEntries(S.project.wqb.map(b => [b.id, (UI.report.wqb ?? saved.wqb)?.[b.id] !== false]));
   return UI.report;
 }
 // People who benefit = volume / (consumption × 365). Default and its reference: wiki "Method parameters"
@@ -798,18 +804,32 @@ function report() {
     textInput(r.total, { type: "number", min: 0, disabled: !r.own_total, "aria-label": "Own total volume", oninput: e => { r.total = e.target.value; } }, "m³/yr"));
   const create = (format, label, primary) => button(label, e => busy(e.target, "Creating…", async () => { const path = await api("report", r, format); toast(`Report created: ${path}`); }), primary, { id: `export-${format}` });
   const stale = C.indicators.filter(i => isStale(i.key)).length;
+  const volumetric = reportVolumetric(), quality = hasFramework("wqba");
+  const benefits = quality ? el("div", { class: "card table-card" }, el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, "Activity"), el("th", {}, "Pollutant"), el("th", {}, "Indicator"), el("th", { class: "num" }, "Result"), el("th", { class: "center" }, "Include in report"))),
+    el("tbody", {}, S.project.wqb.length ? S.project.wqb.map(b => el("tr", {},
+      el("td", {}, b.names.activity), el("td", {}, wqbPollutant(b)), el("td", {}, b.names.indicator),
+      el("td", { class: "num" }, `${wqbValue(b.value, b.unit)} ${b.unit}`),
+      el("td", { class: "center" }, box(`Include ${b.names.activity}`, r.wqb[b.id], v => { r.wqb[b.id] = v; }, { "data-include-wqb": b.id }))))
+      : el("tr", {}, el("td", { colspan: 5, class: "note" }, "No water quality benefits yet."))))) : null;
+  const sections = [volumetric ? "watershed description, location, volumetric benefits, metrics for rivers, wetlands and people, and areas important for biodiversity" : null,
+    quality ? "water quality benefits and their total loads" : null].filter(Boolean).join("; ");
   return el("div", { class: "narrow" },
-    head("Report", "Select the indicators and sections of the Volumetric Benefits Report: watershed description, location, volumetric benefits, metrics for rivers, wetlands and people, and areas important for biodiversity."),
+    head("Report", `Select what goes into the report: ${sections}.`),
     el("div", { class: "stack" },
-      stale ? el("div", { class: "card warn" }, `${stale} results are outdated. Recalculate them before sharing the report.`) : null,
-      indicators,
-      el("div", { class: "card stack" }, option("The Nature Conservancy - Impact Metrics", r.metrics, v => { r.metrics = v; render(); }, true), metrics),
-      el("div", { class: "card stack" },
+      volumetric && stale ? el("div", { class: "card warn" }, `${stale} results are outdated. Recalculate them before sharing the report.`) : null,
+      volumetric && quality ? el("h2", {}, "Volumetric benefits (VWBA)") : null,
+      volumetric ? indicators : null,
+      volumetric ? el("div", { class: "card stack" }, option("The Nature Conservancy - Impact Metrics", r.metrics, v => { r.metrics = v; render(); }, true), metrics) : null,
+      volumetric ? el("div", { class: "card stack" },
         option("Areas of biodiversity importance", r.bio, v => { r.bio = v; }, true),
         el("p", { class: "hint" }, "Adds a table with the share of the basin in five classes of global importance for conserving terrestrial biodiversity (Jung et al. 2021): from very high (top 20 % of the world) to very low."),
         option("Total carbon equivalent storage", r.carbon, v => { r.carbon = v; }, true),
-        el("p", { class: "hint" }, "Adds the climate mitigation (t CO₂e/yr) of the portfolio areas: conservation, reforestation and agricultural practices, each area times the factor of Naturebase (TNC) for the countries of the basin, weighted by their share of the basin area."),
-        el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki("report"); } }, "Open in wiki → how the report is made")),
+        el("p", { class: "hint" }, "Adds the climate mitigation (t CO₂e/yr) of the portfolio areas: conservation, reforestation and agricultural practices, each area times the factor of Naturebase (TNC) for the countries of the basin, weighted by their share of the basin area.")) : null,
+      quality && volumetric ? el("h2", {}, "Water quality benefits (WQBA)") : null,
+      benefits,
+      quality ? el("p", { class: "hint" }, "The report lists each benefit with its result, and the total load of each pollutant and indicator. Percent reductions are not added.") : null,
+      el("a", { href: "#", onclick: e => { e.preventDefault(); openWiki("report"); } }, "Open in wiki → how the report is made"),
       el("div", { class: "export-bar" }, el("span", { class: "note" }, "The report is saved in the folder 04-Report of the project."),
         create("html", "Export HTML"), create("pdf", "Export PDF", true))));
 }
@@ -870,8 +890,9 @@ function render() {
   let name = route();
   if ((!SCREENS[name] && !C.blocks[name]) || (!S.project && name !== "new" && name !== "wiki")) name = "home";
   // Screens of a framework the project does not account for, or that need the basin
-  if (S.project && (C.blocks[name] || name === "basin" || name === "report") && !hasFramework("vwba")) name = "summary";
-  if (S.project && (C.blocks[name] || name === "report") && !S.project.has_basin) name = "basin";
+  if (S.project && (C.blocks[name] || name === "basin") && !hasFramework("vwba")) name = "summary";
+  if (S.project && C.blocks[name] && !S.project.has_basin) name = "basin";
+  if (S.project && name === "report" && !reportable()) name = "summary";
   if (S.project && name.startsWith("wqb") && !hasFramework("wqba")) name = "summary";
   const isBlock = Boolean(C.blocks[name]);
   const main = document.getElementById("main");

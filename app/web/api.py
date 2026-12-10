@@ -578,9 +578,14 @@ class Api:
 
     @endpoint
     def report(self, options, fmt):
-        """Create the report and open it. fmt: "html" or "pdf"."""
-        project = self._require_basin()
+        """Create the report and open it. fmt: "html" or "pdf".
+
+        options -- those of the Report screen; "wqb" is {benefit id: include}.
+        The volumetric sections need the basin; a water quality report does not.
+        """
+        project = self._require()
         include = options.get("include", {})
+        quality = [key for key, on in (options.get("wqb") or {}).items() if on]
         try:
             endowment = float(options.get("endowment") or 0)
             total = float(options["total"]) if options.get("own_total") else None
@@ -599,7 +604,8 @@ class Api:
                 user_total_vwb_m3=total if metrics else None,
                 endowment_l_day=endowment if metrics else 150.0,
                 include_biodiversity=bool(options.get("bio")),
-                include_carbon=bool(options.get("carbon")))
+                include_carbon=bool(options.get("carbon")),
+                quality_ids=quality)
             if fmt == "pdf":
                 try:
                     path = html_to_pdf(path, path.with_suffix(".pdf"))

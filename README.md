@@ -18,7 +18,7 @@ Se abre el proyecto de una cuenca, se entra a un bloque temático, se elige una 
 | WASH | Volumen provisto y tratado |
 | Water quality | Beneficios de calidad (métodos D-1 a D-7): el usuario elige actividad, contaminante, indicador y método, y escribe los valores |
 | Summary | Los 20 indicadores y su estado, y los beneficios de calidad; exportar CSV |
-| Report | Indicadores y secciones a incluir; exportar HTML o PDF |
+| Report | Indicadores, beneficios de calidad y secciones a incluir; exportar HTML o PDF |
 | Assistant | Chat con Ollama: explica, resume, compara e interpreta los métodos y resultados del proyecto; no calcula |
 
 Las fórmulas están en [docs/metodos.md](docs/metodos.md). La app también **delimita cuencas y crea proyectos** desde la base de datos ([docs/cuencas.md](docs/cuencas.md)).
