@@ -32,7 +32,7 @@ Escrita en español, clara y entendible. Al cambiar algo, actualizar en el mismo
 
 ## Entorno
 
-**La app es para Windows.** Claude Code se usa desde WSL: los comandos se escriben en bash, pero la app se ejecuta, valida y compila con los programas de Windows. El repositorio git es local, sin remoto; `.gitattributes` desactiva la conversión de finales de línea.
+**La app es para Windows.** Claude Code se usa desde WSL: los comandos se escriben en bash, pero la app se ejecuta, valida y compila con los programas de Windows. El repositorio está en GitHub (`origin`: `N4W-Facility/VWBA-Tool-V2.0`, rama `main`); `.gitattributes` desactiva la conversión de finales de línea.
 
 Desde esta carpeta:
 
