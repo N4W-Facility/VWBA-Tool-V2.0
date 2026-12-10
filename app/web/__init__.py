@@ -2,6 +2,7 @@
 import logging
 import os
 import sys
+import threading
 from pathlib import Path
 
 from ..core.paths import BASE
@@ -66,6 +67,8 @@ def run(on_shown=None) -> None:
         from .api import Api
 
         api = Api()
+        # Launch Ollama in the background so the assistant is ready without delaying the window
+        threading.Thread(target=api._start_assistant, daemon=True).start()
         (width, height), min_size = window_sizes(available_area())
         window = webview.create_window(
             TITLE, url=(STATIC / "index.html").as_uri(), js_api=api,

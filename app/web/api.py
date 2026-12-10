@@ -12,6 +12,7 @@ import math
 import os
 import shutil
 import threading
+import time
 import webbrowser
 from dataclasses import asdict
 from pathlib import Path
@@ -20,6 +21,7 @@ import numpy as np
 
 from ..assistant import DEFAULT_MODEL, Assistant, Ollama, OllamaError
 from ..assistant.knowledge import method_in_words
+from ..assistant.ollama import START_WAIT
 from ..core import actions, maps, wiki
 from ..core.basin_profile import profile as build_profile
 from ..core.catalog import load_activities, load_blocks, reference_links
@@ -76,6 +78,7 @@ class Api:
     def __init__(self, settings: Settings | None = None, client=None, open_file=None):
         self._settings = settings or Settings.load()
         self._client = client or Ollama()
+        self._ollama_launch = None       # None: not tried; False: not installed; else time launched
         self._open_file = open_file or getattr(os, "startfile", webbrowser.open)
         self._window = None                      # set by app.web.run()
         self._lock = threading.RLock()           # one change of the project at a time
@@ -126,6 +129,16 @@ class Api:
     def state(self):
         return self._state()
 
+    def _start_assistant(self):
+        """At the opening of the app: launch Ollama if it is not running."""
+        start = getattr(self._client, "start", None)
+        if start is None:
+            return
+        # Set first: the page may ask for the status while this is checked
+        self._ollama_launch = time.monotonic()
+        if not self._client.running() and not start():
+            self._ollama_launch = False
+
     @endpoint
     def status(self):
         """Database and assistant, for the indicators of the side bar."""
@@ -138,6 +151,14 @@ class Api:
                 assistant["message"] = f"The model {assistant['model']} is not installed"
         except OllamaError as exc:
             assistant["message"] = str(exc)
+            if self._ollama_launch is False:
+                assistant["message"] = "Ollama is not installed on this computer"
+            elif self._ollama_launch is not None:
+                if time.monotonic() - self._ollama_launch < START_WAIT:
+                    assistant["starting"] = True
+                    assistant["message"] = "Starting Ollama…"
+                else:
+                    assistant["message"] = "Ollama was launched but did not answer"
         ok = database is not None and not database_missing(database)
         return {"database": {"ok": ok, "path": str(database or "")},
                 "assistant": assistant}
@@ -635,11 +656,14 @@ class Api:
         except (OSError, ValueError) as exc:
             raise actions.ActionError(f"The project could not be opened: {exc}") from exc
         self._update_wetlands(project)
+        # The conversation lasts while the same project stays open
+        same = self._project is not None and Path(self._project.folder).resolve() == Path(project.folder).resolve()
         with self._lock:
             self._project = project
             self._revision += 1                  # the page drops its maps and layers
             self._cache.clear()
-        self._assistant.reset()
+        if not same:
+            self._assistant.reset()
         self._settings.add_recent(project.folder)
         self._save_settings()
         return self._state()

@@ -117,7 +117,7 @@ Pruebas: `test_formulas_are_latex` falla si queda una fórmula en texto plano, y
 | `knowledge.py` | Texto fijo (funcionamiento de la app y una línea por actividad), el método de cada actividad en palabras y las frases que nombran una actividad (ES/EN/PT) |
 | `library.py` | Lee los documentos de `config/knowledge/`: uno entero si cabe, o las secciones que más se parecen a la pregunta |
 | `agent.py` | Conversación: clasifica la pregunta, arma los datos, una llamada al modelo y revisión de cifras |
-| `ollama.py` | Cliente de la API local (`qwen3:4b` por defecto, sin pasar por el proxy) y parámetros del modelo |
+| `ollama.py` | Cliente de la API local (`qwen3:4b` por defecto, sin pasar por el proxy), parámetros del modelo y arranque del servidor (`start()`: busca `ollama.exe` en el `PATH` o en `%LOCALAPPDATA%\Programs\Ollama`; solo si el servidor es local) |
 
 **El asistente solo responde: no calcula ni cambia el proyecto.** Para cada pregunta, la app (no el modelo) decide qué información lee el modelo, y el modelo redacta en una sola llamada, sin herramientas. Así se evita lo que peor hace un modelo pequeño: encadenar varias llamadas a herramientas.
 
@@ -141,6 +141,8 @@ El chat muestra qué leyó la app (*Read: project, ap1, A-1*). Las cifras deriva
 | `tool/parameters.md` | Cómo se eligieron los valores por defecto de los métodos | hoja *Params_Methods* |
 
 Las secciones se separan por encabezados `##`/`###`. Un documento que cabe en el presupuesto va entero (así no importa que la pregunta esté en español y el documento en inglés); uno mayor se recorta a las secciones más parecidas a la pregunta y a los nombres de los campos de la actividad. Las figuras de los Word y del Excel no se convirtieron.
+
+**Arranque de Ollama**: al abrir la ventana, `web.run()` llama a `Api._start_assistant()` en un hilo; si Ollama no responde, lo lanza sin ventana. Mientras tanto `status()` devuelve `starting` y la página repite la consulta cada 2 s; pasados 60 s (`START_WAIT`) informa que no respondió. Las pruebas (`StartOllama` en `tests/test_web.py`) usan un servidor simulado y nunca lanzan Ollama.
 
 **Parámetros del modelo** (`ollama.py`): modo *thinking* activado (`VWBA_OLLAMA_THINK=0` lo apaga), `temperature 0.6`, `top_p 0.95`, `top_k 20`, `min_p 0` (los que recomienda Qwen3 para ese modo; una temperatura cercana a 0 lo hace repetirse), 12 288 de contexto y hasta 2500 tokens por respuesta (incluye el razonamiento).
 

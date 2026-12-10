@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app.assistant import Assistant, library
+from app.assistant import Assistant, Ollama, OllamaError, library
 from app.assistant.agent import classify, language_of, unverified_figures
 from app.assistant.knowledge import (
     activity_method,
@@ -22,6 +22,7 @@ from app.assistant.knowledge import (
     named_activities,
     named_activity,
 )
+from app.assistant.ollama import START_WAIT
 from app.core import actions, maps, raster
 from app.core.catalog import load_activities, load_blocks
 from app.core.indicators import INDICATORS
@@ -557,6 +558,84 @@ class Interface(unittest.TestCase):
         self.assertEqual(read_shapes(self.folder / "01-Basins" / "Rivers.shp", (0, 0, 1, 1)), [])
         self.assertTrue(maps.project_vectors(self.folder)["outlet"])
 
+
+
+class ConversationPerProject(unittest.TestCase):
+    """The conversation lasts while the same project is open and starts again with another."""
+
+    def test_reset_only_when_the_project_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            for folder in (first, second):
+                shutil.copytree(SAMPLE, folder, ignore=shutil.ignore_patterns("project.json"))
+            settings = Settings(database_path=str(DATABASE))
+            settings.save = lambda: None
+            api = Api(settings, FakeModel(), lambda *_: None)
+            Interface.call(api.open_project, str(first))
+            api._assistant.history.append({"role": "user", "content": "hello"})
+            Interface.call(api.open_project, str(first))
+            self.assertEqual(len(api._assistant.history), 1)
+            Interface.call(api.open_project, str(second))
+            self.assertEqual(api._assistant.history, [])
+
+
+class StartOllama(unittest.TestCase):
+    """At the opening, the app launches Ollama if it is not running."""
+
+    class Server:
+        def __init__(self, running=False, installed=True):
+            self.up, self.installed, self.launched = running, installed, 0
+
+        def running(self):
+            return self.up
+
+        def start(self):
+            self.launched += 1
+            return self.installed
+
+        def models(self):
+            if not self.up:
+                raise OllamaError("Ollama is not running on this computer")
+            return ["qwen3:4b"]
+
+    def status(self, server):
+        settings = Settings(model="qwen3:4b")
+        settings.save = lambda: None
+        api = Api(settings, server, lambda *_: None)
+        api._start_assistant()
+        return api, api.status()["data"]["assistant"]
+
+    def test_already_running(self):
+        server = self.Server(running=True)
+        _, assistant = self.status(server)
+        self.assertEqual(server.launched, 0)
+        self.assertTrue(assistant["ok"])
+
+    def test_launched_then_ready(self):
+        server = self.Server()
+        api, assistant = self.status(server)
+        self.assertEqual(server.launched, 1)
+        self.assertTrue(assistant["starting"])
+        self.assertFalse(assistant["ok"])
+        server.up = True
+        assistant = api.status()["data"]["assistant"]
+        self.assertTrue(assistant["ok"])
+        self.assertNotIn("starting", assistant)
+
+    def test_gives_up(self):
+        api, _ = self.status(self.Server())
+        api._ollama_launch -= START_WAIT + 1
+        assistant = api.status()["data"]["assistant"]
+        self.assertNotIn("starting", assistant)
+        self.assertIn("did not answer", assistant["message"])
+
+    def test_not_installed(self):
+        _, assistant = self.status(self.Server(installed=False))
+        self.assertNotIn("starting", assistant)
+        self.assertIn("not installed", assistant["message"])
+
+    def test_remote_server_is_not_launched(self):
+        self.assertFalse(Ollama("http://10.0.0.5:11434").start())
 
 
 class WindowSize(unittest.TestCase):

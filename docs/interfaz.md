@@ -66,6 +66,8 @@ Inicio  →  Nuevo proyecto (datos → punto de salida y cuenca → guardar y re
   - El consumo por persona vale 150 L/persona/día por defecto. El proyecto guarda el valor que se escribió al exportar; si es otro, junto al campo aparece *Use 150* para volver al de defecto, y la nota enlaza a la justificación en la wiki (*Method parameters*) (2026-12-09).
 - **Organización y año contable:** son datos del proyecto; hay que añadirlos a la plantilla.
 - **Asistente:** solo responde preguntas sobre el proyecto, sus métodos y sus datos; no calcula ni cambia nada (para calcular indica la pestaña).
+  - **Sin proyecto abierto** saluda y explica que puede responder sobre métodos, indicadores y parámetros, y que para los datos hay que abrir o crear un proyecto. **Con proyecto** saluda con su nombre. El saludo lo escribe la página (`greet()` en `asistente.js`), no el modelo.
+  - **Una conversación por proyecto:** el chat y la memoria del modelo se conservan mientras siga abierto el mismo proyecto (volver a abrirlo no los borra); al abrir otro proyecto empiezan de nuevo.
 
 ## Maqueta (`docs/maqueta/`)
 

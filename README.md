@@ -84,7 +84,7 @@ La ventana usa **Microsoft Edge WebView2** (incluido en Windows 11). El asistent
 /mnt/c/Users/jonathan.nogales/AppData/Local/Programs/Ollama/ollama.exe pull qwen3:4b
 ```
 
-Sin Ollama la app funciona igual; solo el asistente queda no disponible. Los mapas base (satélite, topográfico, calles) se descargan de Esri y necesitan internet; sin conexión se usa el relieve de la base de datos.
+Al abrirse, la app comprueba si Ollama responde y, si no, lo arranca en segundo plano (`ollama app.exe` o `ollama serve`, sin ventana); el indicador muestra *Starting assistant…* hasta que responde (máximo 60 s). Ollama sigue abierto al cerrar la app. Sin Ollama la app funciona igual; solo el asistente queda no disponible. Los mapas base (satélite, topográfico, calles) se descargan de Esri y necesitan internet; sin conexión se usa el relieve de la base de datos.
 
 ## Uso diario
 
@@ -178,7 +178,7 @@ git log --oneline               # ver el historial
 | Síntoma | Solución |
 |---|---|
 | Mensaje *The application window could not be opened* | La ventana no pudo iniciar: revisar `%LOCALAPPDATA%\\MetaVWBA\\app.log`, que `pywebview` esté instalado y que Windows tenga *Microsoft Edge WebView2 Runtime*. |
-| *Assistant unavailable* | Abrir Ollama y comprobar que el modelo elegido en *Settings* está instalado. |
+| *Assistant unavailable* | Pasar el ratón sobre el indicador para ver el motivo. *Not installed*: instalar Ollama (o abrir la app con su acceso directo, que lo instala). *Did not answer*: abrir Ollama a mano y reiniciar la app. *Model … not installed*: descargarlo (`ollama pull qwen3:4b`) o elegir otro en *Settings*. |
 | `ModuleNotFoundError` (`webview`, `numpy`…) | Se está usando el Python de WSL. Usar `"$PY"`. |
 | `No module named scipy`, `webview`, `osgeo`, `pygeoprocessing` o `h5py` | Actualizar el entorno: `"$MM" install -n meta -c conda-forge scipy matplotlib-base pywebview pygeoprocessing h5py`. |
 | El mapa tarda unos segundos la primera vez en una región | Normal: prepara un índice de los ríos de esa región en `%LOCALAPPDATA%\MetaVWBA\cache\rivers` (una vez por PC). Se puede borrar esa carpeta sin riesgo; se rehace sola. |

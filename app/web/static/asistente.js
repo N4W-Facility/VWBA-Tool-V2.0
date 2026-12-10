@@ -21,7 +21,7 @@ const assistant = (() => {
   fab.addEventListener("click", () => toggle(true));
 
   const SUGGEST = {
-    home: ["What can you help me with?"],
+    home: ["What can you help me with?", "Explain the reduced runoff method"],
     new: ["Where should I place the outlet?"],
     basin: ["Summarize this basin", "What is still missing?"],
     summary: ["Which indicators are calculated?", "¿Qué significa cada resultado calculado?"],
@@ -37,14 +37,22 @@ const assistant = (() => {
   function context(name) {
     screen = name;
     const open = S.project?.folder ?? null;
-    if (open !== folder) { folder = open; log.replaceChildren(); }
+    if (open !== folder || !log.childElementCount) { folder = open; log.replaceChildren(); greet(); }
     const title = C.blocks[name]?.title ?? { home: "Home", new: "New basin", basin: "Basin", summary: "Summary", report: "Report" }[name];
     where.textContent = `Looking at: ${title}${S.project ? ` · ${S.project.name}` : ""}`;
     chips.replaceChildren(...(SUGGEST[name] ?? []).map(q => el("button", { type: "button", onclick: () => { if (!working) ask(q); } }, q)));
   }
+  /* Fixed welcome, written by the page: instant and without the model. */
+  function greet() {
+    const body = message("bot", "Assistant");
+    body.replaceChildren(...(S.project
+      ? ["Project ", el("strong", {}, S.project.name), " is open. Ask me about its basin, indicators or results, or about any method."]
+      : ["Hi! I can explain the VWBA methods, indicators and parameters. To work with your data, ",
+         el("strong", {}, "open or create a project"), " from Home."]));
+  }
   function status(info) {
     if (!info) return;
-    model.className = `note dot ${info.ok ? "ok" : "off"}`;
+    model.className = `note dot ${info.starting ? "" : info.ok ? "ok" : "off"}`;
     model.textContent = info.ok ? `${info.model} on this computer` : info.message;
   }
   const scroll = () => { log.scrollTop = log.scrollHeight; };

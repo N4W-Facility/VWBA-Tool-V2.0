@@ -78,7 +78,7 @@ function rail() {
   const basinState = open ? "done" : "locked";
   const indicatorsState = !open ? "locked" : n.ok === n.total ? "done" : "now";
   const resultsState = calculated ? (indicatorsState === "done" ? "done" : "now") : "locked";
-  const dot = (id, label, info, onclick) => el(onclick ? "button" : "span", { class: `dot ${info ? (info.ok ? "ok" : "off") : ""} ${onclick ? "linkish" : ""}`, id, type: onclick ? "button" : undefined, onclick, title: info?.message || info?.path || "" }, label);
+  const dot = (id, label, info, onclick) => el(onclick ? "button" : "span", { class: `dot ${info && !info.starting ? (info.ok ? "ok" : "off") : ""} ${onclick ? "linkish" : ""}`, id, type: onclick ? "button" : undefined, onclick, title: info?.message || info?.path || "" }, label);
   const bot = UI.status?.assistant;
   // The project holds the basin, indicators and results: shown apart from the steps.
   const project = open
@@ -108,7 +108,7 @@ function rail() {
     el("div", { class: "rail-foot" },
       dot("db-dot", databaseReady() ? "Database connected" : S.database ? "Database incomplete" : "Database not found",
         { ok: databaseReady(), path: S.database }, databaseReady() ? null : () => go("home")),
-      dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : "Assistant unavailable") : "Assistant…", bot),
+      dot("bot-dot", bot ? (bot.ok ? `Assistant ${bot.model}` : bot.starting ? "Starting assistant…" : "Assistant unavailable") : "Assistant…", bot),
       el("button", { class: "nav", type: "button", "aria-current": current === "wiki" ? "page" : undefined, onclick: () => go("wiki") }, el("span", { class: "label" }, "Wiki: methods and data")),
       button("Settings", settings),
       el("div", { class: "logos" },
@@ -137,6 +137,9 @@ async function loadStatus() {
   try { UI.status = await api("status"); } catch (error) { report_error(error); }
   rail();
   assistant.status(UI.status?.assistant);
+  // Ollama is being launched by the app: ask again until it answers or gives up
+  clearTimeout(UI.statusTimer);
+  if (UI.status?.assistant?.starting) UI.statusTimer = setTimeout(loadStatus, 2000);
 }
 function settings() {
   const bot = UI.status?.assistant;
