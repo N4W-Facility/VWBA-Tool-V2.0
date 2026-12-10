@@ -332,7 +332,9 @@ select { background: var(--soft); border: 1px solid var(--border); border-radius
 .method-pick:hover:not(:disabled) { border-color: var(--accent); }
 .method-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--active); }
 .method-pick:disabled { opacity: .38; cursor: not-allowed; }
+.wqb-activity { width: 100%; max-width: 640px; }
 .wqb-method { border-top: 1px solid var(--border); padding-top: 10px; max-width: 900px; }
 .wqb-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 14px; }
+.wqb-fields .field { align-content: start; }   /* an error under one field does not stretch the others of its row */
 .wqb-result { display: grid; gap: 6px; }
 .wqb-result [data-result] { font-size: 1.6rem; color: var(--accent); font-variant-numeric: tabular-nums; }

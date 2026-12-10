@@ -453,10 +453,10 @@ WQB_EXAMPLES = {
             "impervious_b": 10, "turf_b": 30, "open_b": 50, "forest_b": 10}),
     "d3": ("agroforestry", "sediment", "reduced", "D3", "d3_usle",
            {"area_ha": 25, "r_factor": 5000, "k_factor": 0.03, "ls_factor": 2,
-            "c_a": 0.003, "p_a": 1, "c_b": 0.001, "p_b": 0.45}),
+            "cover_a": 0.003, "p_a": 1, "cover_b": 0.001, "p_b": 0.45}),
     "d3_p": ("agroforestry", "nutrients", "reduced", "D3", "d3_usle",
              {"area_ha": 25, "r_factor": 5000, "k_factor": 0.03, "ls_factor": 2,
-              "c_a": 0.003, "p_a": 1, "c_b": 0.001, "p_b": 0.45, "potency": 0.0011}),
+              "cover_a": 0.003, "p_a": 1, "cover_b": 0.001, "p_b": 0.45, "potency": 0.0011}),
     "d4_load": ("wetland", "nutrients", "reduced", "D4", "d4_load",
                 {"q_a": 50000, "c_a": 2, "q_b": 40000, "c_b": 0.5}),
     "d4_percent": ("wastewater_treatment", "bacteria", "concentration", "D4", "d4_percent",
@@ -492,7 +492,7 @@ def _wqb_examples() -> dict[str, str]:
     out |= {"wqb.d2.rv_a": _f(rv["a"], 4), "wqb.d2.rv_b": _f(rv["b"], 4),
             "wqb.d2.l_a": _f(common * rv["a"], 3), "wqb.d2.l_b": _f(common * rv["b"], 3)}
     v = WQB_EXAMPLES["d3"][5]
-    soil = {c: v["r_factor"] * v["k_factor"] * v["ls_factor"] * v[f"c_{c}"] * v[f"p_{c}"] for c in "ab"}
+    soil = {c: v["r_factor"] * v["k_factor"] * v["ls_factor"] * v[f"cover_{c}"] * v[f"p_{c}"] for c in "ab"}
     out |= {"wqb.d3.soil_a": _f(soil["a"], 3), "wqb.d3.soil_b": _f(soil["b"], 3)}
     v = WQB_EXAMPLES["d5_control"][5]
     out |= {"wqb.d5_control.control_per_ha": _f(v["q_control"] / v["area_control_ha"], 0),

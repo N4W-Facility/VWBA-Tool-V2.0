@@ -14,8 +14,6 @@ A project accounts for volumetric benefits (VWBA), water quality benefits (WQBA)
 5. Values :: The form of the method, already written for your choices: units, and the two conditions that are compared.
 ```
 
-Each benefit is saved with its values and a **source or justification** (literature, monitoring, design or a model), which is exported with the result.
-
 ## Indicators
 
 | Indicator | Result | Compares | Which activities |
@@ -58,7 +56,7 @@ As Appendix F of the guide recommends, a benefit is saved with a warning when:
 
 ## Decisions of the tool
 
-- **The user enters every value.** The guide leaves the source of each value to the project (literature, monitoring, design, models); the tool asks for it in the field **Source or justification**.
+- **The user enters every value.** The guide leaves the source of each value (literature, monitoring, design, models) to the project; the tool does not ask for it.
 - **Errata of the guide.** Where an equation or an example of Appendix D is inconsistent, the tool follows the meaning of the method; each page says what was done.
 - **SI units.** Conversion factors are exact, so a worked example of the guide may differ in the last digit.
 

@@ -129,6 +129,8 @@ Erratas de la guía y cómo se resolvieron:
 
 Wiki (2026-12-10): grupo *Water quality* con una página general y una por método (D-1 a D-7), con las mismas secciones que las de VWBA y ejemplos calculados por la app. La tarjeta del método y las ecuaciones del editor salen de esas páginas. El asistente conoce los métodos (`assistant/knowledge.py`).
 
+Corregido (2026-12-10): en D-3, el factor C de la USLE usaba los campos de concentración (`c_a`/`c_b`, en mg/L y sin máximo). Ahora tiene sus campos (`cover_a`/`cover_b`, de 0 a 1). Un beneficio D-3 guardado antes conserva su resultado; al editarlo hay que escribir C de nuevo.
+
 Pendiente de WQBA:
 
 - Sección de calidad del agua en el reporte HTML/PDF. Por ahora, el reporte exige cuenca y solo trae lo volumétrico; los beneficios de calidad salen en *Summary* y en el CSV.

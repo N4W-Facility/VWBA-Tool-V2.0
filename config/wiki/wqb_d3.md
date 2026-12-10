@@ -39,11 +39,11 @@ $R$, $K$ and $\mathrm{LS}$ are the same in both conditions. If the activity chan
 
 ## Worked example
 
-**Agroforestry** on {{wqb.d3.area_ha}} ha with $R$ = {{wqb.d3.r_factor}}, $K$ = {{wqb.d3.k_factor}} and $\mathrm{LS}$ = {{wqb.d3.ls_factor}}. Trees lower $C$ from {{wqb.d3.c_a}} to {{wqb.d3.c_b}} and the practice lowers $P$ from {{wqb.d3.p_a}} to {{wqb.d3.p_b}}.
+**Agroforestry** on {{wqb.d3.area_ha}} ha with $R$ = {{wqb.d3.r_factor}}, $K$ = {{wqb.d3.k_factor}} and $\mathrm{LS}$ = {{wqb.d3.ls_factor}}. Trees lower $C$ from {{wqb.d3.cover_a}} to {{wqb.d3.cover_b}} and the practice lowers $P$ from {{wqb.d3.p_a}} to {{wqb.d3.p_b}}.
 
 ```equation
-A_{\text{without}} &= {{wqb.d3.r_factor}} \times {{wqb.d3.k_factor}} \times {{wqb.d3.ls_factor}} \times {{wqb.d3.c_a}} \times {{wqb.d3.p_a}} = {{wqb.d3.soil_a}}\ \text{t/ha/yr}
-A_{\text{with}} &= {{wqb.d3.r_factor}} \times {{wqb.d3.k_factor}} \times {{wqb.d3.ls_factor}} \times {{wqb.d3.c_b}} \times {{wqb.d3.p_b}} = {{wqb.d3.soil_b}}\ \text{t/ha/yr}
+A_{\text{without}} &= {{wqb.d3.r_factor}} \times {{wqb.d3.k_factor}} \times {{wqb.d3.ls_factor}} \times {{wqb.d3.cover_a}} \times {{wqb.d3.p_a}} = {{wqb.d3.soil_a}}\ \text{t/ha/yr}
+A_{\text{with}} &= {{wqb.d3.r_factor}} \times {{wqb.d3.k_factor}} \times {{wqb.d3.ls_factor}} \times {{wqb.d3.cover_b}} \times {{wqb.d3.p_b}} = {{wqb.d3.soil_b}}\ \text{t/ha/yr}
 \mathrm{WQB} &= {{wqb.d3.area_ha}} \times ({{wqb.d3.soil_a}} - {{wqb.d3.soil_b}}) \times 1000 = \mathbf{ {{wqb.d3.result}} }\ \text{kg/yr}
 ```
 

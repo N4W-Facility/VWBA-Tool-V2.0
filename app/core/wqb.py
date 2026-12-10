@@ -205,7 +205,7 @@ def usle(v, kind):
     """D-3: A = R·K·LS·C·P (t/ha/yr); WQB in kg/yr, times the potency factor if any."""
     k_b = v["k_factor"] if v.get("k_b") is None else v["k_b"]
     base = v["area_ha"] * v["r_factor"] * v["ls_factor"]
-    sediment_kg = 1000 * base * (v["k_factor"] * v["c_a"] * v["p_a"] - k_b * v["c_b"] * v["p_b"])
+    sediment_kg = 1000 * base * (v["k_factor"] * v["cover_a"] * v["p_a"] - k_b * v["cover_b"] * v["p_b"])
     return sediment_kg * v["potency"] if "potency" in v else sediment_kg
 
 

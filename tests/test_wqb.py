@@ -123,7 +123,7 @@ class GuideExamples(unittest.TestCase):
 
     def test_d3_usle_and_potency(self):
         v = {"area_ha": "25", "r_factor": "5000", "k_factor": "0.03", "ls_factor": "2",
-             "c_a": "0.003", "p_a": "1", "c_b": "0.001", "p_b": "0.45"}
+             "cover_a": "0.003", "p_a": "1", "cover_b": "0.001", "p_b": "0.45"}
         sediment = benefit("agroforestry", "sediment", "reduced", "D3", "d3_usle", **v)["value"]
         self.assertAlmostEqual(sediment, 1000 * 25 * 5000 * 0.03 * 2 * (0.003 - 0.00045))
         # Table D3.1: phosphorus = sediment × 0.0011 kg-P/kg
@@ -262,8 +262,7 @@ class ProjectWithoutBasin(unittest.TestCase):
         self.assertEqual(answer["choice"]["method"], "")
 
         choice = {"activity": "native_vegetation", "pollutant": "sediment", "indicator": "reduced", "method": "D1",
-                  "variant": "d1_ual", "inputs": {"area_ha": "32.4", "ual_a": "820", "ual_b": "200"},
-                  "source": "White et al. 2015"}
+                  "variant": "d1_ual", "inputs": {"area_ha": "32.4", "ual_a": "820", "ual_b": "200"}}
         self.assertAlmostEqual(self.call(self.api.wqb_preview, choice)["value"], 20088.0)
         self.assertEqual(Project.open(self.folder).wqb, [])                   # the preview saves nothing
         saved = self.call(self.api.wqb_save, choice)

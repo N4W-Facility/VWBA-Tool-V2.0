@@ -272,7 +272,7 @@ class Api:
         project = self._require()
         result = wqb.calculate(choice)
         record = {k: str(choice.get(k, "")).strip() for k in
-                  ("activity", "pollutant", "constituent", "indicator", "method", "variant", "source")}
+                  ("activity", "pollutant", "constituent", "indicator", "method", "variant")}
         record.update(inputs=result["inputs"], value=result["value"], unit=result["unit"])
         with self._lock:
             records = project.wqb
@@ -620,7 +620,7 @@ class Api:
             with open(target, "w", newline="", encoding="utf-8-sig") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(["Framework", "Activity", "Indicator", "Method", "Result", "Unit",
-                                 "Status", "Pollutant", "Source of the values"])
+                                 "Status", "Pollutant"])
                 if "vwba" in project.frameworks:
                     for key, row in zip(INDICATORS, indicator_info()):
                         item = state[key]
@@ -628,13 +628,13 @@ class Api:
                                   else "Outdated" if item["stale"] else "Calculated")
                         writer.writerow(["VWBA", row["Activity"].replace("<br>", " "), row["Index"],
                                          f"Appendix {row['Anexo']}", item["value"], self._unit(key),
-                                         status, "", ""])
+                                         status, ""])
                 if "wqba" in project.frameworks:
                     for r in project.wqb:
                         n = wqb.describe(r)
                         pollutant = n["pollutant"] + (f" ({r['constituent']})" if r.get("constituent") else "")
                         writer.writerow(["WQBA", n["activity"], n["indicator"], f"{n['method']} · {n['variant']}",
-                                         r["value"], r["unit"], "Calculated", pollutant, r.get("source", "")])
+                                         r["value"], r["unit"], "Calculated", pollutant])
         except OSError as exc:
             raise actions.ActionError(f"The file could not be saved: {exc}") from exc
         return target

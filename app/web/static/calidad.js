@@ -90,7 +90,7 @@ function wqbEditor() {
     Object.assign(d, answer.choice);
     const a = cat.activities[d.activity];
     // 1. activity, grouped by the categories of Table C-2
-    const activitySelect = el("select", { name: "activity", "aria-label": "Activity", onchange: e => { d.activity = e.target.value; change(); } },
+    const activitySelect = el("select", { class: "wqb-activity", name: "activity", "aria-label": "Activity", onchange: e => { d.activity = e.target.value; change(); } },
       el("option", { value: "" }, "Choose an activity…"),
       cat.categories.map(c => el("optgroup", { label: c }, Object.entries(cat.activities).filter(([, x]) => x.category === c)
         .map(([key, x]) => el("option", { value: key, selected: key === d.activity }, x.name)))));
@@ -104,7 +104,7 @@ function wqbEditor() {
       onclick: () => { d.method = key; change(); } }, el("b", {}, `${m.section} ${m.name}`), el("small", {}, m.summary)));
     const f = answer.form;
     place.replaceChildren(
-      step(1, "Activity", true, el("div", { class: "input" }, activitySelect)),
+      step(1, "Activity", true, activitySelect),
       step(2, "Pollutant", Boolean(a), el("div", { class: "picks" }, Object.entries(cat.pollutants).map(([key, name]) =>
         pick(name, key === d.pollutant, answer.pollutants.includes(key), () => { d.pollutant = key; change(); }, { "data-pollutant": key }))),
         el("div", { class: "input", style: "max-width:420px" }, constituent)),
@@ -125,20 +125,42 @@ function wqbEditor() {
     d.inputs ??= {};
     const variants = answer.variants.length > 1 ? el("div", { class: "segmented", role: "group", "aria-label": "How the method is applied" },
       answer.variants.map(v => el("button", { type: "button", "aria-pressed": String(v.key === d.variant), "data-variant": v.key, onclick: () => { d.variant = v.key; change(); } }, v.label))) : null;
+    // Limits are checked while typing, as in the VWBA tabs: the error under the field, Calculate disabled
+    const errors = {};
+    const coverNote = el("p", { class: "rule-error", hidden: true });
     const inputs = f.fields.map(spec => {
       const value = d.inputs[spec.key] ?? spec.default ?? "";
       d.inputs[spec.key] = value;
-      const set = e => { d.inputs[spec.key] = e.target.value; result.replaceChildren(); };
+      const set = e => { d.inputs[spec.key] = e.target.value.trim(); result.replaceChildren(); check(); };
       if (spec.type === "choice") {
         return field(spec.label, el("select", { name: spec.key, "aria-label": spec.label, onchange: set },
           spec.options.map(o => el("option", { value: o.value, selected: o.value === value }, o.label))));
       }
+      errors[spec.key] = el("span", { class: "error", hidden: true });
       return field(spec.label + (spec.optional ? " (optional)" : ""), textInput(value, {
-        name: spec.key, inputmode: spec.type === "number" ? "decimal" : "text", oninput: set }, spec.unit === "-" ? "" : spec.unit));
+        name: spec.key, inputmode: spec.type === "number" ? "decimal" : "text", oninput: set }, spec.unit === "-" ? "" : spec.unit),
+        null, errors[spec.key]);
     });
-    const source = el("textarea", { name: "source", rows: 2, placeholder: "e.g. White et al. 2015, Sierra Nevada ecoregion; design report of the wetland",
-      oninput: e => { d.source = e.target.value; } });
-    source.value = d.source ?? "";
+    // D-2: the four covers of each condition add up to 100 % (same tolerance as core/wqb.py)
+    const covers = ["a", "b"].map(c => ["impervious", "turf", "open", "forest"].map(k => `${k}_${c}`))
+      .filter(keys => keys.every(k => f.fields.some(x => x.key === k)));
+    function check() {
+      let ok = true;
+      for (const spec of f.fields) {
+        if (!errors[spec.key]) continue;
+        const message = numberProblem(spec, String(d.inputs[spec.key] ?? "").trim());
+        errors[spec.key].hidden = !message;
+        errors[spec.key].textContent = message;
+        ok &&= !message;
+      }
+      const sums = covers.map(keys => keys.map(k => String(d.inputs[k] ?? "").trim()))
+        .filter(values => values.every(v => v !== "" && Number.isFinite(Number(v))))
+        .map(values => values.reduce((total, v) => total + Number(v), 0))
+        .filter(total => Math.abs(total - 100) > 0.5);
+      coverNote.hidden = !sums.length;
+      coverNote.textContent = sums.length ? `The land cover shares of each condition must add up to 100 % (they add up to ${sums.map(t => +t.toFixed(2)).join(" % and ")} %)` : "";
+      calculate.disabled = !ok || sums.length > 0;
+    }
     const calculate = button("Calculate", e => busy(e.target, "Calculating…", async () => {
       const r = await api("wqb_preview", d);
       result.replaceChildren(el("div", { class: "card result-big wqb-result" },
@@ -147,11 +169,11 @@ function wqbEditor() {
         ...r.warnings.map(w => el("p", { class: "warn" }, w)),
         el("div", { class: "row" }, button(d.id ? "Save changes" : "Save benefit", ev => busy(ev.target, "Saving…", save), true, { id: "wqb-save" }))));
     }), true, { id: "wqb-calculate" });
+    check();
     return el("div", { class: "stack" }, variants,
       wqbEquations(d.method, f.wiki),
       el("div", { class: "wqb-fields" }, inputs),
-      field("Source or justification of the values", el("div", { class: "input" }, source), null,
-        el("span", { class: "hint" }, "Where each value comes from (literature, monitoring, design, model). It is exported with the result.")),
+      coverNote,
       el("div", { class: "row" }, calculate), result);
   }
   async function save() {

@@ -197,7 +197,8 @@ Métodos D-1 a D-7 de *Water Quality Benefit Accounting* (WRI, 2025), apéndices
 - `k` (D-2): 0.01 para mg/L → kg (1 ha·mm = 10 000 L); 10⁵ para cfu/100 mL.
 - `k'` (cargas con Q en m³): 0.001 para mg/L → kg; 10⁴ para cfu/100 mL.
 - `Rv` por grupo hidrológico de suelo (tabla D2.1, VDEQ 2024): bosque 0.02/0.03/0.04/0.05, espacio abierto mixto 0.08/0.11/0.13/0.15, césped 0.15/0.20/0.22/0.25 (A/B/C/D); impermeable 0.95. Las cuatro coberturas deben sumar 100 % (±0.5).
-- USLE: R, K y LS son los mismos en las dos condiciones; K con proyecto es opcional, por si la actividad la cambia (la guía lo admite si hay monitoreo del suelo). El PF se pide solo para contaminantes distintos del sedimento.
+- USLE: R, K y LS son los mismos en las dos condiciones; K con proyecto es opcional, por si la actividad la cambia (la guía lo admite si hay monitoreo del suelo). El PF se pide solo para contaminantes distintos del sedimento. C y P de cada condición van de 0 a 1 (campos `cover_a`/`cover_b` y `p_a`/`p_b`).
+- **Límites:** cada campo tiene los suyos en `config/wqba.json` (`min`, `max`, `min_exclusive`): porcentajes de 0 a 100, fracciones y factores de 0 a 1, áreas mayores que 0 y el resto ≥ 0. El editor los revisa mientras se escribe y `wqb.parse` los vuelve a revisar al calcular.
 - La guía usa «sin proyecto / con proyecto» para la carga reducida y «degradado / actual» para la evitada.
 
 **Avisos (apéndice F).** Un beneficio ≤ 0 o una reducción mayor de 90 % se guardan con un aviso.

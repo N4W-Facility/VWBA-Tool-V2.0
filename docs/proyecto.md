@@ -63,7 +63,7 @@ Los portafolios creados con MATLAB usaron el píxel ancho: **volver a crearlos e
 Claves de `project.json` añadidas con los beneficios de calidad del agua:
 
 - `frameworks`: `["vwba"]`, `["wqba"]` o `["vwba", "wqba"]`. Es lo que contabiliza el proyecto (una o ambas cosas). Los proyectos anteriores no tienen la clave y se abren con los dos marcos (`["vwba", "wqba"]`), así que siempre muestran *Water quality*. Quitar un marco en *Info…* solo lo oculta: sus valores quedan guardados.
-- `wqb`: lista de beneficios de calidad. Cada uno tiene `id` (`wqb1`, `wqb2`…), `activity`, `pollutant`, `constituent` (opcional), `indicator`, `method` (`D1`…`D7`), `variant` (forma del método), `inputs` (texto escrito por el usuario), `source` (fuente de los valores), `value` y `unit`.
+- `wqb`: lista de beneficios de calidad. Cada uno tiene `id` (`wqb1`, `wqb2`…), `activity`, `pollutant`, `constituent` (opcional), `indicator`, `method` (`D1`…`D7`), `variant` (forma del método), `inputs` (texto escrito por el usuario), `value` y `unit`. Los proyectos guardados antes pueden traer `source`; se ignora.
 
 **Proyecto sin cuenca.** Un proyecto solo WQBA es una carpeta con `project.json` y `basin: {}` (`Project.create`), sin `01-Basins`/`02-Biophysic`. Si después se activa VWBA, el paso *Basin* ofrece delinear la cuenca. `replace_basin` conserva `wqb` y agrega `vwba` a `frameworks` (los proyectos sin la clave quedan con los dos) (`basin/build.py`, `_kept`). Los proyectos con `frameworks` se abren aunque no tengan cuenca; los anteriores (sin la clave) la siguen exigiendo.
 
